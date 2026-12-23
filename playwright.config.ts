@@ -5,6 +5,8 @@ const gpu = {
   args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'],
 };
 const PORTA = 4173;
+/** SITO=https://.../permesso-gioco/ prova il gioco pubblicato invece di quello in `dist`. */
+const SITO = process.env.SITO;
 
 /** Il gioco vero, pubblicato in `dist`, giocato su quattro finestre: due motori, PC e telefono. */
 export default defineConfig({
@@ -13,8 +15,8 @@ export default defineConfig({
   fullyParallel: true,
   workers: 4,
   reporter: [['list']],
-  use: { baseURL: `http://127.0.0.1:${PORTA}` },
-  webServer: { command: `node scripts/serve.mjs --porta ${PORTA} --zitto`, url: `http://127.0.0.1:${PORTA}/`, reuseExistingServer: true },
+  use: { baseURL: SITO ?? `http://127.0.0.1:${PORTA}/` },
+  webServer: SITO ? undefined : { command: `node scripts/serve.mjs --porta ${PORTA} --zitto`, url: `http://127.0.0.1:${PORTA}/`, reuseExistingServer: true },
   projects: [
     { name: 'chromium-pc', use: { browserName: 'chromium', launchOptions: gpu, viewport: { width: 1280, height: 720 } } },
     { name: 'chromium-telefono', use: { browserName: 'chromium', launchOptions: gpu, viewport: { width: 412, height: 915 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true } },

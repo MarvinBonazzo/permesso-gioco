@@ -26,7 +26,7 @@ export const test = nudo.extend<{ errori: string[] }>({
 export { expect };
 
 export async function apri(page: Page, query = ''): Promise<void> {
-  await page.goto(`/?mute=1${query ? '&' + query : ''}`);
+  await page.goto(`./?mute=1${query ? '&' + query : ''}`);
   await page.waitForFunction(() => ['title', 'run'].includes(window.permesso?.state), null, { timeout: 40_000 });
 }
 export const stato = (page: Page): Promise<string> => page.evaluate(() => window.permesso.state as string);

@@ -31,6 +31,6 @@ Scelte fatte senza chiedere, con il motivo in una riga.
 
 ## Tecnica
 - **Le texture ricavate dalle foto sono CC BY-SA 4.0**, come chiede una parte delle foto di partenza.
-- **Pubblicazione solo preparata**: su questo PC non c'è un accesso a GitHub; i comandi sono nel `README.md`.
+- **Pubblicazione in due fasi** (prima costruisce, poi pubblica): in una fase sola GitHub cercava il pacchetto prima che fosse visibile.
 - **Node, Blender, Python e browser di test dentro `tools/`**, fuori da git: niente permessi di amministratore.
 - **Caratteri**: Bowlby One (ridotto e rinominato "Permesso Grido", come chiede la licenza OFL) e Barlow Condensed.
