@@ -43,11 +43,11 @@ export class GameCamera {
     const land = Math.min(1, Math.max(0, (this.aspect - 0.62) / 0.7));
     let dist = THREE.MathUtils.lerp(8.2, 6.9, land);
     let height = THREE.MathUtils.lerp(4.35, 3.75, land);
-    const low = THREE.MathUtils.lerp(0.5, 0.74, land);
+    const low = THREE.MathUtils.lerp(0.5, 0.78, land);
     // mezza larghezza da vedere all'altezza del protagonista
     const half = LANE_HALF + 0.45;
     let v = 2 * Math.atan(half / (dist + 0.6) / this.aspect);
-    const vMin = THREE.MathUtils.degToRad(50);
+    const vMin = THREE.MathUtils.degToRad(54);
     const vMax = THREE.MathUtils.degToRad(76);
     if (v > vMax) {
       dist = half / (Math.tan(vMax / 2) * this.aspect) - 0.6;

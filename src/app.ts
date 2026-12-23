@@ -4,6 +4,7 @@ import { generateCourse, type Course } from './game/course';
 import { COURSE_LEN, GARMENTS, LEVELS, PLAYER } from './game/levels';
 import { Sim, STEP, type SimEvent, type SimOptions } from './game/sim';
 import { makeBot, type Bot, type BotKind } from './game/bots';
+import './render/look';
 import { GameView } from './render/view';
 import { GameCamera } from './render/camera';
 import { cameraYaw, SWAP_S } from './render/path';
@@ -61,8 +62,8 @@ export class App {
   constructor() {
     this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, stencil: true, powerPreference: 'high-performance', alpha: false });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1;
+    this.renderer.toneMapping = THREE.AgXToneMapping;
+    this.renderer.toneMappingExposure = 1.08;
     this.renderer.setClearColor(0xbfd9f2);
     this.quality = new Quality(this.renderer, params.get('q'));
     this.controls = new Controls(this.canvas);

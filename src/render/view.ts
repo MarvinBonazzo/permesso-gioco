@@ -113,6 +113,7 @@ export class GameView {
   onFlash: (() => void) | null = null;
   onStep: ((foot: number, bare: boolean) => void) | null = null;
   private frame: Frame = { world: 'servi', x: 0, z: 0, yaw: 0 };
+  private litFor: WorldId | null = null;
   private heroRest;
   private rests;
   private laundryRow = 0;
@@ -314,6 +315,10 @@ export class GameView {
     this.hero.set(w.x, 0, w.z);
     this.heroYaw = f.yaw;
     this.city.show(f.world);
+    if (this.litFor !== f.world) {
+      this.litFor = f.world;
+      this.mats.setLight(this.city.light(f.world));
+    }
 
     for (const k of KINDS) this.kinds[k].begin();
     this.heroBody.begin();

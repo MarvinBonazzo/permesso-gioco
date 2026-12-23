@@ -1,0 +1,83 @@
+/**
+ * Dai file grezzi di Blender (.cache/uscita/<luogo>) a quelli del gioco (public/citta/<luogo>):
+ * texture KTX2 (ETC1S o UASTC secondo il tipo) e modelli quantizzati e compressi con meshopt.
+ *   node scripts/impacchetta.mjs <luogo> [nomi...]
+ */
+import { readFile, writeFile, mkdir, stat } from 'node:fs/promises';
+import { existsSync, statSync } from 'node:fs';
+import { fork } from 'node:child_process';
+import path from 'node:path';
+import sharp from 'sharp';
+
+const T = '.cache/tex/';
+const fac = ['14', '16', '18', '22', '26', '27', '28', '32', '33', '34', '36', '37', '42', '45', '47', 'volta'];
+/** nome in uscita -> [sorgente, modo, qualità, scala?] ; modo: e = ETC1S, u = UASTC */
+export const LISTE = {
+  servi: Object.fromEntries([
+    ...fac.map((k) => [`f_${k}`, [`${T}f_${k}.png`, 'e', 190]]),
+    ['strada', [`${T}strada_servi.png`, 'e', 220]],
+    ['kit', [`${T}kit.png`, 'e', 220]],
+    ['duomo', [`${T}duomo.png`, 'e', 240]],
+    ['luce_f', ['.cache/uscita/servi/luce_f.png', 'e', 200]],
+    ['luce_s', ['.cache/uscita/servi/luce_s.png', 'e', 230]],
+  ]),
+};
+
+async function texture(src, dst, modo, q, scala) {
+  const { encodeToKTX2 } = await import('ktx2-encoder');
+  let img = sharp(src).removeAlpha();
+  if (scala) { const m = await sharp(src).metadata(); img = img.resize(Math.round((m.width * scala) / 4) * 4, Math.round((m.height * scala) / 4) * 4, { kernel: 'lanczos3' }); }
+  const png = await img.png({ compressionLevel: 1 }).toBuffer();
+  const out = await encodeToKTX2(new Uint8Array(png), {
+    isUASTC: modo === 'u', qualityLevel: q, compressionLevel: 2, generateMipmap: true, isPerceptual: true, isSetKTX2SRGBTransferFunc: true, isKTX2File: true,
+    needSupercompression: true, uastcLDRQualityLevel: 2, enableRDO: modo === 'u', rdoQualityLevel: 1.2,
+    imageDecoder: async (b) => { const { data, info } = await sharp(b).ensureAlpha().raw().toBuffer({ resolveWithObject: true }); return { data: new Uint8Array(data), width: info.width, height: info.height }; },
+  });
+  await writeFile(dst, out);
+  return out.byteLength;
+}
+
+async function modelli(src, dst) {
+  const { NodeIO } = await import('@gltf-transform/core');
+  const { ALL_EXTENSIONS } = await import('@gltf-transform/extensions');
+  const { reorder, quantize, weld, meshopt } = await import('@gltf-transform/functions');
+  const { MeshoptEncoder } = await import('meshoptimizer');
+  const { Logger } = await import('@gltf-transform/core');
+  await MeshoptEncoder.ready;
+  const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder });
+  const d = await io.read(src);
+  d.setLogger(new Logger(Logger.Verbosity.ERROR));
+  await d.transform(weld(), reorder({ encoder: MeshoptEncoder, target: 'size' }), quantize({ quantizePosition: 16, quantizeTexcoord: 14, quantizeNormal: 8, quantizeColor: 8, quantizationVolume: 'mesh' }), meshopt({ encoder: MeshoptEncoder, level: 'medium', quantizePosition: 16, quantizeTexcoord: 14, quantizeNormal: 8, quantizeColor: 8 }));
+  const b = await io.writeBinary(d);
+  await writeFile(dst, b);
+  return b.byteLength;
+}
+
+if (process.send) {
+  process.on('message', async (m) => {
+    try { process.send({ n: m.n, kb: Math.round((m.t === 'glb' ? await modelli(m.src, m.dst) : await texture(m.src, m.dst, m.modo, m.q, m.scala)) / 1024) }); } catch (e) { process.send({ n: m.n, err: String(e?.stack ?? e) }); }
+  });
+} else {
+  const [luogo, ...solo] = process.argv.slice(2);
+  const out = `public/citta/${luogo}`;
+  await mkdir(out, { recursive: true });
+  const lavori = [];
+  for (const [n, [src, modo, q, scala]] of Object.entries(LISTE[luogo])) {
+    const dst = `${out}/${n}.ktx2`;
+    if (solo.length ? !solo.includes(n) : existsSync(dst) && statSync(dst).mtimeMs > statSync(src).mtimeMs) continue;
+    lavori.push({ n, src, dst, modo, q, scala, peso: (await stat(src)).size });
+  }
+  const glb = `.cache/uscita/${luogo}/modelli.glb`;
+  if (existsSync(glb) && (!solo.length || solo.includes('modelli'))) lavori.push({ n: 'modelli', t: 'glb', src: glb, dst: `${out}/modelli.glb`, peso: 0 });
+  lavori.sort((a, b) => b.peso - a.peso);
+  const t0 = Date.now();
+  await Promise.all(Array.from({ length: Math.min(7, lavori.length) }, () => new Promise((fine) => {
+    const p = fork(path.resolve('scripts/impacchetta.mjs'), [], { stdio: ['ignore', 'ignore', 'inherit', 'ipc'] });
+    const avanti = () => { const l = lavori.shift(); if (l) p.send(l); else { p.kill(); fine(); } };
+    p.on('message', (m) => { console.log(m.n, m.err ?? `${m.kb} KB`); avanti(); });
+    avanti();
+  })));
+  const dati = `.cache/uscita/${luogo}/dati.json`;
+  if (existsSync(dati)) await writeFile(`${out}/dati.json`, await readFile(dati));
+  console.log('fatto in', ((Date.now() - t0) / 1000).toFixed(1), 's');
+}
