@@ -1,0 +1,130 @@
+/**
+ * Regole del gioco: tutti i numeri che contano stanno qui.
+ * I valori sono stati regolati con i giocatori finti (vedi tests/unit/bilanciamento.test.ts).
+ */
+export const COURSE_LEN = 600;
+/** Mezza larghezza della corsia giocabile (m). */
+export const LANE_HALF = 2.5;
+
+export const PLAYER = {
+  halfFront: 0.3,
+  halfSide: 0.175,
+  halfDepth: 0.16,
+  /** velocità laterale massima (m/s) */
+  latMax: 4.8,
+  /** accelerazione laterale da tastiera (m/s²) */
+  latAcc: 46,
+  sideTime: 0.6,
+  sideCd: 1.2,
+  dashTime: 0.45,
+  dashMul: 1.6,
+  dashCd: 1.5,
+  brakeTime: 0.5,
+  brakeMul: 0.42,
+  brakeCd: 1.5,
+  protect: 1.2,
+  nearMiss: 0.15,
+} as const;
+
+export const GARMENTS = ['sciarpa', 'giacca', 'camicia', 'scarpe', 'pantaloni', 'mutande'] as const;
+export type Garment = (typeof GARMENTS)[number];
+
+export type Pattern =
+  | 'singolo'
+  | 'fila'
+  | 'fermo'
+  | 'trolley'
+  | 'selfie'
+  | 'coppia'
+  | 'comitiva'
+  | 'attraversa'
+  | 'slalom'
+  | 'muro';
+
+export type PlaceId = 'servi' | 'lungarno-est' | 'lungarno-ovest';
+
+export interface LevelDef {
+  id: number;
+  place: PlaceId;
+  from: number;
+  to: number;
+  speed: number;
+  speedEnd: number;
+  /** secondi di preavviso a terra; 0 = nessun segno */
+  warn: number;
+  /** probabilità che il segno ci sia davvero (livello 6: misto) */
+  warnChance: number;
+  minGap: number;
+  /** larghezza del varco buono (m) */
+  gap: [number, number];
+  /** secondi fra un'ondata e la successiva, a inizio e fine livello */
+  beat: [number, number];
+  /** metri liberi all'inizio del livello */
+  free: number;
+  /** metri liberi alla fine (svolte e passaggi) */
+  tail: number;
+  /** quanto si riempie il resto della strada, 0..1 */
+  fill: number;
+  /** probabilità che un turista cambi traiettoria */
+  move: number;
+  weights: Partial<Record<Pattern, number>>;
+  laundry: boolean;
+}
+
+export const LEVELS: LevelDef[] = [
+  {
+    id: 1, place: 'servi', from: 0, to: 80, speed: 4.0, speedEnd: 4.0,
+    warn: 1.2, warnChance: 1, minGap: 1.0, gap: [1.5, 2.2], beat: [2.1, 1.7], free: 13, tail: 1.2,
+    fill: 0.35, move: 0.45,
+    weights: { singolo: 1, fila: 0.35 }, laundry: false,
+  },
+  {
+    id: 2, place: 'servi', from: 80, to: 172, speed: 4.5, speedEnd: 4.5,
+    warn: 0.9, warnChance: 1, minGap: 1.0, gap: [1.25, 1.7], beat: [1.65, 1.4], free: 11, tail: 1.2,
+    fill: 0.55, move: 0.5,
+    weights: { singolo: 0.35, fila: 0.6, fermo: 1, trolley: 1 }, laundry: false,
+  },
+  {
+    id: 3, place: 'servi', from: 172, to: 278, speed: 5.0, speedEnd: 5.0,
+    warn: 0.75, warnChance: 1, minGap: 1.0, gap: [1.1, 1.45], beat: [1.4, 1.15], free: 11, tail: 16,
+    fill: 0.68, move: 0.6,
+    weights: { fila: 0.5, fermo: 0.4, trolley: 0.5, selfie: 1.1, coppia: 1.1 }, laundry: true,
+  },
+  {
+    id: 4, place: 'lungarno-est', from: 278, to: 380, speed: 5.5, speedEnd: 5.5,
+    warn: 0.65, warnChance: 1, minGap: 0.7, gap: [0.95, 1.25], beat: [1.35, 1.1], free: 27, tail: 1.2,
+    fill: 0.75, move: 0.6,
+    weights: { comitiva: 1.6, fila: 0.4, coppia: 0.5, selfie: 0.5, trolley: 0.3 }, laundry: true,
+  },
+  {
+    id: 5, place: 'lungarno-est', from: 380, to: 460, speed: 6.0, speedEnd: 6.0,
+    warn: 0, warnChance: 0, minGap: 0.7, gap: [0.95, 1.25], beat: [1.25, 1.02], free: 10, tail: 1.2,
+    fill: 0.7, move: 0.75,
+    weights: { attraversa: 1, fila: 0.9, coppia: 0.6, selfie: 0.6, fermo: 0.4, slalom: 0.7 }, laundry: true,
+  },
+  {
+    id: 6, place: 'lungarno-ovest', from: 460, to: 600, speed: 6.0, speedEnd: 6.8,
+    warn: 0.6, warnChance: 0.5, minGap: 0.7, gap: [0.74, 1.0], beat: [1.05, 0.8], free: 18, tail: 1.2,
+    fill: 0.95, move: 0.65,
+    weights: { comitiva: 0.8, fila: 0.6, muro: 1.2, selfie: 0.6, coppia: 0.6, slalom: 0.9, trolley: 0.3, attraversa: 0.5 },
+    laundry: true,
+  },
+];
+
+export function levelAt(s: number): LevelDef {
+  for (const l of LEVELS) if (s < l.to) return l;
+  return LEVELS[LEVELS.length - 1];
+}
+
+/** Velocità nominale del protagonista nel punto s, raccordata fra un livello e l'altro. */
+export function speedAt(s: number): number {
+  const l = levelAt(s);
+  const k = Math.max(0, Math.min(1, (s - l.from) / (l.to - l.from)));
+  let v = l.speed + (l.speedEnd - l.speed) * k;
+  const prev = LEVELS[l.id - 2];
+  if (prev && s - l.from < 6) {
+    const b = Math.max(0, (s - l.from) / 6);
+    v = prev.speedEnd + (v - prev.speedEnd) * b;
+  }
+  return v;
+}

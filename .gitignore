@@ -1,0 +1,11 @@
+node_modules/
+tools/
+dist/
+.cache/
+test-results/
+playwright-report/
+shots/
+*.log
+*.blend
+*.blend1
+__pycache__/
