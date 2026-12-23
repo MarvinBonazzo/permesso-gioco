@@ -94,7 +94,8 @@ button:focus-visible { outline: 3px solid var(--ocra); outline-offset: 3px; }
 .fumetto.on { visibility: visible; }
 
 .lampo { position: absolute; inset: 0; background: #fff; opacity: 0; }
-.buio { position: absolute; inset: 0; background: #0b0605; opacity: 0; }
+.attesa { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); padding: 12px 22px; border-radius: 14px; background: #fff8e8; color: #2a1410; font: 700 clamp(17px, 2.4vmin + 8px, 26px)/1.25 'Barlow Condensed', sans-serif; box-shadow: 0 6px 0 #0006; opacity: 0; visibility: hidden; transition: opacity .2s; }
+.attesa.on { opacity: 1; visibility: visible; }
 
 /* ---------------------------------------------------------------- schermate */
 .schermo { position: absolute; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: flex-end; text-align: center; padding: calc(var(--sat) + 18px) calc(var(--sar) + 18px) calc(var(--sab) + 26px) calc(var(--sal) + 18px); }

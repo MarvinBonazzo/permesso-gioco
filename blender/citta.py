@@ -196,6 +196,15 @@ def cuoci(ogg, img=None, passate=512, margine=6, tipo='DIFFUSE', filtro={'DIRECT
         bpy.ops.object.bake(type=tipo, pass_filter=filtro, target='VERTEX_COLORS')
         c = np.empty(len(a.data) * 4, np.float32); a.data.foreach_get('color', c); return c.reshape(-1, 4)[:, :3]
 
+def cuoci_quadri(ogg, kit, passate=256, stretti=(.06, .15, .28)):
+    """Luce nei vertici di un Kit. Si cuoce su copie coi quadri ristretti verso il centro e si tiene il valore di mezzo:
+    così gli angoli infilati dentro ad altri pezzi non diventano neri."""
+    P = np.array(kit.p, float).reshape(-1, 4, 3); N = np.array(kit.n, float).reshape(-1, 4, 3); c = P.mean(1, keepdims=True); L = []
+    for k in stretti:
+        o = ogg.copy(); o.data = ogg.data.copy(); bpy.context.scene.collection.objects.link(o); o.data.vertices.foreach_set('co', in_blender((P + (c - P) * k + N * .012).reshape(-1, 3)).astype(np.float32).ravel()); o.data.update()
+        L.append(cuoci(o, None, passate)); d = o.data; bpy.data.objects.remove(o); bpy.data.meshes.remove(d)
+    L = np.array(L); m = np.take_along_axis(L, np.argsort(L.sum(-1), 0)[1][None, :, None].repeat(3, -1), 0)[0]; return m
+
 def pixel(img): a = np.empty(img.size[0] * img.size[1] * 4, np.float32); img.pixels.foreach_get(a); return a.reshape(img.size[1], img.size[0], 4)
 
 def render(nome, occhio, mira, fov=50, w=960, h=540, passate=48):

@@ -19,6 +19,7 @@ export const TESTI = {
   metri: 'a i’ lampredotto',
   record: 'Record',
   caricamento: 'Si scalda i’ brodo…',
+  attesa: 'Un attimo: c’è coda a i’ sottopasso…',
 
   /** scritta grande all'inizio di ogni livello: titolo + cosa cambia */
   livelli: [
@@ -50,6 +51,8 @@ export const TESTI = {
   freno: ['Bono bono bono!', 'Fermo lì!', 'Piano!'],
   scatto: ['Via via via!', 'Ora o mai più!', 'O la va o la spacca!'],
   dietrofront: ['Gl’è di là! Che grullo!'],
+  /** passa davanti al banchino correndo dalla parte sbagliata */
+  odorino: ['Che odorino… mah, tiriam via!'],
   pelo: 'Per un pelo!',
   peloSerie: ['Per un pelo!', 'Doppio pelo!', 'Che pelo!', 'Peloso!', 'Imprendibile!', 'Un gatto!'],
 

@@ -16,7 +16,7 @@ def grana(nome, h, w, scala, rng):
     t = t - cv2.GaussianBlur(t, (0, 0), 14); t /= t.std(); t = np.concatenate([t, t[:, ::-1]], 1); t = np.concatenate([t, t[::-1]], 0)
     return np.tile(t, (h // t.shape[0] + 1, w // t.shape[1] + 1))[:h, :w]
 
-def lastre(W, H, ppm, larg, lung, ang, seme, n, giunto=.011, tono=(.33, .315, .285), chiaro=.1, righe=.5):
+def lastre(W, H, ppm, larg, lung, ang, seme, n, giunto=.011, tono=(.33, .315, .285), chiaro=.1, righe=.5, ciclo=False):
     """W, H in metri; filari larghi `larg` inclinati di `ang` gradi; periodo H = n filari. -> albedo lineare, altezza"""
     rng = np.random.default_rng(seme); w, h = int(round(W * ppm)), int(round(H * ppm)); X, Z = np.meshgrid((np.arange(w) + .5) / ppm, (np.arange(h) + .5) / ppm)
     # giunti leggermente storti
@@ -27,6 +27,10 @@ def lastre(W, H, ppm, larg, lung, ang, seme, n, giunto=.011, tono=(.33, .315, .2
     for i in range(n):
         m = rr == i; j = [amin - rng.uniform(0, lung[1])]
         while j[-1] < amax: j.append(j[-1] + rng.uniform(*lung) * (1 if rng.random() > .15 else .6))
+        if ciclo:           # il filare si richiude su se stesso: la texture si affianca senza giunta
+            q = [rng.uniform(*lung) * (1 if rng.random() > .15 else .6)]
+            while sum(q) < W - .3: q.append(rng.uniform(*lung) * (1 if rng.random() > .15 else .6))
+            q = np.array(q) * W / sum(q); s0 = -rng.uniform(.2, .8) * q[0]; j = np.concatenate([[s0 - q[-1]], s0 + np.concatenate([[0], np.cumsum(q)]), [s0 + W + q[0]]]); k = np.clip(np.searchsorted(j, A0[m]) - 1, 0, len(j) - 2); idx[m] = base + (k - 1) % len(q); d0[m] = A0[m] - j[k]; d1[m] = j[k + 1] - A0[m]; base += len(q); continue
         j = np.array(j); k = np.searchsorted(j, A0[m]) - 1; idx[m] = base + k; d0[m] = A0[m] - j[k]; d1[m] = j[k + 1] - A0[m]; base += len(j)
     bordo = np.minimum(np.minimum(fb, L - fb), np.minimum(d0, d1)); bordo = bordo + .003 * rumore(h, w, .05 * ppm, rng)
     N = base; T = rng.normal(0, 1, N); cal = rng.normal(0, 1, N); nuova = rng.random(N) < .05; incl = rng.normal(0, 1, (N, 2)); liscia = rng.random(N); dirz = rng.random(N) < .5; fase = rng.uniform(0, 9, N)

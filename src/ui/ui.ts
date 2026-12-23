@@ -43,7 +43,7 @@ export class Ui {
   private plate = el('div', 'targa', '', this.root);
   private bubble = el('div', 'fumetto', '', this.root);
   private flashEl = el('div', 'lampo', '', this.root);
-  private darkEl = el('div', 'buio', '', this.root);
+  private waitEl = el('div', 'attesa', TESTI.attesa, this.root);
   private screens = new Map<string, HTMLElement>();
   private muteBtns: HTMLElement[] = [];
   private bubbleT = 0;
@@ -52,7 +52,6 @@ export class Ui {
   on: Partial<Record<'play' | 'retry' | 'mute' | 'pause' | 'resume' | 'home' | 'training' | 'credits' | 'share', () => void>> & { level?: (n: number) => void } = {};
 
   constructor() {
-    this.root.insertBefore(this.darkEl, this.root.firstChild);
     const v = el('div', 'vestiti', '', this.hud);
     for (const g of GARMENTS) {
       const i = el('i', '', ICONS[g], v);
@@ -207,6 +206,8 @@ export class Ui {
 
   /** scritta che vola via da un punto dello schermo */
   pop(text: string, x: number, y: number, extra = '', color = ''): void {
+    // una scritta alla volta: quando i turisti sono tanti si coprirebbero fra loro
+    for (const v of this.root.querySelectorAll('.volante')) v.remove();
     const e = el('div', 'grido volante', text + (extra ? `<em>${extra}</em>` : ''), this.root);
     const w = innerWidth;
     e.style.setProperty('--x', `${Math.max(w * 0.24, Math.min(w * 0.76, x))}px`);
@@ -243,8 +244,9 @@ export class Ui {
   flash(v: number): void {
     this.flashEl.style.opacity = String(v);
   }
-  dark(v: number): void {
-    this.darkEl.style.opacity = String(v);
+  /** rete lenta: il prossimo luogo non è ancora arrivato */
+  wait(on: boolean): void {
+    this.waitEl.classList.toggle('on', on);
   }
 
   lost(m: number, line: string): void {

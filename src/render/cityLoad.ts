@@ -38,14 +38,25 @@ export class Magazzino {
       }
     }
   }
+  private gia = new Map<string, Promise<unknown>>();
+  /** ogni file si scarica una volta sola, anche se serve a tutti e due i luoghi */
+  private una<T>(nome: string, f: () => Promise<T>): Promise<T> {
+    let p = this.gia.get(nome) as Promise<T> | undefined;
+    if (!p) {
+      p = f();
+      this.gia.set(nome, p);
+      p.catch(() => this.gia.delete(nome));
+    }
+    return p;
+  }
   tex(nome: string, ripeti = false): Promise<THREE.Texture> {
-    return this.conta(this.insisti(() => this.ktx.loadAsync(`${BASE}citta/${nome}.ktx2`)).then((t) => {
+    return this.una(nome, () => this.conta(this.insisti(() => this.ktx.loadAsync(`${BASE}citta/${nome}.ktx2`)).then((t) => {
       t.colorSpace = THREE.SRGBColorSpace;
       t.anisotropy = this.ani;
       if (ripeti) t.wrapS = t.wrapT = THREE.RepeatWrapping;
       t.needsUpdate = true;
       return t as THREE.Texture;
-    }));
+    })));
   }
   foto(nome: string): Promise<THREE.Texture> {
     return this.conta(this.insisti(() => new THREE.TextureLoader().loadAsync(`${BASE}citta/${nome}`)));
@@ -59,7 +70,7 @@ export class Magazzino {
   }
   /** nome -> geometria, con le posizioni già riportate in metri */
   modelli(nome: string): Promise<Record<string, THREE.BufferGeometry>> {
-    return this.conta(this.insisti(() => this.gltf.loadAsync(`${BASE}citta/${nome}`)).then((g) => {
+    return this.una(nome, () => this.conta(this.insisti(() => this.gltf.loadAsync(`${BASE}citta/${nome}`)).then((g) => {
       const out: Record<string, THREE.BufferGeometry> = {};
       g.scene.updateMatrixWorld(true);
       g.scene.traverse((o) => {
@@ -75,7 +86,7 @@ export class Magazzino {
         out[o.name || o.parent?.name || ''] = geo;
       });
       return out;
-    }));
+    })));
   }
 }
 

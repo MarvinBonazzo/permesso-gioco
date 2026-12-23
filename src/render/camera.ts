@@ -24,6 +24,8 @@ export class GameCamera {
   pull = 0;
   /** passaggio coperto: camera più bassa e vicina */
   tunnel = 0;
+  /** dietrofront: camera più vicina, per non finire dentro ai palazzi */
+  tight = 0;
   viewX = 0;
   /** schermata iniziale: 1 = vicino al protagonista, con la Cupola alle sue spalle */
   intro = 0;
@@ -34,6 +36,13 @@ export class GameCamera {
   }
   get portrait(): boolean {
     return this.aspect < 1;
+  }
+
+  /** All'uscita dal Verone la camera passa in mezzo all'arco, senza infilarsi nelle colonne. */
+  verone(): void {
+    const p = this.cam.position;
+    const lim = 1.95 + 9 * THREE.MathUtils.smoothstep(p.z, 0.35, 2.4);
+    p.x = THREE.MathUtils.clamp(p.x, -lim, lim);
   }
 
   /** (px, pz) protagonista, yaw direzione di marcia, roadX = scostamento del protagonista dalla mezzeria */
@@ -54,7 +63,7 @@ export class GameCamera {
       v = vMax;
     }
     v = Math.max(v, vMin);
-    dist = THREE.MathUtils.lerp(dist, dist * 0.82, this.tunnel);
+    dist *= (1 - 0.26 * this.tunnel) * (1 - 0.2 * this.tight);
     height = THREE.MathUtils.lerp(height, 2.7, this.tunnel);
     const alpha = Math.atan(height / dist);
     const pitch = alpha - Math.atan(low * Math.tan(v / 2));

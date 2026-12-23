@@ -7,7 +7,7 @@ import { makeBot, type Bot, type BotKind } from './game/bots';
 import './render/look';
 import { GameView } from './render/view';
 import { GameCamera } from './render/camera';
-import { cameraYaw, SWAP_S } from './render/path';
+import { cameraYaw, frameAt, SWAP_S, UTURN, UTURN_END } from './render/path';
 import { greyCast } from './render/assets';
 import { createCity } from './render/city';
 import type { City } from './render/cityApi';
@@ -22,6 +22,8 @@ import { ease } from './render/anim';
 export type AppState = 'load' | 'title' | 'run' | 'paused' | 'lost' | 'won' | 'menu';
 
 const params = new URLSearchParams(location.search);
+/** dove ci si ferma ad aspettare il Lungarno, se la rete è lenta */
+const ATTESA_S = 259;
 
 export class App {
   readonly canvas = document.getElementById('gioco') as HTMLCanvasElement;
@@ -46,6 +48,8 @@ export class App {
   /** secondi reali dall'inizio della scena finale */
   endT = 0;
   errors: string[] = [];
+  /** camera libera, per fotografare la città dai test */
+  libera: { x: number; y: number; z: number; a: number; b: number; c: number; f: number } | null = null;
   private acc = 0;
   private last = 0;
   private slow = 0;
@@ -56,8 +60,10 @@ export class App {
   private wonShown = false;
   private place = '';
   private contextLost = false;
+  private attesa = false;
   private v = new THREE.Vector3();
   private lineAt = 0;
+  private annusato = false;
 
   constructor() {
     this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, stencil: true, powerPreference: 'high-performance', alpha: false });
@@ -101,10 +107,13 @@ export class App {
     this.view.onStep = (f, bare) => this.audio.step(f, bare);
     this.resize();
     this.home();
-    const auto = params.get('auto');
-    if (auto !== null || this.botKind) this.start(Number(params.get('level') ?? 0) || undefined, Number(params.get('seed') ?? 0) || undefined);
     this.last = performance.now();
     this.renderer.setAnimationLoop((t) => this.frame(t));
+    this.audio.prepara();
+    // il secondo luogo si scarica mentre si gioca nel primo
+    void this.city.load('lungarno');
+    const auto = params.get('auto');
+    if (auto !== null || this.botKind) this.start(Number(params.get('level') ?? 0) || undefined, Number(params.get('seed') ?? 0) || undefined);
   }
 
   // ---------------------------------------------------------------- comandi dell'interfaccia
@@ -169,13 +178,20 @@ export class App {
     this.intro = 1;
     this.ui.hideCards();
     this.ui.show('title');
-    this.ui.dark(0);
     this.audio.stop();
     const r = this.save;
     this.ui.setRecord(r.games ? (r.wins ? `${TESTI.record}: ${r.bestPoints} punti, ${r.bestWorn} vestiti su 6` : `${TESTI.record}: ${Math.floor(r.bestMeters)} metri su 600`) : '');
   }
 
   start(level?: number, seed?: number): void {
+    const luogo = frameAt(level ? LEVELS[level - 1].from : 0).world;
+    if (!this.city.ready(luogo)) {
+      // allenamento chiesto prima che il Lungarno sia arrivato
+      this.state = 'load';
+      this.ui.show('load');
+      void this.city.load(luogo, (k) => this.ui.progress(k)).then(() => this.start(level, seed));
+      return;
+    }
     this.training = level ?? 0;
     this.seed = seed ?? ((Math.random() * 0x7fffffff) | 0) + 1;
     this.course = generateCourse(this.seed);
@@ -188,7 +204,7 @@ export class App {
     this.acc = 0;
     this.slow = 0;
     this.endT = 0;
-    this.lostShown = this.laughed = this.wonShown = false;
+    this.lostShown = this.laughed = this.wonShown = this.annusato = false;
     this.cam.front = 0;
     this.cam.frontSpin = 0;
     this.cam.pull = 0;
@@ -368,6 +384,14 @@ export class App {
     if (this.state === 'paused') dt = 0;
     this.time += dt;
 
+    // rete lenta: si aspetta all'imbocco del sottopasso, non a metà strada
+    const attesa = this.state === 'run' && sim.s > ATTESA_S && !this.city.ready('lungarno');
+    if (attesa !== this.attesa) {
+      this.attesa = attesa;
+      this.ui.wait(attesa);
+    }
+    if (attesa) dt = 0;
+
     if (this.state === 'run') {
       let k = 1;
       if (this.slow > 0) {
@@ -385,6 +409,11 @@ export class App {
       if (guard >= 60) this.acc = 0;
       dt *= k;
       this.intro = Math.max(0, this.intro - real * 1.25);
+      // il lampredotto era lì accanto, ma lui corre dalla parte sbagliata
+      if (!this.annusato && sim.s > 312 && sim.s < 330) {
+        this.annusato = true;
+        this.say(TESTI.odorino, 1.9);
+      }
       this.chatT -= dt;
       if (this.chatT <= 0 && !this.ui.talking) {
         this.lineAt = (Math.random() * TESTI.corsa.length) | 0;
@@ -399,11 +428,11 @@ export class App {
 
     // camera
     const s = sim.s + (this.state === 'run' ? sim.v * this.acc : 0);
-    const yaw = cameraYaw(s);
-    this.cam.tunnel = s > 266 && s < 300 ? Math.min(ease((s - 266) / 7), 1 - ease((s - 291) / 7)) : 0;
+    this.cam.tunnel = s > 266 && s < 303 ? Math.min(ease((s - 266) / 7), 1 - ease((s - 294) / 8)) : 0;
+    this.cam.tight = s > UTURN.at - 4 && s < UTURN_END + 9 ? Math.min(ease((s - UTURN.at + 4) / 4), 1 - ease((s - UTURN_END - 2) / 7)) : 0;
     this.cam.intro = ease(this.intro);
-    this.cam.update(real, view.hero.x, view.hero.z, yaw, sim.x);
-    this.ui.dark(s > SWAP_S - 5 && s < SWAP_S + 5 ? Math.max(0, 1 - Math.abs(s - SWAP_S) / 3.2) : 0);
+    this.cam.update(real, view.hero.x, view.hero.z, cameraYaw(s), sim.x);
+    if (s > SWAP_S && s < 312) this.cam.verone();
     this.ui.flash(view.flash * 0.55);
 
     // interfaccia
@@ -415,10 +444,22 @@ export class App {
     this.ui.updateBubble(real, (this.v.x * 0.5 + 0.5) * innerWidth, (-this.v.y * 0.5 + 0.5) * innerHeight);
     this.controls.scale = this.metersPerPixel();
 
-    this.city.update(dt, this.time, s, this.cam.cam);
     this.audio.update(real, { running: this.state === 'run', crowd: sim.tourists.length, place: this.place });
     view.shadows = this.quality.shadows;
-    if (draw) this.renderer.render(view.scene, this.cam.cam);
+    if (!draw) return;
+    if (this.libera) {
+      const f = this.libera, c = this.cam.cam;
+      c.position.set(f.x, f.y, f.z);
+      c.fov = f.f;
+      c.up.set(0, 1, 0);
+      c.lookAt(f.a, f.b, f.c);
+      c.updateProjectionMatrix();
+    }
+    // l'occhio si abitua: dal vicolo in ombra al lungarno pieno di sole
+    this.renderer.toneMappingExposure = THREE.MathUtils.lerp(1.08, 0.86, ease((s - 281) / 17));
+    this.city.riflessi(this.quality.step.reflect);
+    this.city.update(dt, this.time, s, this.cam.cam);
+    this.renderer.render(view.scene, this.cam.cam);
   }
 
   private metersPerPixel(): number {

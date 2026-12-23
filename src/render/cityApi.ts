@@ -12,4 +12,8 @@ export interface City {
   show(world: WorldId): void;
   update(dt: number, time: number, s: number, cam: THREE.PerspectiveCamera): void;
   ready(world: WorldId): boolean;
+  /** scarica il luogo (una volta sola); `avanza` riceve da 0 a 1 */
+  load(world: WorldId, avanza?: (k: number) => void): Promise<void>;
+  /** accende o spegne i riflessi veri sull'acqua */
+  riflessi(si: boolean): void;
 }

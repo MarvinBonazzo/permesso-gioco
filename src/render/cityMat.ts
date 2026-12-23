@@ -36,7 +36,7 @@ export function matFacciata(map: THREE.Texture, luce: THREE.Texture, scala: numb
       varying vec3 vW; varying vec2 vUv; varying vec2 vUl; varying vec3 vTinta; varying vec4 vLato;
       void main(){
         vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.0);
-        vec3 n = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * normal);
+        vec3 n = normalize(mat3(instanceMatrix) * normal);
         vW = w.xyz; vUv = uv; vUl = aLuce.xy + uv1 * aLuce.zw; vTinta = aTinta;
         // facce di spessore: sole diretto, sole che prende la facciata accanto, luce del cielo
         float lato = 1.0 - smoothstep(0.86, 0.94, normal.z);
@@ -57,7 +57,8 @@ export function matFacciata(map: THREE.Texture, luce: THREE.Texture, scala: numb
         float l = dot(L, vec3(0.3333));
         float f = vLato.z * 4.55;
         float vis = f > 0.3 ? smoothstep(0.30, 0.75, (l - 0.32) / f) : 0.0;
-        vec3 amb = max(L - SOLE * vLato.z * vis, vec3(0.10));
+        // dove batte il sole, la strada chiara rimanda luce anche negli spessori in ombra
+        vec3 amb = max(L - SOLE * vLato.z * vis, vec3(0.10)) + vec3(0.30, 0.26, 0.21) * vis;
         L = mix(L, SOLE * vLato.y * vis * 0.9 + amb * vLato.w, vLato.x);
         vec3 c = a * L;
         ${FINE}
@@ -66,25 +67,25 @@ export function matFacciata(map: THREE.Texture, luce: THREE.Texture, scala: numb
 }
 
 /** Terra: lastricato con luce cotta, grana ravvicinata e una velatura larga che nasconde la ripetizione. */
-export function matTerra(map: THREE.Texture, luce: THREE.Texture, scala: number, sole: THREE.Vector3, lucido = 0): THREE.ShaderMaterial {
+export function matTerra(map: THREE.Texture, luce: THREE.Texture, scala: number, sole: THREE.Vector3, lucido = 0, tinta = new THREE.Color(1, 1, 1)): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
-    uniforms: { ...COMUNI, map: { value: map }, luce: { value: luce }, uScala: { value: scala }, uSole: { value: sole }, uLucido: { value: lucido } },
+    uniforms: { ...COMUNI, map: { value: map }, luce: { value: luce }, uScala: { value: scala }, uSole: { value: sole }, uLucido: { value: lucido }, uTinta: { value: tinta } },
     side: THREE.DoubleSide,
     vertexShader: /* glsl */ `
-      attribute vec2 uv1; varying vec3 vW; varying vec2 vUv; varying vec2 vUl;
-      void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vUv = uv; vUl = uv1; gl_Position = projectionMatrix * viewMatrix * w; }`,
+      attribute vec2 uv1; varying vec3 vW; varying vec2 vUv; varying vec2 vUl; varying vec2 vP;
+      void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vP = position.xz; vUv = uv; vUl = uv1; gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: /* glsl */ `
       ${TESTA}
-      uniform sampler2D map, luce; uniform float uScala, uLucido; uniform vec3 uSole; varying vec2 vUl;
+      uniform sampler2D map, luce; uniform float uScala, uLucido; uniform vec3 uSole, uTinta; varying vec2 vUl; varying vec2 vP;
       float h(vec2 p){ vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
       float rum(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
       void main(){
-        vec3 a = texture2D(map, vUv).rgb;
+        vec3 a = texture2D(map, vUv).rgb * uTinta;
         float d = distance(cameraPosition, vW);
-        float largo = rum(vW.xz * 0.23) * 0.6 + rum(vW.xz * 0.71 + 7.0) * 0.4;
+        float largo = rum(vP * 0.23) * 0.6 + rum(vP * 0.71 + 7.0) * 0.4;
         a *= 0.86 + 0.28 * largo;
         float vic = smoothstep(16.0, 5.0, d);
-        if (vic > 0.0) a *= 1.0 + (rum(vW.xz * 46.0) + rum(vW.xz * 95.0) - 1.0) * 0.16 * vic;
+        if (vic > 0.0) a *= 1.0 + (rum(vP * 46.0) + rum(vP * 95.0) - 1.0) * 0.16 * vic;
         vec3 L = texture2D(luce, vUl).rgb * uScala;
         vec3 c = a * L;
         vec3 V = normalize(cameraPosition - vW), H = normalize(V + uSole);
@@ -147,32 +148,54 @@ export function matFoto(map: THREE.Texture, forza: THREE.Color, foschia = 1): TH
   });
 }
 
+/** L'altra riva: palazzi, argine e colline in un atlante solo; uv1 = (velo di foschia, metà della luminosità). */
+export function matRiva(map: THREE.Texture, forza: THREE.Color): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: { ...COMUNI, map: { value: map }, uForza: { value: forza } },
+    side: THREE.DoubleSide,
+    vertexShader: /* glsl */ `
+      attribute vec2 uv1; varying vec3 vW; varying vec2 vUv; varying vec2 vQ;
+      void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vUv = uv; vQ = uv1; gl_Position = projectionMatrix * viewMatrix * w; }`,
+    fragmentShader: /* glsl */ `
+      ${TESTA}
+      uniform sampler2D map; uniform vec3 uForza; varying vec2 vQ;
+      void main(){
+        vec3 c = mix(texture2D(map, vUv).rgb * uForza * (vQ.y * 2.0), uFog, vQ.x);
+        gl_FragColor = vec4(c, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  });
+}
+
 /** Cielo fotografico: segue la camera e si disegna per ultimo fra gli oggetti opachi. */
-export function creaCielo(map: THREE.Texture): { mesh: THREE.Mesh; gira: (a: number) => void } {
+export interface Cielo { mesh: THREE.Mesh; gira: (a: number) => void; readonly giro: number; map: THREE.Texture }
+/** `forza`: 1 = come si vede a schermo; di più per i riflessi, che passano dalla curva dei colori */
+export function creaCielo(map: THREE.Texture, forza = 1): Cielo {
   map.minFilter = map.magFilter = THREE.LinearFilter;
   map.generateMipmaps = false;
   map.wrapS = THREE.RepeatWrapping;
   map.colorSpace = THREE.SRGBColorSpace;
   const giro = { value: 0 };
   const m = new THREE.ShaderMaterial({
-    uniforms: { map: { value: map }, uGiro: giro },
+    uniforms: { map: { value: map }, uGiro: giro, uForza: { value: forza } },
     depthWrite: false,
     side: THREE.BackSide,
     vertexShader: /* glsl */ `
       varying vec3 vD;
       void main(){ vD = position; vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0); gl_Position = p.xyww; }`,
     fragmentShader: /* glsl */ `
-      varying vec3 vD; uniform sampler2D map; uniform float uGiro;
+      varying vec3 vD; uniform sampler2D map; uniform float uGiro, uForza;
       void main(){
         vec3 d = normalize(vD);
         float e = degrees(asin(clamp(d.y, -1.0, 1.0)));
         vec2 u = vec2(atan(d.x, -d.z) / 6.2831853 + uGiro, clamp((e + 3.5) / 66.8, 0.003, 0.997));
-        gl_FragColor = vec4(texture2D(map, u).rgb, 1.0);
+        gl_FragColor = vec4(texture2D(map, u).rgb * uForza, 1.0);
         #include <colorspace_fragment>
       }`,
   });
   const mesh = new THREE.Mesh(new THREE.SphereGeometry(10, 24, 16), m);
   mesh.frustumCulled = false;
   mesh.renderOrder = 2;
-  return { mesh, gira: (a) => (giro.value = a) };
+  return { mesh, map, gira: (a) => { giro.value = a; }, get giro() { return giro.value; } };
 }

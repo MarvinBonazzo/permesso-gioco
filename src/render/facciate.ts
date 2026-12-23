@@ -1,0 +1,44 @@
+/** Facciate vere ripetute con istanze: un tipo = una foto raddrizzata e il suo rilievo. */
+import * as THREE from 'three';
+import { matFacciata } from './cityMat';
+
+export interface DatiFacciata { k: string; O: number[]; U: number[]; N: number[]; s: [number, number]; lm: number[]; t: number[] }
+
+export interface Luogo {
+  group: THREE.Group;
+  /** luce del sole a terra, 0..1 */
+  sole: (x: number, z: number) => number;
+  S: THREE.Vector3;
+  update: (dt: number, time: number, s: number, cam: THREE.PerspectiveCamera) => void;
+  /** vero = si vede solo dal sottopasso: resta il minimo indispensabile */
+  passaggio?: (solo: boolean) => void;
+}
+
+/** Una maglia a istanze per ogni tipo di facciata presente nell'elenco. */
+export function creaFacciate(k: string, base: THREE.BufferGeometry, foto: THREE.Texture, luce: THREE.Texture, scala: number, S: THREE.Vector3, muro: number[], elenco: DatiFacciata[]): THREE.InstancedMesh {
+  const el = elenco.filter((f) => f.k === k);
+  // le coordinate si condividono fra i luoghi, solo le istanze sono nuove
+  const b = new THREE.BufferGeometry();
+  for (const n of ['position', 'normal', 'uv', 'uv1']) b.setAttribute(n, base.getAttribute(n));
+  b.setIndex(base.getIndex());
+  const mesh = new THREE.InstancedMesh(b, matFacciata(foto, luce, scala, S, muro), el.length);
+  const rett = new Float32Array(el.length * 4), tinta = new Float32Array(el.length * 3), nor = new Float32Array(el.length * 3);
+  const M = new THREE.Matrix4();
+  el.forEach((f, j) => {
+    M.set(f.U[0] * f.s[0], 0, f.N[0], f.O[0], 0, f.s[1], 0, f.O[1], f.U[2] * f.s[0], 0, f.N[2], f.O[2], 0, 0, 0, 1);
+    mesh.setMatrixAt(j, M);
+    rett.set(f.lm, j * 4); tinta.set(f.t, j * 3); nor.set(f.N, j * 3);
+  });
+  b.setAttribute('aLuce', new THREE.InstancedBufferAttribute(rett, 4));
+  b.setAttribute('aTinta', new THREE.InstancedBufferAttribute(tinta, 3));
+  b.setAttribute('aN', new THREE.InstancedBufferAttribute(nor, 3));
+  mesh.frustumCulled = false;
+  return mesh;
+}
+
+/** Aggiunge un oggetto fermo: la matrice si calcola una volta sola. */
+export function fisso(g: THREE.Group, o: THREE.Object3D): void {
+  o.matrixAutoUpdate = false;
+  o.updateMatrix();
+  g.add(o);
+}

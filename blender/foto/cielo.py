@@ -12,4 +12,4 @@ xs = np.arange(a.shape[1])[None] - (W - 1 - 2437); ys = np.arange(a.shape[0])[:,
 s = np.where(a <= .0031308, a * 12.92, 1.055 * np.clip(a, 1e-6, 1) ** (1 / 2.4) - .055) * 255; s = s + (np.random.default_rng(0).random(s.shape[:2]) - .5)[..., None] * .9
 s = np.clip(np.round(s), 0, 255).astype(np.uint8); s = cv2.resize(s, (4096, 760), interpolation=cv2.INTER_AREA); import os; os.makedirs('public/citta', exist_ok=True)
 from PIL import Image
-im = Image.fromarray(s); im.save('public/citta/cielo.webp', quality=84, method=6); im.resize((2048, 380), Image.LANCZOS).save('shots/cielo2.jpg', quality=90); print(os.path.getsize('public/citta/cielo.webp') // 1024, 'KB')
+im = Image.fromarray(s); im.save('public/citta/cielo.webp', quality=95, method=6); im.resize((2048, 380), Image.LANCZOS).save('shots/cielo2.jpg', quality=90); print(os.path.getsize('public/citta/cielo.webp') // 1024, 'KB')

@@ -1,7 +1,7 @@
 /**
  * Fotografa il gioco in punti precisi, senza aspettare il tempo reale.
  *   node scripts/foto.mjs <cartella> <scena,scena,...> [pc,tel,telo] [query]
- * Scene: titolo | s<metri> | perso | vinto | vestiti<n> (corsa con n vestiti) | livello<n>
+ * Scene: c<x>_<y>_<z>_<mira x>_<y>_<z>_<campo> (camera libera sul Lungarno, `v` al posto di `c` per via dei Servi) | titolo | s<metri> | perso | vinto | vestiti<n> (corsa con n vestiti) | livello<n>
  */
 import { chromium, webkit } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
@@ -38,7 +38,15 @@ const jobs = views.split(',').map(async (vn) => {
       const run = (until, dt = 1 / 60) => { let n = 0; while (!until() && n++ < 60 * 400) g.tick(dt, false); };
       const worn = /v(\d)$/.exec(sc)?.[1];
       if (sc === 'titolo') { g.home(); for (let i = 0; i < 150; i++) g.tick(1 / 60, false); }
-      else {
+      else if (/^[cv]-?\d/.test(sc)) {
+        const [x, y, z, a, b, c, f] = sc.slice(1).split('_').map(Number);
+        const s0 = sc[0] === 'c' ? 400 : 60;
+        g.home(); g.start(undefined, seed); g.sim.tourists.length = 0; g.sim.s = s0; g.tick(1 / 60, false);
+        g.libera = { x, y, z, a, b, c, f };
+        document.getElementById('ui').style.display = 'none';
+      } else {
+        g.libera = null;
+        document.getElementById('ui').style.display = '';
         g.home();
         g.start(undefined, seed);
         g.bot = makeBot('perfetto', g.course, seed);
@@ -55,6 +63,7 @@ const jobs = views.split(',').map(async (vn) => {
         }
         if (sc.startsWith('vinto')) { run(() => g.state === 'won'); for (let t = 0; t < 3; t += 1 / 60) g.tick(1 / 60, false); }
       }
+      if (!/^(perso|vinto|titolo)/.test(sc)) g.ui.hideCards();
       g.tick(1 / 60, true);
     }, sc);
     await page.waitForTimeout(sc.startsWith('perso') || sc.startsWith('vinto') ? 700 : 260);

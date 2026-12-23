@@ -1,23 +1,429 @@
-/** Interfaccia sonora: per ora muta, il motore vero arriva dopo il prototipo. */
+/** Il suono del gioco: musica che accelera, versi buffi e folla. Tutto sintetizzato, nasce al primo tocco. */
+import * as S from './sintesi';
+import type { Richiesta, Risposta } from './suoni.worker';
+import { accordo, ARRANGIAMENTI, FANFARA, FANFARA_ACCORDI, type Arrangiamento } from './musica';
+
+type Nome = S.Suono;
+const CORDE: [Nome, number][] = [['corda60', 60], ['corda67', 67], ['corda74', 74], ['corda81', 81], ['corda88', 88]];
+const VUOTO = 0.0001;
+
 export class GameAudio {
   muted = false;
-  unlock(): void {}
-  setMuted(m: boolean): void { this.muted = m; }
-  level(_n: number): void {}
-  start(_level: number): void {}
-  stop(): void {}
-  hit(_left: number): void {}
-  near(_streak: number): void {}
-  side(): void {}
-  dash(): void {}
-  brake(): void {}
-  step(_foot: number, _bare: boolean): void {}
-  laundry(): void {}
-  lose(): void {}
-  laugh(): void {}
-  flash(): void {}
-  win(): void {}
-  mumble(_text: string): void {}
-  update(_dt: number, _s: { running: boolean; crowd: number; place: string }): void {}
-  suspend(_on: boolean): void {}
+  private c: AudioContext | null = null;
+  private uscita!: GainNode;
+  private musica!: GainNode;
+  /** la musica passa da qui: allungando il ritardo si "strozza" come un giradischi che si ferma */
+  private freno!: DelayNode;
+  private effetti!: GainNode;
+  private voci!: GainNode;
+  private fondo!: GainNode;
+  private suoni: Partial<Record<Nome, AudioBuffer>> = {};
+  /** onde pronte, in attesa che il browser conceda l'audio */
+  private onde = new Map<Nome, S.Onda>();
+  private operaio: Worker | null = null;
+  private voce = 0;
+  private attese = new Map<number, (o: S.Onda) => void>();
+  private livello = 0;
+  private suonando = false;
+  private passo = 0;
+  private prossima = 0;
+  private arr: Arrangiamento = ARRANGIAMENTI[0];
+  private fermo = false;
+  private folla: GainNode | null = null;
+  private fiume: GainNode | null = null;
+  private chiacchiera = 3;
+  private rintocco = 14;
+  private vocine: AudioBufferSourceNode | null = null;
+  private ultimaVoce = 0;
+
+  // ---------------------------------------------------------------- accensione
+
+  /** I browser fanno partire l'audio solo dopo un tocco: si chiama a ogni pressione, costa nulla. */
+  unlock(): void {
+    if (!this.c) {
+      const C = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!C) return;
+      try {
+        this.c = new C({ latencyHint: 'interactive' });
+      } catch {
+        return;
+      }
+      this.collega(this.c);
+      this.prepara();
+      this.carica();
+    }
+    if (this.c.state !== 'running' && !this.fermo) this.c.resume().catch(() => {});
+  }
+
+  private collega(c: BaseAudioContext): void {
+    const g = (v: number, a: AudioNode): GainNode => {
+      const n = c.createGain();
+      n.gain.value = v;
+      n.connect(a);
+      return n;
+    };
+    const comp = c.createDynamicsCompressor();
+    comp.threshold.value = -14;
+    comp.ratio.value = 5;
+    comp.attack.value = 0.004;
+    comp.release.value = 0.18;
+    comp.connect(c.destination);
+    this.uscita = g(this.muted ? 0 : 0.9, comp);
+    this.effetti = g(0.8, this.uscita);
+    this.voci = g(0.75, this.uscita);
+    this.fondo = g(0.5, this.uscita);
+    this.freno = c.createDelay(3);
+    this.freno.delayTime.value = 0;
+    this.freno.connect(this.uscita);
+    this.musica = g(0.42, this.freno);
+  }
+
+  /** Si chiama appena il gioco è carico: i suoni si preparano mentre si guarda la schermata iniziale. */
+  prepara(): void {
+    if (this.operaio || this.onde.size) return;
+    try {
+      const w = (this.operaio = new Worker(new URL('./suoni.worker.ts', import.meta.url), { type: 'module' }));
+      w.onmessage = (e: MessageEvent<Risposta>) => {
+        const m = e.data;
+        if ('nome' in m) this.arrivato(m.nome, m.onda);
+        else {
+          this.attese.get(m.id)?.(m.onda);
+          this.attese.delete(m.id);
+        }
+      };
+      w.onerror = () => {
+        this.operaio = null;
+        void this.daSolo();
+      };
+    } catch {
+      void this.daSolo();
+    }
+  }
+  /** senza processo a parte: un suono alla volta, a pezzetti */
+  private async daSolo(): Promise<void> {
+    for (const n of Object.keys(S.SUONI) as Nome[]) {
+      if (this.onde.has(n) || this.suoni[n]) continue;
+      this.arrivato(n, S.SUONI[n]());
+      await new Promise((ok) => setTimeout(ok, 16));
+    }
+  }
+  private arrivato(n: Nome, o: S.Onda): void {
+    this.onde.set(n, o);
+    if (this.c) this.carica();
+  }
+  private carica(): void {
+    const c = this.c!;
+    for (const [n, o] of this.onde) {
+      if (this.suoni[n]) continue;
+      const b = c.createBuffer(1, o.length, S.FREQ);
+      b.getChannelData(0).set(o);
+      this.suoni[n] = b;
+    }
+    this.onde.clear();
+    if (!this.folla && this.suoni.folla) this.folla = this.gira('folla');
+    if (!this.fiume && this.suoni.fiume) this.fiume = this.gira('fiume');
+  }
+
+  /** folla e fiume girano sempre, si alzano e si abbassano */
+  private gira(n: Nome): GainNode {
+    const c = this.c!, g = c.createGain(), s = c.createBufferSource();
+    g.gain.value = 0;
+    g.connect(this.fondo);
+    s.buffer = this.suoni[n]!;
+    s.loop = true;
+    s.connect(g);
+    s.start();
+    return g;
+  }
+
+  setMuted(m: boolean): void {
+    this.muted = m;
+    if (this.c) this.uscita.gain.setTargetAtTime(m ? 0 : 0.9, this.c.currentTime, 0.02);
+  }
+  suspend(on: boolean): void {
+    this.fermo = on;
+    if (!this.c) return;
+    if (on) this.c.suspend().catch(() => {});
+    else this.c.resume().catch(() => {});
+  }
+
+  // ---------------------------------------------------------------- suonare un suono
+
+  private da(n: Nome, dove: AudioNode, vol = 1, tono = 1, quando = 0, lato = 0, taglio = 0): AudioBufferSourceNode | null {
+    const c = this.c, b = this.suoni[n];
+    if (!c || !b || this.fermo) return null;
+    const t = Math.max(c.currentTime, quando || c.currentTime);
+    const s = c.createBufferSource();
+    s.buffer = b;
+    s.playbackRate.value = tono;
+    const g = c.createGain();
+    g.gain.value = vol;
+    s.connect(g);
+    s.start(t);
+    if (taglio > 0) {
+      g.gain.setValueAtTime(vol, t + taglio);
+      g.gain.exponentialRampToValueAtTime(VUOTO, t + taglio + 0.07);
+      s.stop(t + taglio + 0.09);
+    }
+    if (lato && c.createStereoPanner) {
+      const p = c.createStereoPanner();
+      p.pan.value = Math.max(-1, Math.min(1, lato));
+      g.connect(p).connect(dove);
+    } else g.connect(dove);
+    return s;
+  }
+  private fx(n: Nome, vol = 1, tono = 1, fra = 0, lato = 0): void {
+    if (this.c) this.da(n, this.effetti, vol, tono, this.c.currentTime + fra, lato);
+  }
+
+  // ---------------------------------------------------------------- musica
+
+  level(n: number): void {
+    this.livello = n;
+    if (!this.c) return;
+    const nuovo = ARRANGIAMENTI[n] ?? ARRANGIAMENTI[0];
+    // cambia brano o tono: si riparte da capo, altrimenti si continua dalla stessa battuta, più in fretta
+    if (nuovo.brano !== this.arr.brano) this.passo = 0;
+    this.arr = nuovo;
+    if (n > 1) this.fx('cassa', 0.7);
+    if (n === 1) this.campane(3, 1.9);
+    if (n === 4) this.campane(2, 1.6, 0.5);
+  }
+  start(level: number): void {
+    this.livello = level;
+    this.arr = ARRANGIAMENTI[level] ?? ARRANGIAMENTI[0];
+    this.passo = 0;
+    this.prossima = 0;
+    this.suonando = true;
+    if (!this.c) return;
+    const t = this.c.currentTime;
+    this.freno.delayTime.cancelScheduledValues(t);
+    this.freno.delayTime.setValueAtTime(0, t);
+    this.musica.gain.cancelScheduledValues(t);
+    this.musica.gain.setTargetAtTime(0.42, t, 0.03);
+    this.vocine?.stop();
+    this.vocine = null;
+  }
+  stop(): void {
+    this.suonando = false;
+    if (this.c) this.musica.gain.setTargetAtTime(0, this.c.currentTime, 0.12);
+  }
+
+  private corda(m: number, t: number, vol: number, dura: number): void {
+    let best = CORDE[0];
+    for (const k of CORDE) if (Math.abs(k[1] - m) < Math.abs(best[1] - m)) best = k;
+    this.da(best[0], this.musica, vol, 2 ** ((m - best[1]) / 12), t, 0, dura);
+  }
+  /** suona un ottavo della partitura */
+  private ottavo(p: number, t: number, d: number): void {
+    const a = this.arr, b = a.brano, n = b.canto[p % b.canto.length];
+    const [basso, quinta, voci] = b.accordi[Math.floor(p / 6) % b.accordi.length];
+    const e = p % 6, forte = e === 0 ? 1 : e === 3 ? 0.88 : 0.72;
+    if (n > 0) {
+      let lunga = 1;
+      while (lunga < 6 && b.canto[(p + lunga) % b.canto.length] === 0) lunga++;
+      const m = n + a.tono;
+      this.corda(m, t, 0.62 * forte, a.secco ? d * 0.6 : d * lunga);
+      // le note lunghe del mandolino si tengono vive ribattendole
+      if (lunga > 1 && !a.secco) for (let k = 1; k < lunga * 2; k++) this.corda(m, t + (k * d) / 2, 0.36 * forte, d * 0.6);
+      if (a.clarino) {
+        const giu = m > 79 ? m - 12 : m;
+        const [nome, base]: [Nome, number] = giu > 72 ? ['clarino79', 79] : ['clarino67', 67];
+        this.da(nome, this.musica, 0.24 * a.clarino * forte, 2 ** ((giu - base) / 12), t, 0, Math.min(0.5, d * lunga * (a.secco ? 0.35 : 0.85)));
+      }
+    }
+    if (e === 0 || e === 3) this.da('tuba', this.musica, 0.72, 2 ** (((e ? quinta : basso) + a.tono - 43) / 12), t, 0, d * 1.7);
+    else if (a.fisa && (e === 2 || e === 5 || (a.ritmo >= 2 && !a.secco))) for (const v of voci) this.da('ancia', this.musica, 0.13 * a.fisa * (e === 2 || e === 5 ? 1 : 0.6), 2 ** ((v + a.tono - 64) / 12), t, 0, d * 0.42);
+    if (a.ritmo >= 1) this.da('sonagli', this.musica, [0.4, 0.13, 0.24, 0.36, 0.13, 0.27][e], 1, t);
+    if (a.ritmo >= 2 && e === 3) this.da('mani', this.musica, 0.34, 1, t);
+    if (a.ritmo >= 3 && (e === 0 || e === 5)) this.da('cassa', this.musica, e ? 0.3 : 0.55, 1, t);
+  }
+  private batti(): void {
+    const c = this.c!;
+    if (!this.suoni.ancia || this.fermo || c.state !== 'running') return;
+    if (this.prossima < c.currentTime - 0.12) this.prossima = c.currentTime + 0.06;
+    while (this.prossima < c.currentTime + 0.18) {
+      const d = 60 / (this.arr.tempo * 3);
+      this.ottavo(this.passo, this.prossima, d);
+      this.prossima += d;
+      this.passo = (this.passo + 1) % 96;
+    }
+  }
+  /** la musica rallenta di colpo fino a fermarsi, come un disco spento */
+  private strozza(sec: number): void {
+    const c = this.c!, t = c.currentTime, n = 48, curva = new Float32Array(n);
+    for (let i = 0; i < n; i++) curva[i] = ((i / (n - 1)) ** 2 * sec) / 2;
+    this.suonando = false;
+    try {
+      this.freno.delayTime.cancelScheduledValues(t);
+      this.freno.delayTime.setValueCurveAtTime(curva, t, sec);
+    } catch {
+      /* se il browser non regge la curva basta abbassare il volume */
+    }
+    this.musica.gain.cancelScheduledValues(t);
+    this.musica.gain.setValueAtTime(this.musica.gain.value, t);
+    this.musica.gain.setValueAtTime(this.musica.gain.value, t + sec * 0.6);
+    this.musica.gain.linearRampToValueAtTime(0, t + sec);
+  }
+
+  private campane(colpi: number, passo: number, vol = 1): void {
+    if (!this.c) return;
+    for (let i = 0; i < colpi; i++) this.da('campana', this.fondo, 0.42 * vol, i % 2 ? 0.94 : 1, this.c.currentTime + 0.15 + i * passo, -0.2);
+  }
+
+  // ---------------------------------------------------------------- quello che succede in strada
+
+  step(foot: number, bare: boolean): void {
+    const k = (Math.random() * 3) | 0;
+    this.fx(`${bare ? 'nudo' : 'passo'}${k}` as Nome, bare ? 0.5 : 0.34, 0.94 + Math.random() * 0.14, 0, foot ? 0.14 : -0.14);
+  }
+  hit(left: number): void {
+    this.fx('botta', 1);
+    this.fx('sproing', 0.6, 1.25 - left * 0.06, 0.05);
+    this.fx('stoffa', 0.6, 0.9 + left * 0.04, 0.12);
+    this.vocina(['Oh!', 'Ops!', 'Eh?', 'Oi oi!'][(Math.random() * 4) | 0], 0.12);
+  }
+  near(streak: number): void {
+    const scala = [0, 2, 4, 7, 9, 12, 14, 16];
+    this.fx('su', 0.4, 1.2);
+    this.fx('tin', 0.5, 2 ** (scala[Math.min(streak - 1, scala.length - 1)] / 12), 0.02);
+    if (streak > 2) this.fx('tin', 0.3, 2 ** ((scala[Math.min(streak - 1, scala.length - 1)] + 7) / 12), 0.09);
+  }
+  side(): void { this.fx('su', 0.55, 0.9 + Math.random() * 0.15); }
+  dash(): void {
+    this.fx('via', 0.8);
+    this.fx('fischio', 0.24);
+  }
+  brake(): void { this.fx('frena', 0.4); }
+  laundry(): void { this.fx('bucato', 0.75); }
+  flash(): void { this.fx('scatto', 0.35, 0.9 + Math.random() * 0.3, 0, Math.random() * 1.4 - 0.7); }
+
+  // ---------------------------------------------------------------- finali
+
+  lose(): void {
+    if (!this.c) return;
+    this.fx('botta', 1);
+    this.fx('stoffa', 0.7, 0.85, 0.02);
+    this.strozza(0.34);
+    this.zitti(0.3);
+  }
+  /** abbassa anche la folla: mezzo secondo di silenzio vero */
+  private zitti(sec: number): void {
+    const t = this.c!.currentTime;
+    this.fondo.gain.cancelScheduledValues(t);
+    this.fondo.gain.setTargetAtTime(0, t, 0.05);
+    this.fondo.gain.setTargetAtTime(0.5, t + sec + 0.6, 0.4);
+  }
+  laugh(): void {
+    const c = this.c;
+    if (!c) return;
+    const t = c.currentTime;
+    // parte uno, poi scoppiano tutti
+    this.da('riso2', this.voci, 0.75, 1.05, t, 0.35);
+    for (let i = 0; i < 22; i++) {
+      const k = i % 5, fra = 0.3 + (i < 10 ? i * 0.07 : 1.0 + (i - 10) * 0.33) + Math.random() * 0.12;
+      this.da(`riso${k}` as Nome, this.voci, (0.62 - i * 0.012) * (0.75 + Math.random() * 0.5), 0.88 + Math.random() * 0.3, t + fra, Math.random() * 1.6 - 0.8);
+    }
+    // la tromba della vergogna
+    [0, -1, -2].forEach((n, i) => this.da('trombone', this.effetti, 0.34, 2 ** (n / 12), t + 1.25 + i * 0.4));
+    this.da('trombone', this.effetti, 0.38, 2 ** (-3.4 / 12) * 0.98, t + 2.45);
+    this.da('giu', this.effetti, 0.2, 0.9, t + 2.75);
+    this.da('piccione', this.effetti, 0.5, 1, t + 4.6, -0.4);
+    this.da('piccione', this.effetti, 0.35, 1.06, t + 7.2, -0.4);
+  }
+  win(): void {
+    const c = this.c;
+    if (!c) return;
+    this.suonando = false;
+    const t = c.currentTime + 0.05, d = 0.145;
+    this.musica.gain.cancelScheduledValues(t);
+    this.musica.gain.setTargetAtTime(0.5, t, 0.02);
+    for (const [q, n, l] of FANFARA) {
+      this.da('clarino79', this.musica, 0.5, 2 ** ((n - 79) / 12), t + q * d, 0, Math.min(0.5, l * d * 0.85));
+      this.corda(n + 12 > 91 ? n : n + 12, t + q * d, 0.5, l * d);
+      this.da('trombone', this.musica, 0.4, 2 ** ((n - 12 - 58) / 12), t + q * d, 0, Math.min(0.36, l * d * 0.8));
+    }
+    for (const [q, a] of FANFARA_ACCORDI) {
+      const [b, , v] = accordo(a);
+      this.da('tuba', this.musica, 0.9, 2 ** ((b - 43) / 12), t + q * d);
+      this.da('cassa', this.musica, 0.6, 1, t + q * d);
+      for (const x of v) this.da('ancia', this.musica, 0.2, 2 ** ((x - 64) / 12), t + q * d, 0, 0.32);
+    }
+    this.da('applausi', this.voci, 0.75, 1, t + 0.7);
+    this.da('applausi', this.voci, 0.45, 0.93, t + 3.6);
+    // campane a festa
+    for (let i = 0; i < 9; i++) this.da('campana', this.fondo, 0.34, [1, 1.26, 1.5, 0.84][i % 4], t + 2.4 + i * 0.46, 0.3 - (i % 3) * 0.3);
+    // un morso, e il mugolio di chi ha fame
+    window.setTimeout(() => this.parla('Mmmm… bono!', 118, 0.12, 0.9), 2700);
+  }
+
+  // ---------------------------------------------------------------- voci
+
+  /** chiede l'onda al processo a parte e la suona appena arriva */
+  private parla(testo: string, f0: number, ritmo: number, vol: number, taglia = 1.03, lato = 0, protagonista = false): void {
+    const c = this.c;
+    if (!c || this.fermo || this.muted || c.state !== 'running') return;
+    const id = ++this.voce, t0 = performance.now();
+    if (protagonista) this.ultimaVoce = id;
+    const suona = (o: S.Onda): void => {
+      // una battuta in ritardo o già superata non fa più ridere
+      if (performance.now() - t0 > 500 || this.fermo || (protagonista && this.ultimaVoce !== id)) return;
+      const b = c.createBuffer(1, o.length, S.FREQ);
+      b.getChannelData(0).set(o);
+      const s = c.createBufferSource(), g = c.createGain();
+      s.buffer = b;
+      g.gain.value = vol;
+      s.connect(g);
+      if (lato && c.createStereoPanner) {
+        const p = c.createStereoPanner();
+        p.pan.value = lato;
+        g.connect(p).connect(this.voci);
+      } else g.connect(this.voci);
+      s.start();
+      if (protagonista) {
+        this.vocine?.stop();
+        this.vocine = s;
+      }
+    };
+    if (this.operaio) {
+      this.attese.set(id, suona);
+      this.operaio.postMessage({ id, testo, f0, ritmo, taglia } satisfies Richiesta);
+    } else suona(S.borbottio(testo, f0, ritmo, taglia));
+  }
+  /** il protagonista brontola */
+  mumble(text: string): void {
+    this.parla(text, 132, 0.074, 0.8, 1.03, 0, true);
+  }
+  /** un turista qualunque dice la sua */
+  private vocina(testo: string, fra = 0): void {
+    const donna = Math.random() < 0.5;
+    const f = (): void => this.parla(testo, donna ? 215 + Math.random() * 60 : 120 + Math.random() * 45, 0.09, 0.34, donna ? 1.18 : 0.98, Math.random() * 1.4 - 0.7);
+    if (fra) window.setTimeout(f, fra * 1000);
+    else f();
+  }
+
+  // ---------------------------------------------------------------- a ogni fotogramma
+
+  update(dt: number, s: { running: boolean; crowd: number; place: string }): void {
+    const c = this.c;
+    if (!c || c.state !== 'running') return;
+    if (this.suonando) this.batti();
+    const t = c.currentTime;
+    {
+      const lung = s.place === 'lungarno' || s.place === 'ponte';
+      this.folla?.gain.setTargetAtTime(s.running ? 0.16 + Math.min(0.42, s.crowd * 0.026) : 0.2, t, 0.5);
+      this.fiume?.gain.setTargetAtTime(lung ? 0.22 : 0, t, 0.8);
+    }
+    if (!s.running) return;
+    this.chiacchiera -= dt;
+    if (this.chiacchiera <= 0) {
+      this.chiacchiera = 2.4 + Math.random() * 4;
+      if (s.crowd > 2) this.vocina(['Uau!', 'Bellissimo!', 'Selfie?', 'La foto!', 'Dove andiamo?', 'Oh, sorri!', 'Un gelato?'][(Math.random() * 7) | 0]);
+    }
+    this.rintocco -= dt;
+    if (this.rintocco <= 0) {
+      this.rintocco = 26 + Math.random() * 14;
+      this.campane(2, 1.7, this.livello > 3 ? 0.45 : 0.8);
+    }
+  }
 }
