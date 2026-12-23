@@ -20,6 +20,17 @@ Scelte fatte senza chiedere, con il motivo in una riga.
 - **Ombre dei personaggi proiettate a terra** (geometria schiacciata, una passata): nette come al sole vero e molto più leggere di una shadow map sul telefono.
 - **Turisti disegnati con istanze**: una chiamata per tipo, ossa in una texture.
 
+- **Facciate, Cupola e Ponte Vecchio ricavati da fotografie vere** (Wikimedia Commons, licenze libere), raddrizzate e stese su rilievi modellati: è la strada più corta verso una Firenze credibile. Le insegne vere sono sostituite da insegne inventate.
+- **Blender calcola solo la luce**: colore della foto per luce precalcolata, così il telefono fa una sola moltiplicazione.
+- **Comparse lungo i muri e turisti semplificati da lontano**: la città è viva e il conto dei triangoli resta basso. Se il telefono fatica spariscono le comparse, mai i turisti da schivare.
+- **I panni stesi hanno pali e corda**: una camicia sospesa in aria sembrava un errore.
+- **Nella sconfitta non si disegna chi sta fra la camera e il protagonista**: la scena deve leggersi subito.
+
+## Audio
+- **Tutto sintetizzato nel browser**, due tarantelle originali comprese: nessun file da scaricare e nessuna licenza da rispettare.
+
 ## Tecnica
+- **Le texture ricavate dalle foto sono CC BY-SA 4.0**, come chiede una parte delle foto di partenza.
+- **Pubblicazione solo preparata**: su questo PC non c'è un accesso a GitHub; i comandi sono nel `README.md`.
 - **Node, Blender, Python e browser di test dentro `tools/`**, fuori da git: niente permessi di amministratore.
 - **Caratteri**: Bowlby One (ridotto e rinominato "Permesso Grido", come chiede la licenza OFL) e Barlow Condensed.

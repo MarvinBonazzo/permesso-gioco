@@ -1,23 +1,29 @@
 # Stato dei lavori
 
-**Leggere questo per primo se la sessione riparte.** Il testo del progetto è in fondo alla conversazione; le modifiche ai luoghi sono in `DECISIONI.md`.
+**Leggere questo per primo se la sessione riparte.** Le scelte fatte sono in `DECISIONI.md`.
 
 ## Fase attuale
-Fase 3: Firenze realistica (materiali, via dei Servi, poi Lungarno).
+Gioco finito e provato sul PC. Manca la pubblicazione, che richiede l'accesso a GitHub: i comandi sono nel `README.md`.
 
 ## Finito
-- Fase 1: gioco completo a forme semplici (sei livelli, vestiti, sconfitta con censura, vittoria, allenamento, pausa).
-- Fase 2: giocatori finti. Perfetto 200/200 senza urti; medio si ferma di solito ai livelli 3-4; bravo vince circa il 9%.
+- Sei livelli in due luoghi: via dei Servi (1-3) e Lungarno davanti agli Uffizi, verso est (4-5) e verso Ponte Vecchio (6).
+- Sconfitta con censura, vittoria al banchino, allenamento, pausa, crediti, immagine da condividere, audio sintetizzato.
+- `GIOCA.bat` con codice QR, flusso GitHub Pages in `.github/workflows/pubblica.yml` (mai eseguito).
+- Ultimo giro di prove sulla versione finale: `vitest` 8 su 8; Playwright 26 passate e 6 saltate di proposito, su Chromium e WebKit, formato PC e telefono.
 
-## Manca
-- Città vera al posto delle scatole (`src/render/city.ts` usa ancora `greyworld.ts`).
-- Audio (`src/audio/audio.ts` è muto), immagine da condividere (`src/ui/share.ts`), crediti, icona, `GIOCA.bat`, workflow di GitHub.
-- Prove finali su Chromium e WebKit.
+## Non verificato
+- Prestazioni e audio su un telefono vero (Pixel 9a, iPhone 12 Pro).
+- Audio su WebKit: il controllo `scripts/orecchio.mjs webkit` si ferma perché in quel browser di prova il gioco non ottiene un contesto audio. In Chromium è misurato e a posto.
+- Codice QR letto da un telefono.
+
+## Si può ancora migliorare
+- Alcune facciate viste da vicinissimo sono un po' morbide: c'è ancora margine di peso (circa 15 MB su 35).
 
 ## Come si riprende
 ```bash
 export PATH="$PWD/tools/node/node-v26.15.1-win-x64:$PATH" PLAYWRIGHT_BROWSERS_PATH="$PWD/tools/pw-browsers"
-npx vitest run                 # logica e giocatori finti (10 s)
-npx vite build && node scripts/foto.mjs shots/prova titolo,s14,s120,perso,vinto pc,tel
-tools/blender/blender-5.3.1-windows-x64/blender.exe --background --python blender/<script>.py
+npx vitest run                 # logica e giocatori finti
+npx vite build && npx playwright test
+node scripts/foto.mjs shots/prova titolo,s60,s350,s520,perso3@350,vinto3 pc,tel
+python scripts/crediti.py      # riscrive CREDITS.md dalle fonti
 ```
