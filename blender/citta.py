@@ -15,12 +15,20 @@ def in_blender(p): p = np.asarray(p, float); return np.stack([p[..., 0], -p[...,
 
 # --- rilievo di una facciata ------------------------------------------------------------------------------------
 def _poli(f, u0, u1, h, n=12):
-    t, a, b, c, d = f[:5]; a, c = max(a, u0), min(c, u1); b, d = max(b, 0), min(d, h)
+    t, a, b, c, d = f[:5]
+    if t == 'a' and (a < u0 - 1e-6 or c > u1 + 1e-6):      # arco tagliato dal bordo (facciate specchiate)
+        r = (c - a) / 2; y = d - r; b = max(b, 0); P = [(a, b), (c, b)] + [(a + r + r * math.cos(q), y + r * math.sin(q)) for q in np.linspace(0, math.pi, 2 * n + 1)]; out = []
+        for x, z in P:
+            x = min(max(x, u0), u1)
+            if not out or math.hypot(x - out[-1][0], z - out[-1][1]) > 1e-4: out.append((x, z))
+        return out
+    a, c = max(a, u0), min(c, u1); b, d = max(b, 0), min(d, h)
     if c - a < .02 or d - b < .02: return None
     if t == 'a':
         r = (c - a) / 2; y = d - r
         if y <= b: y = b + .01
         return [(a, b), (c, b)] + [(a + r + r * math.cos(q), y + (d - y) * math.sin(q)) for q in np.linspace(0, math.pi, n + 1)]
+    if t == 't': return [(a, b), (c, b), ((a + c) / 2, d)]
     return [(a, b), (c, b), (c, d), (a, d)]
 
 def _dentro(pol, x, y):

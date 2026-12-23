@@ -12,13 +12,14 @@ OUT = '.cache/tex'
 
 class Tela:
     def __init__(s, k):
-        s.k = k; s.o = orto(k); s.u0, s.u1 = R[k]['u']; s.h = R[k]['h']
+        # g = quota del terreno nella foto (0 per via dei Servi): i ritocchi si scrivono sempre con le quote della foto
+        q = R[k]; s.k = k; s.o = orto(q.get('src', k)); s.u0, s.u1 = q['u']; s.h = q['h']; s.g = q.get('g', 0); s.ppm = PPM = q.get('ppm', 110)
         s.W = int(round((s.u1 - s.u0) * PPM / 4)) * 4; s.H = int(round(s.h * PPM / 4)) * 4
-        s.im = s.o.taglia(s.u0, s.u1, 0, s.h, PPM)
+        s.im = s.o.taglia(s.u0, s.u1, s.g, s.g + s.h, PPM)
         s.im = cv2.resize(s.im, (s.W, s.H), interpolation=cv2.INTER_AREA).astype(np.float32)
         s.su, s.sv = s.W / (s.u1 - s.u0), s.H / s.h
     def px(s, u0, v0, u1, v1):
-        x0, x1 = int(round((u0 - s.u0) * s.su)), int(round((u1 - s.u0) * s.su)); y0, y1 = int(round((s.h - v1) * s.sv)), int(round((s.h - v0) * s.sv))
+        x0, x1 = int(round((u0 - s.u0) * s.su)), int(round((u1 - s.u0) * s.su)); y0, y1 = int(round((s.g + s.h - v1) * s.sv)), int(round((s.g + s.h - v0) * s.sv))
         return max(0, x0), max(0, y0), min(s.W, x1), min(s.H, y1)
     def posa(s, pez, d, sfuma=5, maschera=None):
         x0, y0, x1, y1 = s.px(*d); w, h = x1 - x0, y1 - y0
@@ -37,11 +38,17 @@ class Tela:
         z = s.im[y0:y1, x0:x1]; s.im[y0:y1, x0:x1] = z + (pez - z) * m[..., None]
     def prendi(s, r, flip=False, da=None):
         if da:
-            o = orto(da); p = o.taglia(r[0], r[2], r[1], r[3], PPM)
+            o = orto(da); p = o.taglia(r[0], r[2], r[1], r[3], s.ppm)
         else:
             x0, y0, x1, y1 = s.px(*r); p = s.im[y0:y1, x0:x1].copy()
         return p[:, ::-1] if flip else p
     # operazioni -------------------------------------------------------------------------------------------
+    def fuso(s, d, su, sv=None, flip=False, da=None, w=None, h=None):
+        """come clona, ma il pezzo prende la luce di ciò che gli sta intorno (raccordo di Poisson)"""
+        sv = d[1] if sv is None else sv; w = w or d[2] - d[0]; h = h or d[3] - d[1]; p = np.clip(s.prendi((su, sv, su + w, sv + h), flip, da), 0, 255).astype(np.uint8); x0, y0, x1, y1 = s.px(*d); q = 6
+        p = cv2.resize(p, (x1 - x0, y1 - y0), interpolation=cv2.INTER_AREA); b = cv2.copyMakeBorder(np.clip(s.im, 0, 255).astype(np.uint8), q, q, q, q, cv2.BORDER_REFLECT_101)
+        m = np.full(p.shape[:2], 255, np.uint8); m[:2] = m[-2:] = 0; m[:, :2] = m[:, -2:] = 0
+        b = cv2.seamlessClone(p, b, m, (x0 + q + (x1 - x0) // 2, y0 + q + (y1 - y0) // 2), cv2.NORMAL_CLONE); s.im = b[q:-q, q:-q].astype(np.float32)
     def clona(s, d, su, sv=None, flip=False, da=None, sfuma=5, w=None, h=None, tinta=None):
         """riempie d = (u0, v0, u1, v1) con il pezzo che comincia in (su, sv)"""
         sv = d[1] if sv is None else sv; w = w or d[2] - d[0]; h = h or d[3] - d[1]
@@ -122,8 +129,8 @@ def muro(t):
     """maschera dell'intonaco nudo: fuori da tutte le forme"""
     m = np.ones((t.H, t.W), np.uint8)
     for f in R[t.k]['forme']:
-        x0, y0, x1, y1 = t.px(*f[1:5]); m[max(0, y0 - 6):y1 + 6, max(0, x0 - 6):x1 + 6] = 0
-    for q in R[t.k]['insegne']: x0, y0, x1, y1 = t.px(*q); m[y0:y1, x0:x1] = 0
+        x0, y0, x1, y1 = t.px(f[1], f[2] + t.g, f[3], f[4] + t.g); m[max(0, y0 - 6):y1 + 6, max(0, x0 - 6):x1 + 6] = 0
+    for q in R[t.k]['insegne']: x0, y0, x1, y1 = t.px(q[0], q[1] + t.g, q[2], q[3] + t.g); m[y0:y1, x0:x1] = 0
     return m > 0
 
 def pareggia(t):
