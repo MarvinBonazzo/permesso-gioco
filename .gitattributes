@@ -4,3 +4,4 @@
 *.ktx2 binary
 *.png binary
 *.jpg binary
+*.bat text eol=crlf

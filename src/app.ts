@@ -111,10 +111,22 @@ export class App {
     this.last = performance.now();
     this.renderer.setAnimationLoop((t) => this.frame(t));
     this.audio.prepara();
+    void this.codicePerTelefono();
     // il secondo luogo si scarica mentre si gioca nel primo
     void this.city.load('lungarno');
     const auto = params.get('auto');
     if (auto !== null || this.botKind) this.start(Number(params.get('level') ?? 0) || undefined, Number(params.get('seed') ?? 0) || undefined);
+  }
+
+  /** Avviato da GIOCA.bat: sul titolo compare il QR per aprirlo dal telefono sulla stessa rete. */
+  private async codicePerTelefono(): Promise<void> {
+    const url = params.get('telefono');
+    if (!url || !/^(localhost|127\.0\.0\.1)$/.test(location.hostname) || !/^http:\/\/[\d.]+:\d+\/$/.test(url)) return;
+    const { default: qrcode } = await import('qrcode-generator');
+    const q = qrcode(0, 'M');
+    q.addData(url);
+    q.make();
+    this.ui.setQr(q.createSvgTag({ cellSize: 4, margin: 8, scalable: true }), `<span>${TESTI.telefono}</span>`);
   }
 
   // ---------------------------------------------------------------- comandi dell'interfaccia
