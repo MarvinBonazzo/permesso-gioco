@@ -5,16 +5,16 @@
 import * as THREE from 'three';
 import { GARMENTS, LEVELS, PLAYER, type Garment } from '../game/levels';
 import { KINDS, sweepAmount, touristX, TROLLEY_BACK, TROLLEY_LAG, type Kind, type TouristDef } from '../game/course';
-import { Rng, clamp } from '../game/rng';
+import { Rng, clamp, lerp } from '../game/rng';
 import type { Sim, Tourist } from '../game/sim';
 import { BoneStore, CharMaterials, CharMesh, MAX_ROWS } from './charMaterial';
 import { B, NB, Pose, lastBonePoint, lastBonePos, solve } from './rig';
 import {
   clapPose, comparsaPose, ease, eatPose, frozenPose, heroPose, idle, laughPose, ostePose, touristPose, waitPose, type LaughStyle,
 } from './anim';
-import { dressHero, dressOste, dressTourist } from './cast';
+import { dressFilo, dressHero, dressOste, dressTourist } from './cast';
 import { frameAt, toWorld, cameraYaw, SWAP_S, type Frame, type WorldId } from './path';
-import type { CastAssets, PropId } from './assets';
+import { FILO, type CastAssets, type PropId } from './assets';
 import type { City } from './cityApi';
 import { Marks } from './marks';
 import { Censor, FX, Particles } from './fx';
@@ -85,6 +85,9 @@ const q4 = new THREE.Quaternion();
 const m4 = new THREE.Matrix4();
 const e3 = new THREE.Euler();
 const one = new THREE.Vector3(1, 1, 1);
+const big = new THREE.Vector3(1.15, 1.15, 1.15);
+/** distanza fra le mollette e il centro del vestito steso */
+const APPESO: Record<Garment, number> = { sciarpa: 0.17, giacca: 0.2, camicia: 0.2, scarpe: 0.09, pantaloni: 0.22, mutande: 0.1 };
 
 export class GameView {
   readonly scene = new THREE.Scene();
@@ -166,6 +169,7 @@ export class GameView {
     s.add(this.marks.mesh, this.fx.mesh, this.censor.mesh);
     dressHero(this.store, HERO);
     dressOste(this.store, OSTE);
+    dressFilo(this.store, 8);
     this.reset();
   }
 
@@ -370,7 +374,7 @@ export class GameView {
     else this.drawTourists(sim, dt, lag, s, f.world);
     this.drawHero(sim, dt, x, f, time);
     this.drawCloths(sim, dt, time, f.world);
-    if (run) this.drawLaundry(sim, s, time);
+    if (this.mode !== 'won') this.drawLaundry(sim, s, time, dt);
     this.drawComparse(run, s, f, dt, time);
     if (f.world === 'lungarno') this.drawOste(time);
 
@@ -756,29 +760,56 @@ export class GameView {
   }
   readonly kindOf = new Map<number, Kind>();
 
-  private drawLaundry(sim: Sim, s: number, time: number): void {
+  private drawLaundry(sim: Sim, s: number, time: number, dt: number): void {
     for (const l of sim.laundry) {
-      if (l.taken) continue;
       const ds = l.def.s - s;
       if (ds < -6 || ds > 60 || l.def.s < sim.startS) continue;
       const f = frameAt(l.def.s, this.tmpF);
       if (f.world !== this.frame.world || (l.def.s > 460 && s < 458.5)) continue;
-      const next = sim.worn < GARMENTS.length ? GARMENTS[GARMENTS.length - sim.worn - 1] : 'camicia';
       const w = toWorld(f, l.def.x);
-      const y = 1.35 + Math.sin(time * 3.2) * 0.05;
+      const sun = this.city.sunAt(f.world, w.x, w.z);
+      // preso il vestito, la corda scatta in su e vibra
+      if (l.taken) this.presoT += dt;
+      const giu = l.taken ? Math.exp(-this.presoT * 3.2) * Math.cos(this.presoT * 17) : 1;
+      const y = lerp(FILO.alto - 0.1, 1.66, giu);
+      this.drawFilo(f, l.def.x, y, time, sun);
+      if (l.taken) break;
+      this.presoT = 0;
+      const next = sim.worn < GARMENTS.length ? GARMENTS[GARMENTS.length - sim.worn - 1] : 'camicia';
       e3.set(Math.sin(time * 2.6) * 0.16, f.yaw, Math.sin(time * 2.1) * 0.08, 'YXZ');
-      this.rigid(this.fly[next], this.laundryRow, v3.set(w.x, y, w.z), q4.setFromEuler(e3), new THREE.Vector3(1.15, 1.15, 1.15), 1);
-      this.laundryAt.set(w.x, y, w.z);
-      if (this.props.filo) {
-        const side = Math.sign(l.def.x);
-        const wall = toWorld(f, side * 4.4);
-        this.rigid(this.props.filo, 8, v3.set((w.x + wall.x) / 2, 0, (w.z + wall.z) / 2), q4.setFromEuler(e3.set(0, f.yaw, 0)), one, 1);
-      }
-      if (Math.random() < 0.25) this.fx.emit(FX.star, w.x + (Math.random() - 0.5) * 0.7, y + (Math.random() - 0.5) * 0.6, w.z, { life: 0.5, s: 0.06, color: 0xfff3b0 });
+      q4.setFromEuler(e3);
+      v3.set(0, -APPESO[next] * 1.15, 0).applyQuaternion(q4);
+      v3.x += w.x; v3.y += y; v3.z += w.z;
+      this.laundryAt.copy(v3);
+      this.rigid(this.fly[next], this.laundryRow, v3, q4, big, sun);
+      if (Math.random() < 0.25) this.fx.emit(FX.star, w.x + (Math.random() - 0.5) * 0.7, y - 0.3 + (Math.random() - 0.5) * 0.6, w.z, { life: 0.5, s: 0.06, color: 0xfff3b0 });
       break;
     }
   }
   readonly laundryAt = new THREE.Vector3();
+  private presoT = 0;
+
+  /** Due pali ai bordi della corsia e la corda fra loro, coi panni degli altri appesi in cima. */
+  private drawFilo(f: Frame, x: number, y: number, time: number, sun: number): void {
+    const mesh = this.props.filo;
+    if (!mesh) return;
+    const d = this.store.data, o = this.store.rowOffset(8);
+    const osso = (b: number, at: number, h: number, rx: number): void => {
+      const p = toWorld(f, at);
+      m4.compose(v3.set(p.x, h, p.z), q4.setFromEuler(e3.set(rx, f.yaw, 0, 'YXZ')), one);
+      const e = m4.elements, i = o + b * 12;
+      for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) d[i + r * 4 + c] = e[c * 4 + r];
+    };
+    // andando verso Ponte Vecchio il palo di sinistra sta sul parapetto
+    const muretto = f.world === 'lungarno' && Math.cos(f.yaw - Math.PI / 2) > 0.7 ? 1.09 : 0;
+    osso(0, -FILO.pali, muretto, 0);
+    osso(1, FILO.pali, 0, 0);
+    osso(2, x, y, 0);
+    const alto = FILO.alto - 0.04;
+    osso(3, lerp(-FILO.pali, x, 0.13), lerp(alto + muretto, y, 0.13), Math.sin(time * 1.9) * 0.13);
+    osso(4, lerp(FILO.pali, x, 0.13), lerp(alto, y, 0.13), Math.sin(time * 2.3 + 1) * 0.15);
+    mesh.push(8, sun);
+  }
 
   private drawExtras(dt: number, time: number, laugh: boolean, cam: GameCamera): void {
     const p = this.pose;

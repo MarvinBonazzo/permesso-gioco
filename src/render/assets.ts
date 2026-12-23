@@ -24,8 +24,30 @@ const prim = (f: (p: PrimBuilder) => void): THREE.BufferGeometry => {
   return p.build();
 };
 
+/** Il filo dei panni: ossa 0 e 1 = pali, 2 = dove pende il vestito da prendere, 3 e 4 = i panni degli altri. */
+export const FILO = { alto: 2.5, pali: 2.85 };
+function filo(): THREE.BufferGeometry {
+  return prim((p) => {
+    const H = FILO.alto;
+    for (const b of [0, 1]) {
+      p.cyl(b, S.accA, [0, H / 2, 0], 0.034, 0.028, H, 8).cyl(b, S.accB, [0, 0.05, 0], 0.2, 0.15, 0.1, 12).ball(b, S.accA, [0, H, 0], 0.045, 8);
+    }
+    p.fune(S.white, 0, [0, H - 0.04, 0], 3, [0, 0, 0], 0.013).fune(S.white, 3, [0, 0, 0], 2, [0, 0, 0], 0.013);
+    p.fune(S.white, 2, [0, 0, 0], 4, [0, 0, 0], 0.013).fune(S.white, 4, [0, 0, 0], 1, [0, H - 0.04, 0], 0.013);
+    // mollette sul vestito buono
+    for (const x of [-0.13, 0.13]) p.box(2, S.accC, [x, -0.015, 0], [0.022, 0.085, 0.034]);
+    // asciugamano a righe da una parte, calzini spaiati dall'altra
+    p.box(3, S.top, [0, -0.27, 0], [0.4, 0.52, 0.018]);
+    for (const x of [-0.17, 0.17]) p.box(3, S.accC, [x, -0.01, 0], [0.02, 0.07, 0.03]);
+    for (const [x, c, l] of [[-0.12, S.accD, 0.26], [0.1, S.bottom, 0.32]]) {
+      p.box(4, c, [x, -l / 2, 0], [0.085, l, 0.03]).box(4, c, [x, -l, 0.05], [0.085, 0.075, 0.13]).box(4, S.accC, [x, -0.005, 0], [0.02, 0.07, 0.036]);
+    }
+  });
+}
+
 export function greyProps(): Partial<Record<PropId, THREE.BufferGeometry>> {
   return {
+    filo: filo(),
     trolley: prim((p) => {
       p.box(0, S.accA, [0, 0.42, 0], [0.38, 0.6, 0.25]).box(0, S.accB, [0, 0.42, 0.13], [0.3, 0.5, 0.02]);
       p.tube(0, S.metal, [-0.12, 0.7, -0.1], [-0.12, 1.02, -0.2], 0.012).tube(0, S.metal, [0.12, 0.7, -0.1], [0.12, 1.02, -0.2], 0.012).tube(0, S.black, [-0.12, 1.02, -0.2], [0.12, 1.02, -0.2], 0.018);

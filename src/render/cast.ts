@@ -59,6 +59,18 @@ export function dressOste(store: BoneStore, row: number): void {
   store.setColor(row, S.shoes, 0xf1efe8);
 }
 
+export function dressFilo(store: BoneStore, row: number): void {
+  base(store, row);
+  store.setColor(row, S.white, 0xf2ead6);
+  store.setColor(row, S.accA, 0x8a6a48);
+  store.setColor(row, S.accB, 0x8f8b84);
+  store.setColor(row, S.accC, 0xd9a86a);
+  store.setColor(row, S.top, 0xf4efe2, 1);
+  store.setColor(row, S.top2, 0xc9463d);
+  store.setColor(row, S.accD, 0x2e86ab);
+  store.setColor(row, S.bottom, 0x3aa17e);
+}
+
 export function dressHero(store: BoneStore, row: number): void {
   base(store, row);
   store.setColor(row, S.skin, 0xe9b48c);

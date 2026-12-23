@@ -57,6 +57,25 @@ export class PrimBuilder {
     seg = Math.max(6, Math.round(seg * this.k));
     return this.add(new THREE.CylinderGeometry(r1, r0, h, seg), new THREE.Matrix4().compose(new THREE.Vector3(...c), q, new THREE.Vector3(1, 1, 1)), bone, slot);
   }
+  /** Corda tesa fra due ossa diverse: ogni capo segue il suo. */
+  fune(slot: number, b0: number, a: V3, b1: number, b: V3, r: number, seg = 5): this {
+    const base = this.pos.length / 3;
+    for (const [bone, c] of [[b0, a], [b1, b]] as [number, V3][]) {
+      for (let i = 0; i < seg; i++) {
+        const t = (i / seg) * Math.PI * 2;
+        this.pos.push(c[0], c[1] + Math.cos(t) * r, c[2] + Math.sin(t) * r);
+        this.nor.push(0, Math.cos(t), Math.sin(t));
+        this.uv.push(slot, 0.95);
+        this.si.push(bone, 0, 0, 0);
+        this.sw.push(1, 0, 0, 0);
+      }
+    }
+    for (let i = 0; i < seg; i++) {
+      const j = (i + 1) % seg;
+      this.idx.push(base + i, base + j, base + seg + i, base + j, base + seg + j, base + seg + i);
+    }
+    return this;
+  }
   build(): THREE.BufferGeometry {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));

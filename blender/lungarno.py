@@ -139,6 +139,10 @@ def botte(kit, asse, a0, a1, c, r, y0, basso, sopra, passo=.62, pannelli=0, pied
             nn = np.cross(np.subtract(q[1], q[0]), np.subtract(q[3], q[0])); m = np.mean(q, 0); d = np.array(f((ss[i] + ss[i + 1]) / 2, c, min(m[1], y0))) - m
             if nn @ d < 0: q = q[::-1]; g = g[::-1]
             kit.quad(*q, zoccolo if zoccolo and max(ya, yb) < .7 else sopra if curva else basso, g)
+def ghiera(kit, c, r, y0, z, zona, sp=1.3, n=16):
+    """corona attorno all'imbocco di una volta: chiude la fessura fra l'arco di facciata e la volta"""
+    p = lambda r, q: (c + r * math.cos(q), y0 + r * math.sin(q), z); gg = np.linspace(0, math.pi, n + 1)
+    for i, (a, b) in enumerate(zip(gg, gg[1:])): kit.quad(p(r, a), p(r + sp, a), p(r + sp, b), p(r, b), zona, [(0, i / n), (1, i / n), (1, (i + 1) / n), (0, (i + 1) / n)])
 def parete_arco(kit, A, E, w, h, a, b, r_y, zona, nseg=12, y0=0.):
     """parete con un vano ad arco fra a e b (imposta r_y); il resto è pieno"""
     A, E = np.array(A, float), np.array(E, float); r = (b - a) / 2; c = (a + b) / 2; p = lambda u, v: A + E * u + Y * v; t = lambda u, v: (min(1, u / w), min(1, v / h))
@@ -175,10 +179,10 @@ for s in (-1, 1):
     a, b = mx(2.75, 3.55); griglia_q(Q, (a, YB, -6.95), (b - a, 0, 0), (0, 0, 6.0), 'intonaco', 1, 6); lato_x(s * 3.55, s, -6.95, -.95, YB, 1.2, 'intonaco', 6, 1)
     a, b = mx(3.55, 7.55); griglia_q(Q, (a, 6.25, -6.95), (b - a, 0, 0), (0, 0, 6.0), 'volta', 2, 3); a, b = mx(7.55, 9.55); griglia_q(Q, (a, YB, -6.2), (b - a, 0, 0), (0, 0, 4.2), 'intonaco', 2, 4)
     lato_x(s * 7.55, -s, -6.2, -2., YB, 2.1, 'intonaco', 4, 2); lato_x(s * 9.55, s, -6.2, -2., YB, 2.1, 'intonaco', 4, 2)
-    a, b = mx(9.55, 14.49); botte(Q, 'z', BUCO, ZF, (a + b) / 2, 2.47, 7.2, 'conci', 'volta', pannelli=2, piedi=7.19); muro(Q, (a, ZF), (b, ZF), 0, 9.7, 'intonaco', (1.7, 1.6)); a, b = mx(2.75, 7.55); muro(Q, (a, ZF), (b, ZF), 0, 6.3, 'intonaco', (1.6, 1.6))
+    a, b = mx(9.55, 14.49); botte(Q, 'z', BUCO, ZF, (a + b) / 2, 2.47, 7.2, 'conci', 'volta', pannelli=2, piedi=7.19); ghiera(Q, (a + b) / 2, 2.47, 7.2, BUCO + .004, 'intonaco'); muro(Q, (a, ZF), (b, ZF), 0, 9.7, 'intonaco', (1.7, 1.6)); a, b = mx(2.75, 7.55); muro(Q, (a, ZF), (b, ZF), 0, 6.3, 'intonaco', (1.6, 1.6))
     x = s * 14.49; A = (x, 0, ZF) if s > 0 else (x, 0, BUCO); parete_arco(Q, A, (0, 0, 1 if s > 0 else -1), BUCO - ZF, 9.8, 1.7 if s > 0 else 1.6, 6.1 if s > 0 else 6.0, 7.2, 'conci')
     Q.tubo([(s * 9.5, 7.3, -.6), (s * 14.5, 7.3, -.6)], .03, 'ghisa', 4)
-botte(Q, 'z', BUCO, ZF, 0, 2.75, YV, 'conci', 'volta', pannelli=3, piedi=YV - .01); Q.tubo([(-2.75, 7.1, -.6), (2.75, 7.1, -.6)], .03, 'ghisa', 4); Q.tubo([(-2.75, 7.1, -7.2), (2.75, 7.1, -7.2)], .03, 'ghisa', 4)
+botte(Q, 'z', BUCO, ZF, 0, 2.75, YV, 'conci', 'volta', pannelli=3, piedi=YV - .01); ghiera(Q, 0, 2.75, YV, BUCO + .004, 'intonaco'); Q.tubo([(-2.75, 7.1, -.6), (2.75, 7.1, -.6)], .03, 'ghisa', 4); Q.tubo([(-2.75, 7.1, -7.2), (2.75, 7.1, -7.2)], .03, 'ghisa', 4)
 parete_arco(Q, (-2.75, 0, ZF), (1, 0, 0), 5.5, 9.72, .03, 5.47, 2.6, 'intonaco', 16); botte(K, 'z', ZF, PASSO_Z, 0, 2.72, 2.6, 'muro', 'muro', zoccolo='pietra')
 # cornice in pietra attorno allo sbocco del sottopasso
 gg = np.linspace(0, math.pi, 17); arc = [(2.72, 0)] + [(2.72 * math.cos(q), 2.6 + 2.72 * math.sin(q)) for q in gg] + [(-2.72, 0)]
