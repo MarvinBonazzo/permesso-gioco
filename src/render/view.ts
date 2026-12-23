@@ -1,0 +1,775 @@
+/**
+ * Mette in scena la simulazione: turisti, protagonista, vestiti, segni a terra.
+ * Legge lo stato della Sim e non lo modifica mai.
+ */
+import * as THREE from 'three';
+import { GARMENTS, LEVELS, PLAYER, type Garment } from '../game/levels';
+import { KINDS, sweepAmount, touristX, TROLLEY_BACK, TROLLEY_LAG, type Kind, type TouristDef } from '../game/course';
+import { Rng, clamp } from '../game/rng';
+import type { Sim, Tourist } from '../game/sim';
+import { BoneStore, CharMaterials, CharMesh, MAX_ROWS } from './charMaterial';
+import { B, NB, Pose, lastBonePoint, lastBonePos, solve } from './rig';
+import {
+  clapPose, ease, eatPose, frozenPose, heroPose, idle, laughPose, touristPose, waitPose, type LaughStyle,
+} from './anim';
+import { dressHero, dressTourist } from './cast';
+import { frameAt, toWorld, cameraYaw, SWAP_S, type Frame, type WorldId } from './path';
+import type { CastAssets, PropId } from './assets';
+import type { City } from './cityApi';
+import { Marks } from './marks';
+import { Censor, FX, Particles } from './fx';
+import type { GameCamera } from './camera';
+
+const HERO = 0;
+const STRIDE = 1.25;
+
+interface Actor {
+  row: number;
+  size: number;
+  ph: number;
+  t: number;
+  still: number;
+  gawk: number;
+  bump: number;
+  lastX: number;
+  vx: number;
+  seen: number;
+  sun: number;
+}
+
+/** Persona ferma nella scena di sconfitta o vittoria. */
+interface Extra {
+  kind: Kind;
+  row: number;
+  size: number;
+  /** da dove parte e dove arriva (mondo) */
+  x0: number; z0: number;
+  x1: number; z1: number;
+  delay: number;
+  style: LaughStyle;
+  seed: number;
+  yaw: number;
+  flash: number;
+  nextFlash: number;
+  garment: Garment | null;
+  sun: number;
+  still: boolean;
+}
+
+interface Cloth {
+  g: Garment;
+  row: number;
+  mode: 'worn' | 'fly' | 'head' | 'back' | 'gone';
+  t: number;
+  from: THREE.Vector3;
+  owner: number;
+  spin: THREE.Vector3;
+  pos: THREE.Vector3;
+}
+
+export type SceneMode = 'run' | 'lost' | 'won' | 'title';
+
+const v3 = new THREE.Vector3();
+const p3 = { x: 0, y: 0, z: 0 };
+const q4 = new THREE.Quaternion();
+const m4 = new THREE.Matrix4();
+const e3 = new THREE.Euler();
+const one = new THREE.Vector3(1, 1, 1);
+
+export class GameView {
+  readonly scene = new THREE.Scene();
+  readonly store = new BoneStore();
+  readonly mats = new CharMaterials(this.store);
+  readonly marks = new Marks();
+  readonly fx = new Particles();
+  readonly censor = new Censor();
+  private kinds = {} as Record<Kind, CharMesh>;
+  private heroBody: CharMesh;
+  private heroParts = {} as Record<Garment, CharMesh>;
+  private props = {} as Record<PropId, CharMesh>;
+  private fly = {} as Record<Garment, CharMesh>;
+  private actors = new Map<number, Actor>();
+  private free: number[] = [];
+  private extras: Extra[] = [];
+  private cloths: Cloth[] = [];
+  private pose = new Pose();
+  private heroPh = 0;
+  private side = 0;
+  private dash = 0;
+  private brake = 0;
+  private bump = -1;
+  private bumpSide = 1;
+  private palDirty = true;
+  private stamp = 0;
+  /** posizione del protagonista nel mondo, aggiornata a ogni fotogramma */
+  readonly hero = new THREE.Vector3();
+  heroYaw = 0;
+  readonly headTop = new THREE.Vector3();
+  mode: SceneMode = 'run';
+  modeT = 0;
+  shadows = true;
+  /** numero massimo di comparse nelle scene finali */
+  crowdMax = 20;
+  onFlash: (() => void) | null = null;
+  onStep: ((foot: number, bare: boolean) => void) | null = null;
+  private frame: Frame = { world: 'servi', x: 0, z: 0, yaw: 0 };
+  private heroRest;
+  private rests;
+  private laundryRow = 0;
+  private propRows = new Map<number, number>();
+
+  constructor(cast: CastAssets, private city: City) {
+    const s = this.scene;
+    s.add(city.group);
+    for (const k of KINDS) {
+      const m = new CharMesh(cast.tourists[k].geo, this.mats, 24);
+      this.kinds[k] = m;
+      s.add(m.shadow, m.mesh);
+    }
+    this.rests = cast.tourists;
+    this.heroRest = cast.hero.rest;
+    this.heroBody = new CharMesh(cast.hero.body, this.mats, 1);
+    s.add(this.heroBody.shadow, this.heroBody.mesh);
+    for (const g of GARMENTS) {
+      const m = new CharMesh(cast.hero.parts[g], this.mats, 1);
+      this.heroParts[g] = m;
+      s.add(m.shadow, m.mesh);
+      const f = new CharMesh(cast.flying[g], this.mats, 2);
+      this.fly[g] = f;
+      s.add(f.shadow, f.mesh);
+    }
+    for (const id in cast.props) {
+      const m = new CharMesh(cast.props[id as PropId]!, this.mats, 16);
+      this.props[id as PropId] = m;
+      s.add(m.shadow, m.mesh);
+    }
+    s.add(this.marks.mesh, this.fx.mesh, this.censor.mesh);
+    dressHero(this.store, HERO);
+    this.reset();
+  }
+
+  reset(worn: number = GARMENTS.length): void {
+    this.actors.clear();
+    this.propRows.clear();
+    this.kindOf.clear();
+    this.extras.length = 0;
+    this.free.length = 0;
+    for (let r = MAX_ROWS - 1; r >= 12; r--) this.free.push(r);
+    this.cloths = GARMENTS.map((g, i) => ({
+      g, row: 1 + i, mode: i < GARMENTS.length - worn ? 'gone' : 'worn', t: 0,
+      from: new THREE.Vector3(), owner: -1, spin: new THREE.Vector3(), pos: new THREE.Vector3(),
+    }));
+    for (let r = 1; r <= 7; r++) dressHero(this.store, r);
+    this.laundryRow = 7;
+    this.palDirty = true;
+    this.mode = 'run';
+    this.modeT = 0;
+    this.bump = -1;
+    this.side = this.dash = this.brake = 0;
+    this.censor.hide();
+    this.fx.clear();
+  }
+
+  private actor(def: TouristDef): Actor | null {
+    let a = this.actors.get(def.id);
+    if (!a) {
+      const row = this.free.pop();
+      if (row === undefined) return null;
+      const size = dressTourist(this.store, row, def.kind, def.seed);
+      this.palDirty = true;
+      const r = new Rng(def.seed ^ 77);
+      a = { row, size, ph: r.range(0, 6.28), t: r.range(0, 20), still: 0, gawk: 0, bump: -1, lastX: def.x, vx: 0, seen: 0, sun: 1 };
+      this.actors.set(def.id, a);
+      this.kindOf.set(def.id, def.kind);
+    }
+    return a;
+  }
+
+  // ---------------------------------------------------------------- eventi
+
+  onHit(q: Tourist, g: Garment, side: number): void {
+    const a = this.actor(q.def);
+    if (a) a.bump = 0;
+    this.bump = 0;
+    this.bumpSide = side;
+    const c = this.cloths.find((k) => k.g === g)!;
+    c.mode = 'fly';
+    c.t = 0;
+    c.owner = q.def.id;
+    c.from.set(this.hero.x, g === 'scarpe' ? 0.2 : g === 'pantaloni' || g === 'mutande' ? 0.65 : 1.05, this.hero.z);
+    c.spin.set(Math.random() * 6 + 5, Math.random() * 8 - 4, Math.random() * 6 - 3);
+    this.fx.burst(FX.star, this.hero.x, 1.15, this.hero.z, 12, 3.4, [0xffd23f, 0xff8c42, 0xffffff, 0xff5964], { life: 0.55, s: 0.17, g: 5 });
+    this.fx.burst(FX.puff, this.hero.x, 0.8, this.hero.z, 6, 1.6, [0xffffff], { life: 0.5, s: 0.25, ds: 0.6 });
+  }
+
+  onLaundry(g: Garment | null, x: number, y: number, z: number): void {
+    this.fx.burst(FX.heart, x, y, z, 8, 2.2, [0xffffff, 0xbfe3ff, 0xffd1e8], { life: 0.7, s: 0.1, g: 2 });
+    if (!g) return;
+    const c = this.cloths.find((k) => k.g === g)!;
+    c.mode = 'back';
+    c.t = 0;
+    c.owner = -1;
+    c.from.set(x, y, z);
+  }
+
+  onNear(q: Tourist): void {
+    const w = toWorld(frameAt(q.s), q.x);
+    this.fx.burst(FX.drop, w.x, 1.5, w.z, 4, 1.7, [0x9fdcff], { life: 0.5, s: 0.07, g: 6 });
+  }
+
+  setMode(m: SceneMode, sim: Sim): void {
+    this.mode = m;
+    this.modeT = 0;
+    if (m === 'lost') this.gather(sim, true);
+    if (m === 'won') this.gather(sim, false);
+  }
+
+  /** I turisti lasciano quello che stavano facendo e fanno cerchio attorno al protagonista. */
+  private gather(sim: Sim, laugh: boolean): void {
+    const rng = new Rng(Math.floor(sim.s * 100) + 3);
+    const near = sim.tourists
+      .filter((q) => Math.abs(q.s - sim.s) < 40)
+      .sort((a, b) => Math.abs(a.s - sim.s) - Math.abs(b.s - sim.s));
+    const want = Math.max(11, Math.min(this.crowdMax, 20));
+    const list: { kind: Kind; seed: number; x: number; z: number; garment: Garment | null; row: number; size: number }[] = [];
+    for (const q of near.slice(0, want)) {
+      const a = this.actor(q.def);
+      if (!a) continue;
+      const w = toWorld(frameAt(q.s), q.x);
+      list.push({ kind: q.def.kind, seed: q.def.seed, x: w.x, z: w.z, garment: q.garment, row: a.row, size: a.size });
+    }
+    // chi ha rubato i vestiti prima deve esserci: arriva di corsa anche lui
+    const f = frameAt(sim.s);
+    const fw = { x: -Math.sin(f.yaw), z: -Math.cos(f.yaw) };
+    const rt = { x: Math.cos(f.yaw), z: -Math.sin(f.yaw) };
+    while (list.length < want) {
+      const row = this.free.pop();
+      if (row === undefined) break;
+      const kind = rng.pick(KINDS);
+      const seed = Math.floor(rng.next() * 1e9);
+      const size = dressTourist(this.store, row, kind, seed);
+      const d = rng.range(9, 15) * (rng.chance(0.65) ? 1 : -1);
+      const l = rng.range(-2.4, 2.4);
+      list.push({ kind, seed, row, size, garment: null, x: f.x + fw.x * d + rt.x * l, z: f.z + fw.z * d + rt.z * l });
+    }
+    const missing = this.cloths.filter((c) => c.mode === 'head' || c.mode === 'gone' || c.mode === 'fly').map((c) => c.g).filter((g) => !list.some((l) => l.garment === g));
+    for (const g of missing) {
+      const t = list.find((l) => !l.garment);
+      if (t) t.garment = g;
+    }
+    this.palDirty = true;
+    this.actors.clear();
+    this.extras = [];
+    const hx = this.hero.x;
+    const hz = this.hero.z;
+    // posti sul cerchio: il davanti resta aperto per la camera
+    const camA = Math.atan2(fw.x, fw.z);
+    const n = list.length;
+    const slots: { a: number; r: number }[] = [];
+    const inner = Math.min(n, 11);
+    for (let i = 0; i < inner; i++) slots.push({ a: camA + 0.72 + ((Math.PI * 2 - 1.44) * (i + 0.5)) / inner, r: laugh ? 1.75 : 2.1 });
+    for (let i = inner; i < n; i++) slots.push({ a: camA + 0.95 + ((Math.PI * 2 - 1.9) * (i - inner + 0.5)) / Math.max(1, n - inner), r: 2.75 });
+    const styles: LaughStyle[] = [0, 5, 2, 0, 1, 4, 5, 0, 2, 5, 4, 0, 1, 0, 4, 5, 2, 0, 4, 1];
+    const lying = 2 + Math.floor(rng.range(0, 1.99));
+    slots.forEach((sl, i) => {
+      // assegna il posto a chi è già più vicino a quell'angolo
+      let bi = 0;
+      let bd = Infinity;
+      const tx = hx + Math.sin(sl.a) * sl.r;
+      const tz = hz + Math.cos(sl.a) * sl.r;
+      list.forEach((l, k) => {
+        const d = (l.x - tx) ** 2 + (l.z - tz) ** 2;
+        if (d < bd) { bd = d; bi = k; }
+      });
+      const l = list.splice(bi, 1)[0];
+      if (!l) return;
+      const style = laugh ? (i === lying ? 3 : styles[i % styles.length]) : 0;
+      const r = sl.r * rng.range(0.94, 1.08) + (style === 3 ? 0.25 : 0);
+      this.extras.push({
+        kind: l.kind, row: l.row, size: l.size, x0: l.x, z0: l.z,
+        x1: hx + Math.sin(sl.a) * r, z1: hz + Math.cos(sl.a) * r,
+        delay: 0.35 + rng.range(0, 0.25), style, seed: l.seed % 1000, yaw: 0, flash: 0,
+        nextFlash: rng.range(1.2, 2.6), garment: l.garment, sun: 1, still: false,
+      });
+    });
+    for (const c of this.cloths) {
+      const e = this.extras.findIndex((x) => x.garment === c.g);
+      if (e >= 0 && c.mode !== 'worn') {
+        c.owner = -100 - e;
+        if (c.mode !== 'fly') c.mode = 'head';
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------- fotogramma
+
+  update(sim: Sim, dt: number, lag: number, time: number, cam: GameCamera): void {
+    this.stamp++;
+    this.modeT += dt;
+    const run = this.mode === 'run' || this.mode === 'title';
+    const s = run ? sim.s + sim.v * lag : sim.s;
+    const x = run ? clamp(sim.x + sim.vx * lag, -2.3, 2.3) : sim.x;
+    const f = frameAt(s, this.frame);
+    const w = toWorld(f, x);
+    this.hero.set(w.x, 0, w.z);
+    this.heroYaw = f.yaw;
+    this.city.show(f.world);
+
+    for (const k of KINDS) this.kinds[k].begin();
+    this.heroBody.begin();
+    for (const g of GARMENTS) { this.heroParts[g].begin(); this.fly[g].begin(); }
+    for (const id in this.props) this.props[id as PropId].begin();
+    this.marks.begin(time);
+
+    if (this.mode === 'lost' || this.mode === 'won') this.drawExtras(dt, time, this.mode === 'lost', cam);
+    else this.drawTourists(sim, dt, lag, s, f.world);
+    this.drawHero(sim, dt, x, f, time);
+    this.drawCloths(sim, dt, time, f.world);
+    if (run) this.drawLaundry(sim, s, time);
+
+    for (const k of KINDS) this.kinds[k].end(this.shadows);
+    this.heroBody.end(this.shadows);
+    for (const g of GARMENTS) { this.heroParts[g].end(this.shadows); this.fly[g].end(this.shadows); }
+    for (const id in this.props) this.props[id as PropId].end(this.shadows);
+    this.marks.end();
+    this.fx.update(dt);
+    this.store.flush(this.palDirty);
+    this.palDirty = false;
+  }
+
+  /** Scrive una matrice rigida in una riga libera e disegna l'oggetto. */
+  private rigid(mesh: CharMesh | undefined, row: number, pos: THREE.Vector3, q: THREE.Quaternion, scale: THREE.Vector3, sun: number): void {
+    if (!mesh) return;
+    m4.compose(pos, q, scale);
+    const e = m4.elements;
+    const d = this.store.data;
+    const o = this.store.rowOffset(row);
+    d[o] = e[0]; d[o + 1] = e[4]; d[o + 2] = e[8]; d[o + 3] = e[12];
+    d[o + 4] = e[1]; d[o + 5] = e[5]; d[o + 6] = e[9]; d[o + 7] = e[13];
+    d[o + 8] = e[2]; d[o + 9] = e[6]; d[o + 10] = e[10]; d[o + 11] = e[14];
+    mesh.push(row, sun);
+  }
+  /** Gli oggetti usano le ossa in coda alla riga del loro proprietario: stessa tavolozza, nessuna riga in più. */
+  private propOn(mesh: CharMesh | undefined, ownerRow: number, pos: THREE.Vector3, q: THREE.Quaternion, scale: THREE.Vector3, sun: number): void {
+    if (!mesh) return;
+    let row = this.propRows.get(ownerRow * 8 + this.propSlot);
+    if (row === undefined) {
+      row = this.free.pop();
+      if (row === undefined) return;
+      this.propRows.set(ownerRow * 8 + this.propSlot, row);
+      const P = this.store.pal;
+      P.copyWithin(row * 64, ownerRow * 64, ownerRow * 64 + 64);
+      this.palDirty = true;
+    }
+    this.propSlot++;
+    this.rigid(mesh, row, pos, q, scale, sun);
+  }
+  private propSlot = 0;
+
+  private release(row: number): void {
+    this.free.push(row);
+    for (let i = 0; i < 8; i++) {
+      const r = this.propRows.get(row * 8 + i);
+      if (r !== undefined) {
+        this.free.push(r);
+        this.propRows.delete(row * 8 + i);
+      }
+    }
+  }
+
+  private sunFor(a: { sun: number }, world: WorldId, x: number, z: number, dt: number): number {
+    const t = this.city.sunAt(world, x, z);
+    a.sun += (t - a.sun) * Math.min(1, dt * 14);
+    return a.sun;
+  }
+
+  private drawTourists(sim: Sim, dt: number, lag: number, s: number, world: WorldId): void {
+    const p = this.pose;
+    const f: Frame = { world, x: 0, z: 0, yaw: 0 };
+    for (const q of sim.tourists) {
+      const d = q.def;
+      const tau = q.tau - lag;
+      const qs = d.stop !== undefined ? d.sc + d.w * Math.max(0, tau - d.stop) : d.sc + d.w * tau;
+      const ds = qs - s;
+      if (ds < -9 || ds > 82) continue;
+      frameAt(qs, f);
+      if (f.world !== world) continue;
+      // chi arriva dopo il dietrofront non si deve vedere prima
+      if (qs > 462 && s < 458.5) continue;
+      if (qs < 460 && s > 466) continue;
+      const a = this.actor(d);
+      if (!a) continue;
+      a.seen = this.stamp;
+      const qx = touristX(d, tau);
+      if (dt > 0) {
+        const vx = clamp((qx - a.lastX) / dt, -4, 4);
+        a.vx += (vx - a.vx) * Math.min(1, dt * 12);
+      }
+      a.lastX = qx;
+      a.t += dt;
+      const stopped = d.stop !== undefined && tau <= d.stop;
+      const speed = stopped ? 0 : d.w;
+      a.still += ((stopped ? 1 : 0) - a.still) * Math.min(1, dt * 14);
+      a.gawk += ((stopped ? 1 : 0) - a.gawk) * Math.min(1, dt * 9);
+      a.ph += ((speed + Math.abs(a.vx) * 0.7) * dt * Math.PI * 2) / (STRIDE * a.size);
+      if (a.bump >= 0) a.bump += dt;
+
+      // linguaggio del corpo: occhi, poi spalle, poi piedi
+      let eyes = 0;
+      let sh = 0;
+      let ft = 0;
+      for (const m of d.moves) {
+        const dir = clamp((m.x1 - m.x0) / 0.6, -1, 1);
+        const until = m.from - tau;
+        const after = m.to - tau;
+        const off = 1 - ease((after + 0.05) / 0.35);
+        eyes += dir * ease((until + 0.8) / 0.16) * off;
+        sh += dir * ease((until + 0.5) / 0.18) * off;
+        ft += dir * ease((until + 0.28) / 0.18) * off;
+      }
+      const sw = d.sweep;
+      const sa = sw ? sweepAmount(sw, tau) : 0;
+      if (sw && eyes === 0) eyes = sw.side * ease((sw.from + 0.7 - tau) / 0.2) * 0.8;
+
+      touristPose(p, this.rests[d.kind].rest, {
+        kind: d.kind, ph: a.ph, t: a.t, still: a.still, gawk: a.gawk, eyes, shoulders: sh, feet: ft, vx: a.vx,
+        sweep: sa, sweepSide: sw?.side ?? 1, bump: a.bump, seed: d.seed,
+      });
+      const pt = toWorld(f, qx);
+      const off = this.store.rowOffset(a.row);
+      solve(p, this.rests[d.kind].rest, pt.x, 0, pt.z, f.yaw, a.size, this.store.data, off);
+      const sun = this.sunFor(a, world, pt.x, pt.z, dt || 1);
+      this.kinds[d.kind].push(a.row, sun);
+      this.drawHeld(d, a, tau, qs, qx, f, sun, sa);
+      this.drawMarks(d, tau, f);
+    }
+    for (const [id, a] of this.actors) {
+      if (a.seen !== this.stamp && this.stamp - a.seen > 30) {
+        if (this.cloths.some((c) => c.owner === id && c.mode === 'head')) {
+          for (const c of this.cloths) if (c.owner === id) c.mode = 'gone';
+        }
+        this.release(a.row);
+        this.actors.delete(id);
+      }
+    }
+  }
+
+  private drawHeld(d: TouristDef, a: Actor, tau: number, qs: number, qx: number, f: Frame, sun: number, sa: number): void {
+    this.propSlot = 0;
+    if (d.sweep) {
+      const left = d.sweep.side > 0;
+      lastBonePos(left ? B.handL : B.handR, p3);
+      const an = sa * (Math.PI / 2);
+      // verso il protagonista = +Z del turista
+      const lx = Math.sin(an) * d.sweep.side;
+      const lz = Math.cos(an);
+      v3.set(Math.cos(f.yaw) * lx + Math.sin(f.yaw) * lz, 0.22, -Math.sin(f.yaw) * lx + Math.cos(f.yaw) * lz).normalize();
+      q4.setFromUnitVectors(new THREE.Vector3(0, 0, 1), v3);
+      const len = Math.max(0.4, d.sweep.len - 0.18);
+      const from = new THREE.Vector3(p3.x, p3.y, p3.z);
+      this.propOn(this.props.stick, a.row, from, q4, new THREE.Vector3(1, 1, len), sun);
+      const tip = from.clone().addScaledVector(v3, len);
+      e3.set(-0.1, f.yaw + an * d.sweep.side, 0, 'YXZ');
+      this.propOn(this.props.phone, a.row, tip, q4.setFromEuler(e3), one, sun);
+    }
+    if (d.trolley) {
+      const tx = touristX(d, tau + TROLLEY_LAG);
+      const w = toWorld(f, tx);
+      const k = TROLLEY_BACK;
+      const bx = w.x - Math.sin(f.yaw) * k;
+      const bz = w.z - Math.cos(f.yaw) * k;
+      const bob = Math.abs(Math.sin(a.ph * 2)) * 0.02 * (1 - a.still);
+      e3.set(-0.28, f.yaw + clamp((qx - tx) * 0.7, -0.6, 0.6), Math.sin(a.ph) * 0.05, 'YXZ');
+      this.propOn(this.props.trolley, a.row, v3.set(bx, bob, bz), q4.setFromEuler(e3), one, sun);
+    }
+    if (d.kind === 'guida') {
+      lastBonePos(B.handR, p3);
+      e3.set(Math.sin(a.t * 2.3) * 0.12, 0, Math.sin(a.t * 1.9) * 0.15);
+      this.propOn(this.props.ombrello, a.row, v3.set(p3.x, p3.y, p3.z), q4.setFromEuler(e3), one, sun);
+    }
+    void qs;
+  }
+
+  private drawMarks(d: TouristDef, tau: number, f: Frame): void {
+    if (d.moves.length === 0 && d.stopWarn === undefined && !d.sweep) return;
+    const at = (s: number, x: number): { x: number; z: number } => toWorld(frameAt(s, this.tmpF), x);
+    // l'asse x locale dei segni = destra di chi corre
+    const yaw = f.yaw;
+    for (const m of d.moves) {
+      if (m.warn <= 0 || tau > m.from + m.warn || tau < m.to - 0.12) continue;
+      const k = clamp(1 - (tau - m.to) / (m.from + m.warn - m.to), 0, 1);
+      const show = Math.min(1, (m.from + m.warn - tau) / 0.09) * clamp((tau - m.to + 0.12) / 0.12, 0, 1);
+      const c = at(d.sc + d.w * m.to * 0.5, m.x1);
+      this.marks.add(0, c.x, c.z, yaw, d.hw * 2 + 0.2, 2.5, k, show);
+      const dx = m.x1 - m.x0;
+      const len = Math.abs(dx) - d.hw * 0.6;
+      if (len > 0.3) {
+        const mid = at(d.sc + d.w * m.to * 0.5, m.x1 - Math.sign(dx) * (Math.abs(dx) / 2 + d.hw * 0.3));
+        this.marks.add(1, mid.x, mid.z, yaw + (dx < 0 ? Math.PI : 0), len, 0.72, k, show);
+      }
+    }
+    if (d.stop !== undefined && d.stopWarn && tau < d.stop + d.stopWarn && tau > -0.1) {
+      const k = clamp(1 - (tau - d.stop) / d.stopWarn, 0, 1);
+      const c = at(d.sc, touristX(d, d.stop));
+      this.marks.add(2, c.x, c.z, yaw, d.hw * 2 + 0.55, d.hw * 2 + 0.55, k, Math.min(1, (d.stop + d.stopWarn - tau) / 0.09));
+    }
+    const sw = d.sweep;
+    if (sw && sw.warn > 0 && tau < sw.from + sw.warn && tau > -0.1) {
+      const k = clamp(1 - (tau - sw.to) / (sw.from + sw.warn - sw.to), 0, 1);
+      const L = sw.len + 0.12;
+      const c = at(d.sc, d.x + (sw.side * L) / 2);
+      this.marks.add(3, c.x, c.z, yaw + (sw.side < 0 ? Math.PI : 0), L, L * 2, k, Math.min(1, (sw.from + sw.warn - tau) / 0.09));
+    }
+  }
+  private tmpF: Frame = { world: 'servi', x: 0, z: 0, yaw: 0 };
+  private heroA = { sun: 1 };
+
+  private drawHero(sim: Sim, dt: number, x: number, f: Frame, time: number): void {
+    const p = this.pose;
+    const lost = GARMENTS.length - sim.worn;
+    let yaw = Math.PI + f.yaw;
+    if (this.mode === 'lost') {
+      frozenPose(p, this.heroRest, this.modeT);
+    } else if (this.mode === 'won') {
+      eatPose(p, this.heroRest, this.modeT, lost);
+    } else if (this.mode === 'title') {
+      yaw += Math.PI;
+      idle(p, time);
+      waitPose(p, this.heroRest, time);
+    } else {
+      const go = (v: number, on: boolean, k: number): number => v + ((on ? 1 : 0) - v) * Math.min(1, dt * k);
+      this.side = go(this.side, sim.side > 0.06, 22);
+      this.dash = go(this.dash, sim.dash > 0, 16);
+      this.brake = go(this.brake, sim.brake > 0, 20);
+      const stride = lost >= 5 ? 1.35 : lost >= 4 ? 1.6 : lost >= 3 ? 1.9 : 2.25;
+      const before = this.heroPh;
+      const pace = this.side > 0.5 ? 1.25 : 1;
+      this.heroPh += ((sim.v * dt * Math.PI * 2) / stride) * pace * (1 - this.brake * 0.6);
+      if (Math.floor(before / Math.PI + 0.5) !== Math.floor(this.heroPh / Math.PI + 0.5)) {
+        this.onStep?.(Math.floor(this.heroPh / Math.PI + 0.5) & 1, lost >= 4);
+        if (sim.dash > 0 || sim.brake > 0) {
+          this.fx.emit(FX.puff, this.hero.x, 0.08, this.hero.z, { life: 0.45, s: 0.14, ds: 0.7, vy: 0.5, color: 0xe8dcc6 });
+        }
+      }
+      if (this.bump >= 0) this.bump += dt;
+      heroPose(p, this.heroRest, {
+        ph: this.heroPh, t: time, lost, side: this.side, dash: this.dash, brake: this.brake, vx: sim.vx, bump: this.bump, bumpSide: this.bumpSide,
+      });
+    }
+    solve(p, this.heroRest, this.hero.x, 0, this.hero.z, yaw, 1, this.store.data, this.store.rowOffset(HERO));
+    lastBonePoint(B.head, 0, 0.62, 0, p3);
+    this.headTop.set(p3.x, p3.y, p3.z);
+    const sun = this.sunFor(this.heroA, f.world, this.hero.x, this.hero.z, dt || 1);
+    // durante la protezione il personaggio lampeggia
+    const blink = this.mode === 'run' && sim.protect > 0 && sim.protect < PLAYER.protect - 0.12 ? 0.16 + 0.16 * Math.sin(time * 38) : 0;
+    this.heroBody.push(HERO, sun, blink);
+    for (const c of this.cloths) if (c.mode === 'worn') this.heroParts[c.g].push(HERO, sun, blink);
+
+    if (this.mode === 'lost') {
+      lastBonePoint(B.hips, 0, -0.03, 0, p3);
+      this.censor.show(p3.x, p3.y, p3.z, time, 1 + Math.exp(-this.modeT * 9) * 0.5, 1);
+    } else this.censor.hide();
+
+    if (this.mode === 'won') {
+      lastBonePos(B.handL, p3);
+      const l = { ...p3 };
+      lastBonePos(B.handR, p3);
+      this.propSlot = 6;
+      e3.set(0.3, yaw, 0, 'YXZ');
+      this.rigid(this.props.panino, 9, v3.set((l.x + p3.x) / 2 + Math.sin(yaw) * 0.05, (l.y + p3.y) / 2 + 0.01, (l.z + p3.z) / 2 + Math.cos(yaw) * 0.05), q4.setFromEuler(e3), one, sun);
+    }
+    void x;
+  }
+
+  private drawCloths(sim: Sim, dt: number, time: number, world: WorldId): void {
+    for (const c of this.cloths) {
+      if (c.mode === 'worn' || c.mode === 'gone') continue;
+      c.t += dt;
+      const head = this.headOf(c.owner);
+      if (c.mode === 'fly') {
+        const T = 0.62;
+        const k = Math.min(1, c.t / T);
+        const to = head ?? v3.set(c.from.x, 1.8, c.from.z);
+        c.pos.lerpVectors(c.from, to, ease(k));
+        c.pos.y += Math.sin(k * Math.PI) * 1.25;
+        e3.set(c.spin.x * c.t, c.spin.y * c.t, c.spin.z * c.t);
+        q4.setFromEuler(e3);
+        this.rigid(this.fly[c.g], c.row, c.pos, q4, one, 1);
+        if (k >= 1) {
+          c.mode = head ? 'head' : 'gone';
+          c.t = 0;
+        }
+      } else if (c.mode === 'back') {
+        const k = Math.min(1, c.t / 0.38);
+        c.pos.lerpVectors(c.from, v3.set(this.hero.x, 1.0, this.hero.z), ease(k));
+        e3.set(c.t * 9, c.t * 5, 0);
+        this.rigid(this.fly[c.g], c.row, c.pos, q4.setFromEuler(e3), one, 1);
+        if (k >= 1) {
+          c.mode = 'worn';
+          this.fx.burst(FX.star, this.hero.x, 1.1, this.hero.z, 6, 2, [0xffffff, 0xbfe3ff], { life: 0.4, s: 0.1 });
+        }
+      } else {
+        if (!head) { c.mode = 'gone'; continue; }
+        const sq = Math.exp(-c.t * 9) * Math.sin(c.t * 40) * 0.4;
+        e3.set(-0.1, this.headYaw + 0.2, Math.sin(time * 3 + c.row) * 0.06 + 0.1);
+        this.rigid(this.fly[c.g], c.row, head, q4.setFromEuler(e3), new THREE.Vector3(1 - sq * 0.5, 1 + sq, 1 - sq * 0.5), 1);
+      }
+    }
+    void sim; void world;
+  }
+  private headYaw = 0;
+  private headV = new THREE.Vector3();
+  /** cima della testa di chi porta il vestito, letta dalla texture delle ossa */
+  private headOf(owner: number): THREE.Vector3 | null {
+    let row = -1;
+    let rest: Float32Array | null = null;
+    if (owner <= -100) {
+      const e = this.extras[-100 - owner];
+      if (e) { row = e.row; rest = this.rests[e.kind].rest; }
+    } else {
+      const a = this.actors.get(owner);
+      if (a) {
+        row = a.row;
+        rest = this.rests[this.kindOf.get(owner) ?? 'mappa'].rest;
+      }
+    }
+    if (row < 0 || !rest) return null;
+    const o = this.store.rowOffset(row) + B.head * 12;
+    const d = this.store.data;
+    const X = 0;
+    const Y = rest[B.hat * 3 + 1] + 0.06;
+    const Z = rest[B.hat * 3 + 2];
+    this.headYaw = Math.atan2(d[o + 2], d[o + 10]);
+    return this.headV.set(
+      d[o] * X + d[o + 1] * Y + d[o + 2] * Z + d[o + 3],
+      d[o + 4] * X + d[o + 5] * Y + d[o + 6] * Z + d[o + 7],
+      d[o + 8] * X + d[o + 9] * Y + d[o + 10] * Z + d[o + 11],
+    );
+  }
+  readonly kindOf = new Map<number, Kind>();
+
+  private drawLaundry(sim: Sim, s: number, time: number): void {
+    for (const l of sim.laundry) {
+      if (l.taken) continue;
+      const ds = l.def.s - s;
+      if (ds < -6 || ds > 60 || l.def.s < sim.startS) continue;
+      const f = frameAt(l.def.s, this.tmpF);
+      if (f.world !== this.frame.world || (l.def.s > 460 && s < 458.5)) continue;
+      const next = sim.worn < GARMENTS.length ? GARMENTS[GARMENTS.length - sim.worn - 1] : 'camicia';
+      const w = toWorld(f, l.def.x);
+      const y = 1.35 + Math.sin(time * 3.2) * 0.05;
+      e3.set(Math.sin(time * 2.6) * 0.16, f.yaw, Math.sin(time * 2.1) * 0.08, 'YXZ');
+      this.rigid(this.fly[next], this.laundryRow, v3.set(w.x, y, w.z), q4.setFromEuler(e3), new THREE.Vector3(1.15, 1.15, 1.15), 1);
+      this.laundryAt.set(w.x, y, w.z);
+      if (this.props.filo) {
+        const side = Math.sign(l.def.x);
+        const wall = toWorld(f, side * 4.4);
+        this.rigid(this.props.filo, 8, v3.set((w.x + wall.x) / 2, 0, (w.z + wall.z) / 2), q4.setFromEuler(e3.set(0, f.yaw, 0)), one, 1);
+      }
+      if (Math.random() < 0.25) this.fx.emit(FX.star, w.x + (Math.random() - 0.5) * 0.7, y + (Math.random() - 0.5) * 0.6, w.z, { life: 0.5, s: 0.06, color: 0xfff3b0 });
+      break;
+    }
+  }
+  readonly laundryAt = new THREE.Vector3();
+
+  private drawExtras(dt: number, time: number, laugh: boolean, cam: GameCamera): void {
+    const p = this.pose;
+    const T = this.modeT;
+    for (const e of this.extras) {
+      const go = clamp((T - e.delay) / 0.75, 0, 1);
+      const k = ease(go);
+      const x = e.x0 + (e.x1 - e.x0) * k;
+      const z = e.z0 + (e.z1 - e.z0) * k;
+      const target = Math.atan2(this.hero.x - x, this.hero.z - z);
+      const rest = this.rests[e.kind].rest;
+      let yaw = target;
+      if (go < 1) {
+        const mv = Math.hypot(e.x1 - e.x0, e.z1 - e.z0);
+        p.reset();
+        touristPose(p, rest, {
+          kind: 'calzini', ph: T * Math.min(16, 5 + mv * 2.2) + e.seed, t: T, still: go <= 0 ? 1 : 0, gawk: 0, eyes: 0, shoulders: 0, feet: 0, vx: 0,
+          sweep: 0, sweepSide: 1, bump: -1, seed: e.seed,
+        });
+        if (go > 0 && go < 0.75 && mv > 1) yaw = Math.atan2(e.x1 - e.x0, e.z1 - e.z0);
+      } else if (laugh) laughPose(p, rest, T + e.seed, e.style, e.seed);
+      else clapPose(p, rest, T, e.seed);
+      let dy = yaw - e.yaw;
+      while (dy > Math.PI) dy -= Math.PI * 2;
+      while (dy < -Math.PI) dy += Math.PI * 2;
+      e.yaw += dy * Math.min(1, dt * 12);
+      if (T < 0.05) e.yaw = yaw;
+      solve(p, rest, x, 0, z, e.yaw, e.size, this.store.data, this.store.rowOffset(e.row));
+      e.flash = Math.max(0, e.flash - dt * 7);
+      if (laugh && e.style === 4 && go >= 1) {
+        this.propSlot = 0;
+        lastBonePos(B.handL, p3);
+        const l = { ...p3 };
+        lastBonePos(B.handR, p3);
+        v3.set((l.x + p3.x) / 2, (l.y + p3.y) / 2 + 0.06, (l.z + p3.z) / 2);
+        const ph = v3.clone();
+        e3.set(0, e.yaw, 0);
+        this.propOn(this.props.phone, e.row, ph, q4.setFromEuler(e3), one, 1);
+        e.nextFlash -= dt;
+        if (e.nextFlash <= 0) {
+          e.nextFlash = 0.7 + Math.random() * 1.5;
+          this.fx.emit(FX.flash, ph.x + Math.sin(e.yaw) * 0.05, ph.y, ph.z + Math.cos(e.yaw) * 0.05, { life: 0.22, s: 0.55, rot: 0 });
+          this.flash = 1;
+          this.onFlash?.();
+        }
+      }
+      if (laugh && go >= 1 && Math.random() < dt * 1.6) {
+        lastBonePos(B.eyes, p3);
+        this.fx.emit(FX.drop, p3.x, p3.y, p3.z, { life: 0.55, s: 0.05, vx: (Math.random() - 0.5) * 2, vz: (Math.random() - 0.5) * 2, vy: 2, g: 7, color: 0x9fdcff });
+      }
+      e.sun = this.sunFor(e, this.frame.world, x, z, dt || 1);
+      this.kinds[e.kind].push(e.row, e.sun);
+    }
+    this.flash = Math.max(0, this.flash - dt * 6);
+    if (this.props.piccione && laugh) {
+      // il piccione guarda, serissimo
+      const a = this.frame.yaw + 0.5;
+      const px = this.hero.x - Math.sin(a) * 1.35;
+      const pz = this.hero.z - Math.cos(a) * 1.35;
+      const inn = ease((T - 0.7) / 0.5);
+      const tilt = Math.sin(Math.floor(T * 1.7) * 2.4) * 0.5;
+      e3.set(0, Math.atan2(this.hero.x - px, this.hero.z - pz) + tilt * 0.35, 0);
+      this.rigid(this.props.piccione, 10, v3.set(px, (1 - inn) * 2.2, pz), q4.setFromEuler(e3), new THREE.Vector3(1.25, 1.25, 1.25), 1);
+      this.pigeonColor();
+    }
+    void time; void cam;
+  }
+  flash = 0;
+  private pigeonColor(): void {
+    if (this.pigeonDone) return;
+    this.pigeonDone = true;
+    this.store.setColor(10, 11, 0x8a93a6);
+    this.store.setColor(10, 6, 0x4f6d7a);
+    this.store.setColor(10, 10, 0xd9604c);
+    this.store.setColor(10, 9, 0x222222);
+    this.store.setColor(9, 7, 0xd9a25f);
+    this.store.setColor(9, 6, 0x7a4a3a);
+    this.palDirty = true;
+  }
+  private pigeonDone = false;
+
+  confetti(): void {
+    const c = [0xffb81c, 0x8b3fd1, 0xd6281f, 0xffffff, 0x3aa17e];
+    const a = Math.random() * 6.28;
+    this.fx.emit(FX.confetti, this.hero.x + Math.sin(a) * 1.8, 3.2 + Math.random(), this.hero.z + Math.cos(a) * 1.8, {
+      life: 3.2, s: 0.055, g: 1.6, drag: 0.9, vx: (Math.random() - 0.5) * 1.5, vz: (Math.random() - 0.5) * 1.5, vr: 5, color: c[(Math.random() * c.length) | 0],
+    });
+  }
+
+  /** Prepara i colori fissi (panino, piccione). */
+  prime(): void {
+    this.pigeonDone = false;
+    this.pigeonColor();
+  }
+
+  cameraYaw(s: number): number {
+    return cameraYaw(s);
+  }
+  static readonly swap = SWAP_S;
+  static readonly levels = LEVELS;
+  static readonly nb = NB;
+}

@@ -91,6 +91,10 @@ export class HumanBot implements Bot {
   private noise = 0;
   private reads = new Map<number, boolean>();
   private lastSnap = -1;
+  private cost = new Float32Array(NX * 64);
+  private choice = new Int8Array(NX * 64);
+  private bufA = new Float32Array(NX);
+  private bufB = new Float32Array(NX);
 
   constructor(private skill: HumanSkill, seed: number) {
     this.rng = new Rng(seed ^ 0x5f3759df);
@@ -172,7 +176,8 @@ export class HumanBot implements Bot {
     if (!snap) return;
     const age = sim.t - snap.t;
     const steps = Math.round(k.look / DT);
-    const cost = new Float32Array(NX * (steps + 1));
+    const cost = this.cost;
+    cost.fill(0);
     const half = PLAYER.halfFront;
     let tight = Infinity;
     for (const o of snap.list) {
@@ -199,9 +204,9 @@ export class HumanBot implements Bot {
     }
     // programmazione dinamica all'indietro
     const reach = Math.max(1, Math.round((k.lat * DT) / DX));
-    let next = new Float32Array(NX);
-    let cur = new Float32Array(NX);
-    const choice = new Int8Array(NX * (steps + 1));
+    let next = this.bufA;
+    let cur = this.bufB;
+    const choice = this.choice;
     for (let j = 0; j < NX; j++) {
       const x = -LANE_HALF + j * DX;
       next[j] = cost[steps * NX + j] + Math.abs(x) * 0.12 + (Math.abs(x) > LANE_HALF - half ? 500 : 0);

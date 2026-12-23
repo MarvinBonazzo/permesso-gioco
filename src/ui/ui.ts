@@ -1,0 +1,308 @@
+/** Interfaccia: pochissima roba, grande e leggibile al sole. */
+import './style.css';
+import { GARMENTS, LEVELS, type Garment } from '../game/levels';
+import { TESTI } from '../text/testi';
+import { ICONS, PAUSE, SOUND_OFF, SOUND_ON } from './icons';
+import CREDITS from '../../CREDITS.md?raw';
+
+const COLORS: Record<Garment, string> = {
+  sciarpa: '#8b3fd1', giacca: '#c98a4b', camicia: '#f4f6fb', scarpe: '#a65a2e', pantaloni: '#4d6fa8', mutande: '#ffffff',
+};
+
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, html = '', parent?: Element): HTMLElementTagNameMap[K] {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (html) e.innerHTML = html;
+  parent?.append(e);
+  return e;
+}
+function retrigger(e: Element, cls = 'on'): void {
+  e.classList.remove(cls);
+  void (e as HTMLElement).offsetWidth;
+  e.classList.add(cls);
+}
+
+export interface WinData {
+  title: string;
+  worn: number;
+  nears: number;
+  streak: number;
+  points: number;
+  time: number;
+  record: boolean;
+}
+
+export class Ui {
+  readonly root = document.getElementById('ui')!;
+  private hud = el('div', 'hud', '', this.root);
+  private icons = {} as Record<Garment, HTMLElement>;
+  private meters: HTMLElement;
+  private meterBox: HTMLElement;
+  private sideBar: HTMLElement;
+  private card = el('div', 'cartello', '', this.root);
+  private plate = el('div', 'targa', '', this.root);
+  private bubble = el('div', 'fumetto', '', this.root);
+  private flashEl = el('div', 'lampo', '', this.root);
+  private darkEl = el('div', 'buio', '', this.root);
+  private screens = new Map<string, HTMLElement>();
+  private muteBtns: HTMLElement[] = [];
+  private bubbleT = 0;
+  private lastMeters = -1;
+
+  on: Partial<Record<'play' | 'retry' | 'mute' | 'pause' | 'resume' | 'home' | 'training' | 'credits' | 'share', () => void>> & { level?: (n: number) => void } = {};
+
+  constructor() {
+    this.root.insertBefore(this.darkEl, this.root.firstChild);
+    const v = el('div', 'vestiti', '', this.hud);
+    for (const g of GARMENTS) {
+      const i = el('i', '', ICONS[g], v);
+      i.style.setProperty('--c', COLORS[g]);
+      this.icons[g] = i;
+    }
+    this.meterBox = el('div', 'metri', `<b>600<small>m</small></b><span>${TESTI.metri}</span>`, this.hud);
+    this.meters = this.meterBox.querySelector('b')!;
+    const t = el('div', 'tasti', '', this.hud);
+    this.muteButton(t);
+    const p = el('button', 'tondo', PAUSE, t);
+    p.setAttribute('aria-label', TESTI.pausa);
+    p.addEventListener('click', () => this.on.pause?.());
+    const sb = el('div', 'fianco', '<i></i>', this.hud);
+    this.sideBar = sb;
+    this.buildScreens();
+  }
+
+  private muteButton(parent: Element): void {
+    const b = el('button', 'tondo', SOUND_ON, parent);
+    b.setAttribute('aria-label', TESTI.muto);
+    b.addEventListener('click', () => this.on.mute?.());
+    this.muteBtns.push(b);
+  }
+  setMuted(m: boolean): void {
+    for (const b of this.muteBtns) {
+      b.innerHTML = m ? SOUND_OFF : SOUND_ON;
+      b.setAttribute('aria-pressed', String(m));
+    }
+  }
+
+  private btn(parent: Element, label: string, cls: string, act: () => void, id = ''): HTMLButtonElement {
+    const b = el('button', cls, label, parent);
+    if (id) b.dataset.id = id;
+    b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      act();
+    });
+    return b;
+  }
+
+  private buildScreens(): void {
+    const mk = (name: string, cls: string, html = ''): HTMLElement => {
+      const s = el('section', `schermo ${cls}`, html, this.root);
+      this.screens.set(name, s);
+      return s;
+    };
+    mk('load', 'carica', `<h1 class="grido">${TESTI.titolo}</h1><div class="barra"><i></i></div><p>${TESTI.caricamento}</p>`);
+
+    const t = mk('title', 'titolo', `<div class="testa"><h1 class="grido">${TESTI.titolo}</h1><br><h2>${TESTI.sottotitolo}</h2></div><div class="giu"></div>`);
+    const g = t.querySelector('.giu')!;
+    this.btn(g, TESTI.gioca, 'bottone', () => this.on.play?.(), 'gioca');
+    const touch = matchMedia('(pointer: coarse)').matches;
+    el('div', 'comandi', (touch ? TESTI.comandiTel : TESTI.comandiPc).map((c) => `<span>${c}</span>`).join(''), g);
+    const r = el('div', 'fila', '', g);
+    this.btn(r, TESTI.allenamento, 'bottone due', () => this.on.training?.(), 'allenamento');
+    this.btn(r, TESTI.crediti, 'bottone due', () => this.on.credits?.(), 'crediti');
+    this.muteButton(r);
+    el('div', 'record', '', g);
+    el('div', 'qr', '', t);
+
+    const l = mk('lost', 'perso', `<h1 class="grido">${TESTI.sconfitta}</h1><div class="sotto"></div><div class="fila"></div>`);
+    const lf = l.querySelector('.fila')!;
+    this.btn(lf, TESTI.riprova, 'bottone', () => this.on.retry?.(), 'riprova');
+    this.btn(lf, TESTI.condividi, 'bottone due', () => this.on.share?.(), 'condividi');
+    this.btn(lf, TESTI.esci, 'bottone due', () => this.on.home?.(), 'esci');
+
+    const w = mk('won', 'vinto', '<div class="scheda"><h1></h1><dl></dl><div class="fila"></div></div>');
+    const wf = w.querySelector('.fila')!;
+    this.btn(wf, TESTI.rigioca, 'bottone', () => this.on.retry?.(), 'rigioca');
+    this.btn(wf, TESTI.condividi, 'bottone due', () => this.on.share?.(), 'condividi');
+    this.btn(wf, TESTI.allenamento, 'bottone due', () => this.on.training?.(), 'allenamento');
+
+    const p = mk('pause', 'pannello', `<h1 class="grido">${TESTI.pausa}</h1><div class="fila"></div>`);
+    const pf = p.querySelector('.fila')!;
+    this.btn(pf, TESTI.riprendi, 'bottone', () => this.on.resume?.(), 'riprendi');
+    this.btn(pf, TESTI.esci, 'bottone due', () => this.on.home?.(), 'esci');
+    this.muteButton(pf);
+
+    const a = mk('training', 'pannello', `<h1 class="grido">${TESTI.allenamentoTitolo}</h1><p>${TESTI.allenamentoNota}</p><div class="livelli"></div>`);
+    this.btn(a, TESTI.indietro, 'bottone due', () => this.on.home?.(), 'indietro');
+
+    const c = mk('credits', 'pannello crediti', `<h1 class="grido">${TESTI.crediti}</h1><div class="testo"></div>`);
+    c.querySelector('.testo')!.innerHTML = markdown(CREDITS);
+    this.btn(c, TESTI.indietro, 'bottone due', () => this.on.home?.(), 'indietro');
+  }
+
+  show(name: string | null): void {
+    for (const [k, s] of this.screens) s.classList.toggle('on', k === name);
+    this.hud.classList.toggle('on', name === null || name === 'lost');
+  }
+  isOpen(name: string): boolean {
+    return this.screens.get(name)?.classList.contains('on') ?? false;
+  }
+  progress(k: number): void {
+    (this.screens.get('load')!.querySelector('.barra i') as HTMLElement).style.width = `${Math.round(k * 100)}%`;
+  }
+  setRecord(html: string): void {
+    this.screens.get('title')!.querySelector('.record')!.innerHTML = html;
+  }
+  setQr(svg: string, label: string): void {
+    const q = this.screens.get('title')!.querySelector('.qr')!;
+    q.innerHTML = svg + label;
+    q.classList.add('on');
+  }
+
+  setMeters(m: number): void {
+    const v = Math.max(0, Math.ceil(m));
+    if (v === this.lastMeters) return;
+    this.lastMeters = v;
+    this.meters.innerHTML = `${v}<small>m</small>`;
+    this.meterBox.classList.toggle('vicino', v <= 50 && v > 0);
+  }
+  setWorn(worn: number, animate = true): void {
+    GARMENTS.forEach((g, i) => {
+      const gone = i < GARMENTS.length - worn;
+      const e = this.icons[g];
+      if (e.classList.contains('via') === gone) return;
+      e.classList.toggle('via', gone);
+      e.classList.remove('appena', 'torna');
+      if (animate) {
+        void e.offsetWidth;
+        e.classList.add(gone ? 'appena' : 'torna');
+      }
+    });
+  }
+  setSide(active: number, cooldown: number): void {
+    const on = active > 0 || cooldown > 0;
+    this.sideBar.classList.toggle('on', on);
+    if (on) {
+      const b = this.sideBar.firstElementChild as HTMLElement;
+      b.style.transform = `scaleX(${active > 0 ? active : 1 - cooldown})`;
+      b.style.background = active > 0 ? 'var(--ocra)' : 'var(--carta)';
+    }
+  }
+
+  levelCard(id: number, place: boolean): void {
+    const l = TESTI.livelli[id - 1];
+    this.card.innerHTML = `<div class="grido">${l.titolo}</div><p>${l.cosa}</p>`;
+    retrigger(this.card);
+    if (place) {
+      this.plate.textContent = l.luogo;
+      retrigger(this.plate);
+    }
+  }
+  hideCards(): void {
+    this.card.classList.remove('on');
+    this.plate.classList.remove('on');
+    this.bubble.classList.remove('on');
+    for (const f of this.root.querySelectorAll('.volante')) f.remove();
+  }
+
+  /** scritta che vola via da un punto dello schermo */
+  pop(text: string, x: number, y: number, extra = '', color = ''): void {
+    const e = el('div', 'grido volante', text + (extra ? `<em>${extra}</em>` : ''), this.root);
+    const w = innerWidth;
+    e.style.setProperty('--x', `${Math.max(w * 0.24, Math.min(w * 0.76, x))}px`);
+    e.style.setProperty('--y', `${y}px`);
+    if (color) e.style.color = color;
+    e.addEventListener('animationend', () => e.remove());
+  }
+
+  say(text: string, secs: number): void {
+    this.bubble.textContent = text;
+    this.bubble.classList.add('on');
+    this.bubbleT = secs;
+  }
+  get talking(): boolean {
+    return this.bubbleT > 0;
+  }
+  /** tiene il fumetto sopra la testa, dentro lo schermo */
+  updateBubble(dt: number, x: number, y: number): void {
+    if (this.bubbleT <= 0) return;
+    this.bubbleT -= dt;
+    if (this.bubbleT <= 0) {
+      this.bubble.classList.remove('on');
+      return;
+    }
+    const b = this.bubble;
+    const w = b.offsetWidth;
+    const h = b.offsetHeight;
+    const left = Math.max(8, Math.min(innerWidth - w - 8, x - w / 2));
+    const top = Math.max(8, y - h - 20);
+    b.style.transform = `translate(${left}px, ${top}px)`;
+    b.style.setProperty('--coda', `${Math.max(20, Math.min(w - 20, x - left))}px`);
+  }
+
+  flash(v: number): void {
+    this.flashEl.style.opacity = String(v);
+  }
+  dark(v: number): void {
+    this.darkEl.style.opacity = String(v);
+  }
+
+  lost(m: number, line: string): void {
+    const s = this.screens.get('lost')!;
+    s.querySelector('.sotto')!.textContent = TESTI.sconfittaSotto(m);
+    const h = s.querySelector('h1')!;
+    h.style.setProperty('--d', '0.12s');
+    h.style.animation = 'none';
+    void h.offsetWidth;
+    h.style.animation = '';
+    this.show('lost');
+    void line;
+  }
+  won(d: WinData): void {
+    const s = this.screens.get('won')!;
+    s.querySelector('h1')!.textContent = d.title;
+    const row = (k: string, v: string): string => `<dt>${k}</dt><dd>${v}</dd>`;
+    s.querySelector('dl')!.innerHTML =
+      row(TESTI.vestitiRimasti, `${d.worn} su 6`) + row('Percorso', '100%') + row(TESTI.schivate, String(d.nears)) +
+      row(TESTI.serie, String(d.streak)) + row(TESTI.tempo, `${Math.floor(d.time / 60)}:${String(Math.floor(d.time % 60)).padStart(2, '0')}`) +
+      row(TESTI.punti, `${d.points}${d.record ? ` <span class="nuovo">${TESTI.record}!</span>` : ''}`);
+    this.show('won');
+  }
+  trainingDone(title: string): void {
+    this.pop(title, innerWidth / 2, innerHeight * 0.4, '', 'var(--ocra)');
+  }
+  training(reached: number): void {
+    const box = this.screens.get('training')!.querySelector('.livelli')!;
+    box.innerHTML = '';
+    for (const l of LEVELS) {
+      const t = TESTI.livelli[l.id - 1];
+      const ok = l.id <= reached;
+      const b = this.btn(box, `<b>${l.id}</b>${ok ? t.titolo : TESTI.chiuso}`, '', () => this.on.level?.(l.id), `livello-${l.id}`);
+      b.disabled = !ok;
+    }
+    this.show('training');
+  }
+}
+
+/** Il minimo indispensabile per mostrare CREDITS.md dentro al gioco. */
+function markdown(src: string): string {
+  const esc = src.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  return esc
+    .split(/\r?\n/)
+    .map((l) => {
+      l = l
+        .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
+        .replace(/\[([^\]]+)\]\((https?:[^)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
+        .replace(/`([^`]+)`/g, '$1');
+      if (/^# /.test(l)) return '';
+      if (/^#+ /.test(l)) return `<h3>${l.replace(/^#+ /, '')}</h3>`;
+      if (/^[-*] /.test(l)) return `<p>• ${l.slice(2)}</p>`;
+      if (/^\|/.test(l)) {
+        const c = l.split('|').slice(1, -1).map((x) => x.trim());
+        if (c.every((x) => /^:?-+:?$/.test(x))) return '';
+        return `<p>${c.filter(Boolean).join(' — ')}</p>`;
+      }
+      return l.trim() ? `<p>${l}</p>` : '';
+    })
+    .join('');
+}

@@ -1,0 +1,115 @@
+/**
+ * Camera: dietro e un po' sopra. Il campo visivo si calcola dalla forma dello schermo
+ * perché tutta la larghezza della strada si veda sempre, in verticale e in orizzontale.
+ */
+import * as THREE from 'three';
+import { LANE_HALF } from '../game/levels';
+
+export interface CamShot {
+  dist: number;
+  height: number;
+  /** quanto in basso sta il protagonista: 0 = centro, 1 = bordo inferiore */
+  low: number;
+}
+
+export class GameCamera {
+  readonly cam = new THREE.PerspectiveCamera(60, 1, 0.1, 1200);
+  private aspect = 1;
+  shake = 0;
+  kick = 0;
+  private t = 0;
+  /** scena di sconfitta: 0 = gioco, 1 = davanti al protagonista */
+  front = 0;
+  frontSpin = 0;
+  pull = 0;
+  /** passaggio coperto: camera più bassa e vicina */
+  tunnel = 0;
+  viewX = 0;
+  /** schermata iniziale: 1 = vicino al protagonista, con la Cupola alle sue spalle */
+  intro = 0;
+
+  resize(w: number, h: number): void {
+    this.aspect = w / Math.max(1, h);
+    this.cam.aspect = this.aspect;
+  }
+  get portrait(): boolean {
+    return this.aspect < 1;
+  }
+
+  /** (px, pz) protagonista, yaw direzione di marcia, roadX = scostamento del protagonista dalla mezzeria */
+  update(dt: number, px: number, pz: number, yaw: number, roadX: number): void {
+    this.t += dt;
+    const portrait = this.aspect < 1;
+    const land = Math.min(1, Math.max(0, (this.aspect - 0.62) / 0.7));
+    let dist = THREE.MathUtils.lerp(8.2, 6.9, land);
+    let height = THREE.MathUtils.lerp(4.35, 3.75, land);
+    const low = THREE.MathUtils.lerp(0.5, 0.74, land);
+    // mezza larghezza da vedere all'altezza del protagonista
+    const half = LANE_HALF + 0.45;
+    let v = 2 * Math.atan(half / (dist + 0.6) / this.aspect);
+    const vMin = THREE.MathUtils.degToRad(50);
+    const vMax = THREE.MathUtils.degToRad(76);
+    if (v > vMax) {
+      dist = half / (Math.tan(vMax / 2) * this.aspect) - 0.6;
+      v = vMax;
+    }
+    v = Math.max(v, vMin);
+    dist = THREE.MathUtils.lerp(dist, dist * 0.82, this.tunnel);
+    height = THREE.MathUtils.lerp(height, 2.7, this.tunnel);
+    const alpha = Math.atan(height / dist);
+    const pitch = alpha - Math.atan(low * Math.tan(v / 2));
+    v += this.kick * 0.09;
+
+    // la camera segue di lato solo in parte, così la strada resta al suo posto
+    const follow = portrait ? 0.12 : 0.2;
+    this.viewX += (roadX * follow - this.viewX) * Math.min(1, dt * 9);
+    const rx = Math.cos(yaw);
+    const rz = -Math.sin(yaw);
+    const bx = Math.sin(yaw);
+    const bz = Math.cos(yaw);
+    const cx = px - rx * roadX + rx * this.viewX;
+    const cz = pz - rz * roadX + rz * this.viewX;
+
+    const c = this.cam;
+    c.fov = THREE.MathUtils.radToDeg(v);
+    const s = this.shake * this.shake;
+    const ox = Math.sin(this.t * 61) * s * 0.22;
+    const oy = Math.sin(this.t * 73 + 1) * s * 0.2;
+    c.position.set(cx + bx * dist + rx * ox, height + oy, cz + bz * dist + rz * ox);
+    c.rotation.set(-pitch, yaw, Math.sin(this.t * 53) * s * 0.03, 'YXZ');
+
+    if (this.intro > 0) {
+      const k = this.intro;
+      const D = portrait ? 4.6 : 4.2;
+      const side = portrait ? 0 : 0.0;
+      c.position.lerp(new THREE.Vector3(px + bx * D + rx * side, 1.5, pz + bz * D + rz * side), k);
+      const up = portrait ? 0.16 : 0.1;
+      c.rotation.set(THREE.MathUtils.lerp(-pitch, up, k), yaw, 0, 'YXZ');
+      c.fov = THREE.MathUtils.lerp(c.fov, portrait ? 56 : 46, k);
+    }
+
+    if (this.front > 0) {
+      // giro davanti al protagonista
+      const k = this.front;
+      const a = yaw + Math.PI * k + this.frontSpin;
+      const D = THREE.MathUtils.lerp(dist, portrait ? 5.6 : 4.6, k) + this.pull;
+      const H = THREE.MathUtils.lerp(height, 1.75, k) + this.pull * 0.4;
+      const look = THREE.MathUtils.lerp(0, portrait ? 1.0 : 0.95, k);
+      const fx = px + Math.sin(a) * D;
+      const fz = pz + Math.cos(a) * D;
+      const blend = Math.min(1, k * 1.6);
+      c.position.set(
+        THREE.MathUtils.lerp(c.position.x, fx, blend),
+        THREE.MathUtils.lerp(c.position.y, H, k),
+        THREE.MathUtils.lerp(c.position.z, fz, blend),
+      );
+      c.fov = THREE.MathUtils.lerp(c.fov, portrait ? 58 : 46, k);
+      const m = new THREE.Matrix4().lookAt(c.position, new THREE.Vector3(px, look, pz), new THREE.Vector3(0, 1, 0));
+      const q = new THREE.Quaternion().setFromRotationMatrix(m);
+      c.quaternion.slerp(q, Math.min(1, k * 1.8));
+    }
+    c.updateProjectionMatrix();
+    this.shake = Math.max(0, this.shake - dt * 2.6);
+    this.kick += (0 - this.kick) * Math.min(1, dt * 5);
+  }
+}

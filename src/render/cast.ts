@@ -1,0 +1,64 @@
+/** Colori e taglie: ogni turista nasce da un tipo più un seme. */
+import { Rng } from '../game/rng';
+import type { Kind } from '../game/course';
+import { SLOT as S, type BoneStore } from './charMaterial';
+
+const SKINS = [0xf2c6a0, 0xe8b48c, 0xf6d3b5, 0xd79b6f, 0xb97a52, 0x8f5a3a, 0xefbf98, 0xc98a60];
+const HAIR = [0x2a1d16, 0x4a2f1f, 0x7a4b28, 0xc9a15a, 0xe6cf95, 0x8d8a86, 0xd8d5cf, 0x9c3f1d, 0x1d1a1c];
+const TOPS = [0xe4572e, 0xf3a712, 0x2e86ab, 0x3aa17e, 0xd7263d, 0xf46197, 0x5b4fa3, 0xf5f0e6, 0x4fb0c6, 0x8fbf3f, 0xff7f51];
+const TOPS2 = [0xffffff, 0xfff1c9, 0x26547c, 0xffd166, 0xf8f8f2, 0x1b3a4b];
+const BOTTOMS = [0xcbb48a, 0x3d5a80, 0x5d6d52, 0x8a6f4e, 0xe0d3b8, 0x2f3e56, 0x9a8c7a, 0x6b7f94];
+const SHOES = [0xf2f2f2, 0x3a3a3a, 0xc8553d, 0x4d8f8b, 0x9b6a43, 0xffc857];
+const ACC = [0xd1495b, 0x00798c, 0xedae49, 0x66a182, 0xff6f59, 0x6a4c93, 0x43aa8b, 0xf94144, 0x577590];
+
+/** tinta della pelle un po' più rossa per naso e guance */
+function blush(c: number): number {
+  const r = Math.min(255, ((c >> 16) & 255) * 1.04 + 6);
+  const g = ((c >> 8) & 255) * 0.8;
+  const b = (c & 255) * 0.76;
+  return (Math.round(r) << 16) | (Math.round(g) << 8) | Math.round(b);
+}
+
+export function base(store: BoneStore, row: number): void {
+  store.setColor(row, S.white, 0xfbfaf5);
+  store.setColor(row, S.black, 0x17130f);
+  store.setColor(row, S.mouth, 0x7a1620);
+  store.setColor(row, S.metal, 0x9aa1a8);
+}
+
+/** Ritorna la taglia. */
+export function dressTourist(store: BoneStore, row: number, kind: Kind, seed: number): number {
+  const r = new Rng(seed);
+  base(store, row);
+  const skin = r.pick(SKINS);
+  store.setColor(row, S.skin, skin);
+  store.setColor(row, S.blush, blush(skin));
+  store.setColor(row, S.hair, r.pick(HAIR));
+  const pat = r.chance(0.55) ? r.pick([1, 2, 3, 4, 5, 6]) : 0;
+  store.setColor(row, S.top, r.pick(TOPS), kind === 'calzini' ? 4 : pat);
+  store.setColor(row, S.top2, r.pick(TOPS2));
+  store.setColor(row, S.bottom, r.pick(BOTTOMS));
+  store.setColor(row, S.shoes, r.pick(SHOES));
+  store.setColor(row, S.accA, kind === 'mappa' ? 0xf4ecd2 : kind === 'gelato' ? r.pick([0xf7a8b8, 0xa8d98a, 0x7b4a2d, 0xfff0c2]) : r.pick(ACC));
+  store.setColor(row, S.accB, kind === 'gelato' ? 0xd9a25f : r.pick(ACC));
+  store.setColor(row, S.accC, r.pick(ACC));
+  store.setColor(row, S.accD, r.pick(TOPS2));
+  store.setColor(row, S.hat, r.pick([0xf0d9a0, 0xe8c784, 0xf7efe0, 0xd7263d, 0x2e86ab]));
+  return r.range(0.94, 1.1);
+}
+
+export function dressHero(store: BoneStore, row: number): void {
+  base(store, row);
+  store.setColor(row, S.skin, 0xe9b48c);
+  store.setColor(row, S.blush, 0xdd8a6c);
+  store.setColor(row, S.hair, 0x2b1a12);
+  store.setColor(row, S.top, 0xf4f1e8, 5);
+  store.setColor(row, S.top2, 0x9fc3e0);
+  store.setColor(row, S.bottom, 0x3a4a63);
+  store.setColor(row, S.accC, 0x2c394d);
+  store.setColor(row, S.shoes, 0x7a4423);
+  store.setColor(row, S.accA, 0x6a2c91);
+  store.setColor(row, S.accB, 0x8a5a35);
+  store.setColor(row, S.accD, 0xc9352b);
+  store.setColor(row, S.hat, 0x2b1a12);
+}

@@ -1,0 +1,531 @@
+/**
+ * Animazioni procedurali, pensate per corpi da cartone: testa grande, pancia, gambe corte.
+ * Ogni funzione scrive o modifica una Pose; l'appoggio dei piedi lo fa rig.ground().
+ */
+import { B, Pose, ground, type Rest } from './rig';
+import type { Kind } from '../game/course';
+
+const sin = Math.sin;
+const cos = Math.cos;
+const max = Math.max;
+const PI = Math.PI;
+
+export function ease(t: number): number {
+  const k = t < 0 ? 0 : t > 1 ? 1 : t;
+  return k * k * (3 - 2 * k);
+}
+/** 0→1 con rimbalzo oltre il bersaglio */
+export function backOut(t: number): number {
+  const k = t < 0 ? 0 : t > 1 ? 1 : t;
+  const c = 1.9;
+  return 1 + (c + 1) * (k - 1) ** 3 + c * (k - 1) ** 2;
+}
+export function wobble(t: number, freq: number, damp: number): number {
+  return sin(t * freq) * Math.exp(-t * damp);
+}
+
+export interface Gait {
+  /** ampiezza del passo (rad) */
+  amp: number;
+  knee: number;
+  arm: number;
+  elbow: number;
+  lean: number;
+  hop: number;
+  /** ondeggiamento delle anche */
+  sway: number;
+  squash: number;
+  /** ginocchia in dentro */
+  pinch: number;
+  /** cammina in punta di piedi */
+  tip: number;
+}
+export const WALK: Gait = { amp: 0.55, knee: 0.75, arm: 0.55, elbow: 0.35, lean: 0.03, hop: 0.012, sway: 0.09, squash: 0.03, pinch: 0, tip: 0 };
+export const RUN: Gait = { amp: 0.98, knee: 1.5, arm: 0.95, elbow: 1.45, lean: 0.16, hop: 0.15, sway: 0.1, squash: 0.075, pinch: 0, tip: 0 };
+
+function leg(p: Pose, legB: number, shin: number, foot: number, f: number, g: Gait, side: number): void {
+  const s = sin(f);
+  const a = -g.amp * s - g.amp * 0.12;
+  const swing = max(0, cos(f));
+  const k = 0.1 + g.knee * swing * (0.55 + 0.45 * swing);
+  const fw = s < 0 ? 0.8 * s * s * min1(g.amp * 1.3) : -0.34 * s * s;
+  p.rot(legB, a, 0, -side * g.pinch);
+  p.rot(shin, k, 0, side * g.pinch * 1.5);
+  p.rot(foot, fw + g.tip - a - k, 0, 0);
+}
+function min1(v: number): number {
+  return v > 1 ? 1 : v;
+}
+
+/** Ciclo di camminata o corsa: ph in radianti, 2π = due passi. */
+export function gait(p: Pose, ph: number, g: Gait): void {
+  leg(p, B.legL, B.shinL, B.footL, ph, g, 1);
+  leg(p, B.legR, B.shinR, B.footR, ph + PI, g, -1);
+  const s = sin(ph);
+  const c2 = cos(2 * ph);
+  p.rot(B.hips, g.lean * 0.3, -s * g.sway * 1.6, cos(ph) * g.sway);
+  p.rot(B.spine, g.lean * 0.5, s * g.sway * 1.4, -cos(ph) * g.sway * 0.9);
+  p.rot(B.chest, g.lean * 0.4, s * g.sway * 1.6, -cos(ph) * g.sway * 0.5);
+  p.rot(B.head, -g.lean * 0.9 + 0.05 * cos(2 * ph + 0.6), -s * g.sway * 1.3, cos(ph) * g.sway * 0.5);
+  p.rot(B.armL, g.arm * s, 0, 0.16 + g.arm * 0.08);
+  p.rot(B.foreL, -g.elbow - 0.25 * g.arm * max(0, -s), 0, 0);
+  p.rot(B.armR, -g.arm * s, 0, -0.16 - g.arm * 0.08);
+  p.rot(B.foreR, -g.elbow - 0.25 * g.arm * max(0, s), 0, 0);
+  const q = g.squash * cos(2 * ph + 0.5);
+  p.scale(B.root, 1 - q * 0.6, 1 + q, 1 - q * 0.6);
+  // pancia e cappello arrivano in ritardo
+  p.move(B.belly, 0, -0.03 * cos(2 * ph - 0.9) * (0.4 + g.hop * 6), 0.01 * c2);
+  p.move(B.hat, 0, 0.018 * cos(2 * ph - 1.4) * (0.5 + g.hop * 5), 0);
+  p.rot(B.hat, 0.05 * cos(2 * ph - 1.2), 0, 0.03 * sin(ph - 0.6));
+}
+
+// ------------------------------------------------------------------ turisti
+
+export interface TouristPoseInput {
+  kind: Kind;
+  /** fase del passo */
+  ph: number;
+  /** tempo in secondi, sfasato per ogni turista */
+  t: number;
+  /** 0 = cammina, 1 = fermo */
+  still: number;
+  /** 0..1: si è fermato a guardare in su, girato verso la Cupola */
+  gawk: number;
+  /** intenzione di spostarsi: -1..1, + = verso la destra di chi arriva */
+  eyes: number;
+  shoulders: number;
+  feet: number;
+  /** velocità laterale (m/s) per l'inclinazione */
+  vx: number;
+  /** bastone da selfie: 0 avanti, 1 di lato; side come in Sweep */
+  sweep: number;
+  sweepSide: number;
+  /** sta portando in testa un vestito rubato: secondi dall'urto, o -1 */
+  bump: number;
+  seed: number;
+}
+
+export function touristPose(p: Pose, rest: Rest, i: TouristPoseInput): void {
+  p.reset();
+  const g = WALK;
+  gait(p, i.ph, g);
+  if (i.still > 0) {
+    tmp.reset();
+    idle(tmp, i.t);
+    p.blend(tmp, i.still);
+  }
+  armsFor(p, i);
+
+  // linguaggio del corpo: prima gli occhi e la testa, poi le spalle, infine i piedi
+  p.d[B.eyes * 9 + 3] += i.eyes * 0.03;
+  p.add(B.head, 0, i.eyes * 0.75, -i.eyes * 0.06);
+  p.add(B.chest, 0, i.shoulders * 0.5, -i.shoulders * 0.08);
+  p.add(B.spine, 0, i.shoulders * 0.25, 0);
+  p.add(B.hips, 0, i.feet * 0.55, 0);
+  const lean = Math.max(-0.22, Math.min(0.22, i.vx * 0.09));
+  p.add(B.root, 0, 0, -lean);
+
+  if (i.gawk > 0) {
+    // guarda in su verso la Cupola, che ha alle spalle, con la bocca aperta
+    const k = i.gawk;
+    const s = i.seed & 1 ? 1 : -1;
+    p.add(B.hips, 0, s * 0.7 * k, 0);
+    p.add(B.spine, -0.12 * k, s * 0.5 * k, 0);
+    p.add(B.chest, -0.2 * k, s * 0.5 * k, 0);
+    p.add(B.head, -0.55 * k, s * 0.55 * k, 0);
+    p.scale(B.mouth, 1, 1 + 4.5 * k, 1);
+    if (i.kind !== 'fotografo' && i.kind !== 'mappa') {
+      const arm = s > 0 ? B.armL : B.armR;
+      const fore = s > 0 ? B.foreL : B.foreR;
+      tmp.copy(p).rot(arm, -2.5, 0, s * 0.35).rot(fore, -0.15);
+      p.blendBones(tmp, k, [arm, fore]);
+    }
+  }
+  if (i.bump >= 0) {
+    // appena urtato: gira la testa col vestito sopra e barcolla
+    const b = i.bump;
+    const w = wobble(b, 15, 3.2);
+    p.add(B.root, 0, 0, w * 0.22);
+    p.add(B.chest, -0.25 * Math.exp(-b * 2.5), w * 0.8, 0);
+    p.add(B.head, 0, wobble(b + 0.1, 13, 2.2) * 0.7, w * 0.35);
+    const up = Math.exp(-b * 1.6);
+    tmp.copy(p).rot(B.armL, -2.4 + w * 0.6, 0, 0.5).rot(B.armR, -2.4 - w * 0.6, 0, -0.5).rot(B.foreL, -0.7).rot(B.foreR, -0.7);
+    p.blendBones(tmp, up, [B.armL, B.armR, B.foreL, B.foreR]);
+    p.scale(B.mouth, 1.1, 3.2, 1);
+    const sq = wobble(b, 24, 6) * 0.22;
+    p.d[B.root * 9 + 7] *= 1 - sq;
+    p.d[B.root * 9 + 6] *= 1 + sq * 0.6;
+    p.d[B.root * 9 + 8] *= 1 + sq * 0.6;
+  }
+  ground(p, rest, g.hop * Math.abs(sin(i.ph)) * (1 - i.still));
+}
+const tmp = new Pose();
+const tmp2 = new Pose();
+
+export function idle(p: Pose, t: number): void {
+  const b = sin(t * 2.1);
+  p.rot(B.spine, 0.02 + b * 0.012, sin(t * 0.7) * 0.06, sin(t * 0.9) * 0.03);
+  p.rot(B.chest, b * 0.02, 0, -sin(t * 0.9) * 0.03);
+  p.rot(B.head, sin(t * 1.3) * 0.05, sin(t * 0.8 + 1) * 0.2, 0);
+  p.rot(B.armL, 0.05, 0, 0.17 + b * 0.02);
+  p.rot(B.armR, 0.05, 0, -0.17 - b * 0.02);
+  p.rot(B.foreL, -0.3);
+  p.rot(B.foreR, -0.3);
+  p.rot(B.legL, 0, 0, 0.05);
+  p.rot(B.legR, 0, 0, -0.05);
+  p.scale(B.chest, 1 + b * 0.012, 1 + b * 0.01, 1 + b * 0.02);
+}
+
+/** Cosa fanno le mani: è qui che ogni turista diventa riconoscibile. */
+function armsFor(p: Pose, i: TouristPoseInput): void {
+  const { ph, t } = i;
+  const s = sin(ph);
+  const b = cos(2 * ph) * 0.04;
+  switch (i.kind) {
+    case 'selfie': {
+      const L = i.sweepSide > 0;
+      const a = L ? B.armL : B.armR;
+      const f = L ? B.foreL : B.foreR;
+      const sg = L ? 1 : -1;
+      // il braccio segue il bastone: avanti in alto, poi tutto di lato
+      p.rot(a, -1.45 + b + i.sweep * 0.2, sg * i.sweep * 1.35, sg * (0.1 + i.sweep * 0.25));
+      p.rot(f, -0.12 - (1 - i.sweep) * 0.25);
+      p.add(B.head, -0.08, sg * (0.1 + i.sweep * 0.7), sg * 0.16);
+      p.add(B.chest, -0.05, sg * i.sweep * 0.35, 0);
+      p.scale(B.mouth, 1.25, 1.6, 1);
+      break;
+    }
+    case 'mappa':
+      p.rot(B.armL, -0.95 + b, -0.25, 0.32).rot(B.foreL, -0.95, 0, 0);
+      p.rot(B.armR, -0.95 + b, 0.25, -0.32).rot(B.foreR, -0.95, 0, 0);
+      p.add(B.head, 0.3 + sin(t * 1.7) * 0.06, sin(t * 1.1) * 0.12, sin(t * 0.9) * 0.22);
+      break;
+    case 'gelato': {
+      const lick = max(0, sin(t * 2.6)) ** 3;
+      p.rot(B.armR, -0.85, 0.2, -0.22).rot(B.foreR, -1.75 - lick * 0.12);
+      p.add(B.head, 0.1 + lick * 0.18, -0.1, -0.05);
+      p.scale(B.mouth, 1, 1 + lick * 2.4, 1);
+      break;
+    }
+    case 'telefono':
+      p.rot(B.armR, -0.62, 0.1, -0.15).rot(B.foreR, -1.45 + b);
+      p.rot(B.armL, -0.55, -0.1, 0.12).rot(B.foreL, -1.45 - b);
+      p.add(B.head, 0.42, sin(t * 0.6) * 0.05, 0);
+      break;
+    case 'fotografo': {
+      const up = ease((sin(t * 0.9) + 0.25) * 1.6);
+      p.rot(B.armL, -0.55 - up * 0.75, -0.2, 0.35).rot(B.foreL, -1.35 - up * 0.45);
+      p.rot(B.armR, -0.55 - up * 0.75, 0.2, -0.35).rot(B.foreR, -1.35 - up * 0.45);
+      p.add(B.head, 0.02, sin(t * 0.7) * 0.25 * (1 - up), 0);
+      break;
+    }
+    case 'zaino':
+      p.rot(B.armL, -0.35, 0, 0.42).rot(B.foreL, -2.1, -0.4, 0);
+      p.rot(B.armR, -0.35, 0, -0.42).rot(B.foreR, -2.1, 0.4, 0);
+      p.add(B.spine, 0.16, 0, 0);
+      p.add(B.head, -0.12, sin(t * 1.2) * 0.2, 0);
+      break;
+    case 'buste':
+      p.rot(B.armL, s * 0.22, 0, 0.42 + b).rot(B.foreL, -0.12);
+      p.rot(B.armR, -s * 0.22, 0, -0.42 - b).rot(B.foreR, -0.12);
+      p.rot(B.prop, -s * 0.3, 0, 0.42);
+      p.rot(B.prop2, s * 0.3, 0, -0.42);
+      p.add(B.root, 0, 0, sin(ph) * 0.05);
+      break;
+    case 'calzini':
+      p.add(B.spine, -0.12, 0, 0);
+      p.add(B.head, 0.06, sin(t * 0.9) * 0.35, 0);
+      p.rot(B.armL, s * 0.75, 0, 0.34).rot(B.foreL, -0.5);
+      p.rot(B.armR, -s * 0.75, 0, -0.34).rot(B.foreR, -0.5);
+      break;
+    case 'cappellone':
+      p.rot(B.armR, -2.55 + b, 0, -0.42).rot(B.foreR, -1.0, 0, 0.35);
+      p.add(B.head, -0.05, sin(t * 0.8) * 0.3, 0);
+      break;
+    case 'bastoncini':
+      p.rot(B.armL, s * 0.85 - 0.35, 0, 0.26).rot(B.foreL, -0.75);
+      p.rot(B.armR, -s * 0.85 - 0.35, 0, -0.26).rot(B.foreR, -0.75);
+      p.rot(B.prop, 1.35 - s * 0.35, 0, 0);
+      p.rot(B.prop2, 1.35 + s * 0.35, 0, 0);
+      p.add(B.spine, 0.08, 0, 0);
+      break;
+    case 'guida':
+      p.rot(B.armR, -2.75 + b, 0, -0.16 + sin(t * 2.3) * 0.06).rot(B.foreR, -0.18);
+      p.rot(B.armL, -1.0 + sin(t * 3.2) * 0.35, 0, 0.75).rot(B.foreL, -1.0 - sin(t * 3.2 + 0.7) * 0.4);
+      p.add(B.head, -0.08, sin(t * 1.4) * 0.45, 0);
+      p.scale(B.mouth, 1.05, 1.5 + max(0, sin(t * 11)) * 2.2, 1);
+      break;
+    case 'innamorata':
+      // braccio verso il compagno (alla sua sinistra, +X), testa appoggiata
+      p.rot(B.armL, -0.25, 0, 0.42).rot(B.foreL, -0.95, -0.5, 0);
+      p.add(B.head, 0.02, 0.3, -0.2);
+      break;
+    case 'innamorato':
+      p.rot(B.armR, -0.15, 0, -0.62).rot(B.foreR, -0.75, 0.5, 0);
+      p.add(B.head, 0.04, -0.3, 0.16);
+      break;
+    case 'trolley':
+      p.rot(B.armR, 0.62 + b, 0, -0.22).rot(B.foreR, -0.05);
+      p.add(B.spine, 0.1, 0, 0);
+      p.add(B.head, -0.05, sin(t * 1.5) * 0.25, 0);
+      break;
+  }
+}
+
+// ------------------------------------------------------------------ protagonista
+
+export interface HeroPoseInput {
+  ph: number;
+  t: number;
+  /** vestiti persi: 0..6 */
+  lost: number;
+  /** 0..1 */
+  side: number;
+  dash: number;
+  brake: number;
+  vx: number;
+  /** secondi dall'ultimo urto, o -1 */
+  bump: number;
+  bumpSide: number;
+}
+
+export function heroPose(p: Pose, rest: Rest, i: HeroPoseInput): void {
+  p.reset();
+  const n = i.lost;
+  const g: Gait = { ...RUN };
+  if (n >= 2) { g.arm = 0.8; g.lean = 0.12; }
+  if (n >= 3) { g.amp = 0.86; g.hop = 0.12; }
+  if (n >= 4) { g.tip = 0.35; g.knee = 1.75; g.hop = 0.17; g.amp = 0.8; g.squash = 0.1; }
+  if (n >= 5) { g.pinch = 0.2; g.amp = 0.66; g.knee = 1.35; g.tip = 0.28; g.sway = 0.17; g.lean = 0.2; g.hop = 0.1; }
+  g.amp *= 1 + i.dash * 0.2 - i.brake * 0.5;
+  g.lean += i.dash * 0.3 - i.brake * 0.42;
+  gait(p, i.ph, g);
+  const s = sin(i.ph);
+
+  if (n <= 1) {
+    // sicuro di sé: petto in fuori
+    p.add(B.chest, -0.08, 0, 0);
+    p.add(B.head, -0.05, 0, 0);
+  }
+  if (n === 3 || n === 4) {
+    // si copre il petto
+    tmp.copy(p);
+    tmp.rot(B.armL, -0.72 + s * 0.08, -0.35, -0.12).rot(B.foreL, -1.75, -0.7, 0);
+    tmp.rot(B.armR, -0.6 - s * 0.08, 0.35, 0.12).rot(B.foreR, -1.75, 0.7, 0);
+    p.blendBones(tmp, 0.92, [B.armL, B.foreL, B.armR, B.foreR]);
+    p.add(B.spine, 0.12, 0, 0);
+    p.add(B.head, 0.02, sin(i.t * 5) * 0.28, 0);
+  }
+  if (n >= 5) {
+    // una mano davanti e una dietro
+    tmp.copy(p);
+    tmp.rot(B.armL, -0.42 + s * 0.06, -0.3, -0.16).rot(B.foreL, -0.72, -0.75, 0);
+    tmp.rot(B.armR, 0.55 - s * 0.06, 0, 0.02).rot(B.foreR, -0.35, 0.9, 0.3);
+    p.blendBones(tmp, 0.95, [B.armL, B.foreL, B.armR, B.foreR]);
+    p.add(B.spine, 0.2, 0, 0);
+    p.add(B.head, -0.05, sin(i.t * 6.5) * 0.5, 0);
+  }
+
+  if (i.dash > 0) {
+    tmp.copy(p);
+    tmp.rot(B.armL, 1.1, 0, 0.35).rot(B.armR, 1.1, 0, -0.35).rot(B.foreL, -0.2).rot(B.foreR, -0.2);
+    if (n < 3) p.blendBones(tmp, i.dash * 0.85, [B.armL, B.armR, B.foreL, B.foreR]);
+    p.d[B.root * 9 + 8] *= 1 + 0.14 * i.dash;
+    p.d[B.root * 9 + 7] *= 1 - 0.07 * i.dash;
+  }
+  if (i.brake > 0) {
+    const w = sin(i.t * 34) * 0.35;
+    tmp.copy(p);
+    tmp.rot(B.armL, -1.5 + w, 0, 0.9).rot(B.armR, -1.5 - w, 0, -0.9).rot(B.foreL, -0.4).rot(B.foreR, -0.4);
+    tmp.rot(B.legL, -0.75).rot(B.shinL, 0.15).rot(B.footL, 0.25);
+    tmp.rot(B.legR, -0.45).rot(B.shinR, 0.2).rot(B.footR, 0);
+    p.blendBones(tmp, i.brake, n < 3 ? [5, 6, 8, 9, 11, 12, 13, 14, 15, 16] : [11, 12, 13, 14, 15, 16]);
+  }
+  if (i.side > 0) {
+    // di fianco: pancia in dentro, braccia in alto, faccia avanti
+    const k = i.side;
+    tmp2.reset();
+    const q = sin(i.ph);
+    tmp2.rot(B.legL, -0.1, 0, 0.34 + q * 0.26).rot(B.legR, -0.1, 0, -0.34 + q * 0.26);
+    tmp2.rot(B.shinL, 0.25 + 0.2 * max(0, q)).rot(B.shinR, 0.25 + 0.2 * max(0, -q));
+    tmp2.rot(B.footL, 0.25).rot(B.footR, 0.25);
+    if (n >= 5) {
+      tmp2.rot(B.armL, -0.45, 0, -0.2).rot(B.foreL, -0.7, -0.8, 0).rot(B.armR, -0.45, 0, 0.2).rot(B.foreR, -0.7, 0.8, 0);
+    } else tmp2.rot(B.armL, -2.9, 0, 0.12).rot(B.armR, -2.9, 0, -0.12).rot(B.foreL, -0.25).rot(B.foreR, -0.25);
+    tmp2.scale(B.belly, 0.9, 1.12, 0.55).scale(B.root, 0.96, 1.06, 0.86);
+    tmp2.rot(B.chest, -0.1, 0, 0);
+    tmp2.rot(B.head, 0, 1.25, 0);
+    p.blend(tmp2, k);
+    p.add(B.root, 0, -1.4 * k, 0);
+  }
+
+  const lean = Math.max(-0.34, Math.min(0.34, i.vx * 0.075));
+  p.add(B.root, 0, i.side > 0 ? 0 : -lean * 0.9, -lean);
+  p.add(B.head, 0, 0, lean * 0.6);
+
+  if (i.bump >= 0 && i.bump < 0.9) {
+    const b = i.bump;
+    const w = wobble(b, 21, 5);
+    p.add(B.root, -0.25 * Math.exp(-b * 6), i.bumpSide * Math.exp(-b * 5) * 0.8, w * 0.3 * i.bumpSide);
+    const up = Math.exp(-b * 4.5);
+    tmp.copy(p).rot(B.armL, -2.2, 0, 1.0).rot(B.armR, -2.2, 0, -1.0).rot(B.foreL, -0.6).rot(B.foreR, -0.6);
+    p.blendBones(tmp, up, [B.armL, B.armR, B.foreL, B.foreR]);
+    const q = wobble(b, 26, 6) * 0.3;
+    p.d[B.root * 9 + 7] *= 1 - q;
+    p.d[B.root * 9 + 6] *= 1 + q * 0.6;
+    p.d[B.root * 9 + 8] *= 1 + q * 0.6;
+    p.scale(B.mouth, 1.2, 1 + 5 * Math.exp(-b * 3), 1);
+    p.scale(B.eyes, 1.15, 1.35, 1);
+  } else if (n >= 3) {
+    p.scale(B.mouth, 0.9, 1.6 + 0.5 * sin(i.t * 7), 1);
+  }
+  ground(p, rest, g.hop * sin(i.ph) ** 2 * (1 - i.side * 0.6) * (1 - i.brake));
+}
+
+/** Impietrito: braccia rigide, occhi sbarrati, un tremito. t = secondi dall'inizio della scena. */
+export function frozenPose(p: Pose, rest: Rest, t: number): void {
+  p.reset();
+  const k = ease(t / 0.18);
+  const j = sin(t * 47) * 0.012 * (t > 0.5 ? 1 : 0);
+  p.rot(B.legL, 0, 0, -0.13 * k).rot(B.legR, 0, 0, 0.13 * k);
+  p.rot(B.shinL, 0.12, 0, 0.16).rot(B.shinR, 0.12, 0, -0.16);
+  p.rot(B.footL, -0.12, 0.35, 0).rot(B.footR, -0.12, -0.35, 0);
+  p.rot(B.armL, 0.02 + j, 0, 0.62 * k).rot(B.armR, 0.02 - j, 0, -0.62 * k);
+  p.rot(B.foreL, -0.12, 0, 0.12).rot(B.foreR, -0.12, 0, -0.12);
+  p.rot(B.handL, 0, 0, 0.7).rot(B.handR, 0, 0, -0.7);
+  p.rot(B.spine, -0.05, j, 0);
+  p.rot(B.chest, -0.05, 0, 0);
+  // abbassa lo sguardo, poi lo rialza verso di noi
+  const down = ease((t - 0.55) / 0.35) * (1 - ease((t - 1.35) / 0.3));
+  p.rot(B.head, down * 0.55, j * 2, 0);
+  p.scale(B.eyes, 1.3, 1.45, 1);
+  p.move(B.eyes, sin(t * 3.1) * 0.012 * (t > 1.7 ? 1 : 0), -down * 0.015, 0);
+  p.scale(B.mouth, 0.55 + 0.3 * down, 1.2 + 2.2 * k, 1);
+  p.move(B.brows, 0, 0.05 * k, 0);
+  p.scale(B.root, 1, 1 + wobble(t, 28, 7) * 0.12, 1);
+  ground(p, rest);
+}
+
+export type LaughStyle = 0 | 1 | 2 | 3 | 4 | 5;
+/** 0 indica, 1 mani sulle ginocchia, 2 si batte la coscia, 3 a terra, 4 fa la foto, 5 si tiene la pancia e indica */
+export function laughPose(p: Pose, rest: Rest, t: number, style: LaughStyle, seed: number): void {
+  p.reset();
+  const f = 9.5 + (seed % 7) * 0.45;
+  const q = sin(t * f);
+  const q2 = sin(t * f * 0.5 + seed);
+  const wave = 0.5 + 0.5 * sin(t * 1.15 + (seed % 13));
+  const bend = 0.32 + 0.62 * wave;
+  p.scale(B.mouth, 1.5, 4.6 + q * 1.1, 1);
+  p.scale(B.eyes, 1, 0.16, 1);
+  p.move(B.brows, 0, 0.03, 0);
+  p.rot(B.legL, -0.22 * wave, 0, 0.12).rot(B.legR, -0.22 * wave, 0, -0.12);
+  p.rot(B.shinL, 0.42 * wave).rot(B.shinR, 0.42 * wave);
+  p.rot(B.footL, -0.2 * wave).rot(B.footR, -0.2 * wave);
+  p.scale(B.belly, 1, 1 + q * 0.05, 1 + q * 0.07);
+  p.move(B.belly, 0, q * 0.015, 0);
+  p.move(B.hat, 0, max(0, q) * 0.03, 0);
+  const sq = q * 0.022;
+  p.scale(B.root, 1 - sq, 1 + sq, 1 - sq);
+  if (style === 3) {
+    // sulla schiena, gambe che pedalano
+    p.rot(B.root, -PI / 2 + 0.12, 0, q2 * 0.14);
+    p.move(B.root, 0, 0.2, -0.35);
+    p.rot(B.legL, -1.25 + sin(t * 8.5) * 0.6, 0, 0.2).rot(B.legR, -1.25 - sin(t * 8.5) * 0.6, 0, -0.2);
+    p.rot(B.shinL, 1.25 + cos(t * 8.5) * 0.5).rot(B.shinR, 1.25 - cos(t * 8.5) * 0.5);
+    p.rot(B.spine, 0.18 + q * 0.09).rot(B.chest, 0.2 + q * 0.09);
+    p.rot(B.head, 0.25 + q * 0.12, q2 * 0.35, 0);
+    p.rot(B.armL, -0.75, -0.35, 0.05).rot(B.foreL, -1.35, -0.6, 0);
+    p.rot(B.armR, -0.75, 0.35, -0.05).rot(B.foreR, -1.35, 0.6, 0);
+    return;
+  }
+  p.rot(B.spine, bend * 0.55 + q * 0.05, q2 * 0.08, 0);
+  p.rot(B.chest, bend * 0.5 + q * 0.06, q2 * 0.06, 0);
+  p.rot(B.head, -bend * 0.55 + q * 0.09, q2 * 0.12, q2 * 0.12);
+  const point = (): void => {
+    // il dito indica in basso, verso il centro del cerchio
+    p.rot(B.armR, -1.12 - bend * 0.55 + q * 0.05, 0.12, -0.05).rot(B.foreR, -0.08).rot(B.handR, 0.1);
+  };
+  const belly = (): void => {
+    p.rot(B.armL, -0.55 - bend * 0.2, -0.45, 0.12).rot(B.foreL, -1.35, -0.75, 0);
+  };
+  switch (style) {
+    case 0:
+      point();
+      p.rot(B.armL, 0.1, 0, 0.32).rot(B.foreL, -0.5);
+      break;
+    case 1:
+      p.rot(B.spine, 0.55 + q * 0.06).rot(B.chest, 0.5 + q * 0.07).rot(B.head, -0.5 + q * 0.1, q2 * 0.2, 0);
+      p.rot(B.armL, -1.2, 0, 0.18).rot(B.armR, -1.2, 0, -0.18).rot(B.foreL, 0.0).rot(B.foreR, 0.0);
+      break;
+    case 2: {
+      const sl = max(0, sin(t * f * 0.5));
+      belly();
+      p.rot(B.armR, -0.25 - sl * 1.5, 0, -0.35).rot(B.foreR, -0.5 - sl * 0.4);
+      p.add(B.root, 0, 0, q2 * 0.06);
+      break;
+    }
+    case 4:
+      p.rot(B.spine, 0.12 + q * 0.03).rot(B.chest, 0.12 + q * 0.04).rot(B.head, 0.05, 0, q2 * 0.1);
+      p.rot(B.armL, -1.25, -0.22, 0.12).rot(B.foreL, -0.75).rot(B.armR, -1.25, 0.22, -0.12).rot(B.foreR, -0.75);
+      break;
+    default:
+      belly();
+      point();
+  }
+  ground(p, rest, max(0, q) * 0.02);
+}
+
+export function clapPose(p: Pose, rest: Rest, t: number, seed: number): void {
+  p.reset();
+  const f = 11 + (seed % 5);
+  const c = Math.abs(sin(t * f + seed));
+  const q = sin(t * 5.5 + seed);
+  idle(p, t + seed);
+  p.rot(B.armL, -1.15 + q * 0.12, -0.35 - 0.3 * (1 - c), 0.12).rot(B.foreL, -1.05, -0.45 * (1 - c) - 0.1, 0);
+  p.rot(B.armR, -1.15 + q * 0.12, 0.35 + 0.3 * (1 - c), -0.12).rot(B.foreR, -1.05, 0.45 * (1 - c) + 0.1, 0);
+  p.scale(B.mouth, 1.4, 3.4 + q, 1);
+  p.scale(B.root, 1 - q * 0.02, 1 + q * 0.03, 1 - q * 0.02);
+  p.add(B.head, -0.08, 0, q * 0.1);
+  ground(p, rest, max(0, sin(t * 7.3 + seed)) * 0.09);
+}
+
+/** Al banchino: panino in mano, morso e sospiro di felicità. */
+export function eatPose(p: Pose, rest: Rest, t: number, lost: number): void {
+  p.reset();
+  idle(p, t);
+  const bite = ease((t - 0.7) / 0.35) * (1 - ease((t - 1.5) / 0.4)) + ease((t - 2.6) / 0.3) * (1 - ease((t - 3.3) / 0.4));
+  p.rot(B.armL, -0.95 - bite * 0.28, -0.42, 0.1).rot(B.foreL, -1.35 - bite * 0.42, -0.15, 0);
+  p.rot(B.armR, -0.95 - bite * 0.28, 0.42, -0.1).rot(B.foreR, -1.35 - bite * 0.42, 0.15, 0);
+  p.rot(B.head, 0.1 + bite * 0.12, 0, sin(t * 1.8) * 0.06);
+  p.scale(B.mouth, 1.2, 1.4 + bite * 4 + (1 - bite) * max(0, sin(t * 13)) * 1.3, 1);
+  if (bite < 0.2 && t > 1.5) p.scale(B.eyes, 1, 0.2, 1);
+  const j = max(0, sin(t * 6)) * 0.05;
+  if (lost >= 5) p.rot(B.legL, 0, 0, -0.12).rot(B.legR, 0, 0, 0.12);
+  ground(p, rest, j);
+}
+
+/** Schermata iniziale: aspetta impaziente, guarda l'orologio, batte il piede e si liscia i baffi. */
+export function waitPose(p: Pose, rest: Rest, t: number): void {
+  p.reset();
+  idle(p, t);
+  const cyc = t % 9;
+  const watch = ease((cyc - 1) / 0.35) * (1 - ease((cyc - 3) / 0.35));
+  const baffo = ease((cyc - 5) / 0.35) * (1 - ease((cyc - 7.2) / 0.35));
+  const tap = max(0, sin(t * 9)) * (1 - baffo);
+  p.rot(B.legL, 0, 0, 0.1).rot(B.legR, 0, 0, -0.1);
+  p.rot(B.footR, -0.35 * tap, -0.25, 0).rot(B.footL, 0, 0.25, 0);
+  tmp.copy(p);
+  tmp.rot(B.armL, -0.95, -0.55, 0.12).rot(B.foreL, -1.35, -0.75, 0).rot(B.armR, 0.1, 0, -0.55).rot(B.foreR, -1.4, 0.9, 0);
+  tmp.rot(B.head, 0.38, 0.22, 0);
+  p.blendBones(tmp, watch, [B.armL, B.foreL, B.armR, B.foreR, B.head]);
+  tmp.copy(p);
+  tmp.rot(B.armR, -1.25, 0.35, -0.18).rot(B.foreR, -2.0 + sin(t * 7) * 0.12, 0.2, 0).rot(B.head, -0.1, -0.12, 0.08 * sin(t * 3.5));
+  p.blendBones(tmp, baffo, [B.armR, B.foreR, B.head]);
+  if (watch > 0.5) p.scale(B.eyes, 1.1, 1.25, 1);
+  if (watch < 0.1 && baffo < 0.1) {
+    const h = 0.9;
+    tmp.copy(p).rot(B.armL, 0.12, 0, 0.55).rot(B.foreL, -1.45, -0.95, 0).rot(B.armR, 0.12, 0, -0.55).rot(B.foreR, -1.45, 0.95, 0);
+    p.blendBones(tmp, h, [B.armL, B.foreL, B.armR, B.foreR]);
+  }
+  ground(p, rest);
+}

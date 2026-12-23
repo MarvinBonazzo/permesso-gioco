@@ -28,6 +28,8 @@ export function emptyInput(): Input {
 export interface Tourist {
   def: TouristDef;
   wave: WaveDef;
+  /** istante in cui è partito l'orologio della sua ondata */
+  t0: number;
   /** secondi (propri) all'incontro */
   tau: number;
   s: number;
@@ -75,7 +77,7 @@ export class Sim {
   vx = 0;
   v = 0;
   /** vestiti ancora addosso (0..6) */
-  worn = GARMENTS.length;
+  worn: number = GARMENTS.length;
   protect = 0;
   stumble = 0;
   side = 0;
@@ -140,7 +142,7 @@ export class Sim {
       for (const td of def.tourists) {
         const tau = ownTau(td, def, HORIZON - (this.t - t0));
         this.tourists.push({
-          def: td, wave: def, tau, s: touristS(td, tau), x: touristX(td, tau),
+          def: td, wave: def, t0, tau, s: touristS(td, tau), x: touristX(td, tau),
           hit: false, passed: false, minClear: Infinity, garment: null,
         });
       }
@@ -234,8 +236,7 @@ export class Sim {
     let w = 0;
     for (let i = 0; i < this.tourists.length; i++) {
       const q = this.tourists[i];
-      const ws = this.waves.find((a) => a.def === q.wave)!;
-      q.tau = ownTau(q.def, q.wave, this.tauOf(ws));
+      q.tau = ownTau(q.def, q.wave, HORIZON - (this.t - q.t0));
       q.s = touristS(q.def, q.tau);
       q.x = touristX(q.def, q.tau);
       const ds = q.s - this.s;
