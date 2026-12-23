@@ -16,7 +16,7 @@ test('dal titolo alla vittoria, poi rigioca', async ({ page }, info) => {
     (window as any).fotogrammi = 0;
     const f = (): void => {
       (window as any).fotogrammi++;
-      if (g.state === 'run') { (window as any).livelli.add(g.sim.level); requestAnimationFrame(f); }
+      if (g.state === 'run') { (window as any).livelli.add(g.sim.level.id); requestAnimationFrame(f); }
     };
     requestAnimationFrame(f);
   }, seme);
