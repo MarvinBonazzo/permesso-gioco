@@ -1,0 +1,88 @@
+/**
+ * Gente che non corre incontro a nessuno: guarda le vetrine, fotografa la Cupola, si affaccia sull'Arno.
+ * Stanno tutti fuori dalla corsia di gioco, fermi: servono solo a far vivere la città.
+ * Quanti se ne vedono dipende dalla qualità; i turisti da schivare invece non cambiano mai.
+ */
+import type { Kind } from '../game/course';
+import { Rng } from '../game/rng';
+import type { WorldId } from './path';
+
+export type PosaComparsa = 'vetrina' | 'foto' | 'cupola' | 'chiacchiera' | 'affacciato' | 'aspetta';
+
+export interface Comparsa {
+  luogo: WorldId;
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+  kind: Kind;
+  posa: PosaComparsa;
+  seed: number;
+  /** 0..1: si vede quando la qualità supera questo valore */
+  peso: number;
+  /** oltre questo punto del percorso non c'è più (chi sta al parapetto intralcerebbe il ritorno) */
+  fino: number;
+}
+
+const ALT = 0.12;
+const PI = Math.PI;
+
+export function creaComparse(): Comparsa[] {
+  const r = new Rng(20261224);
+  const out: Comparsa[] = [];
+  const metti = (luogo: WorldId, x: number, z: number, y: number, yaw: number, kind: Kind, posa: PosaComparsa, fino = 1e9): void => {
+    out.push({ luogo, x, y, z, yaw, kind, posa, seed: Math.floor(r.next() * 1e9), peso: r.next(), fino });
+  };
+  const gente: Kind[] = ['gelato', 'telefono', 'calzini', 'buste', 'innamorata', 'innamorato', 'zaino', 'cappellone'];
+
+  // via dei Servi: marciapiedi larghi un metro e mezzo, muri a 4,75 m
+  const libero = (z: number): boolean => !(z < -82 && z > -93) && !(z < -174 && z > -185) && z > -258;
+  let lato = 1;
+  for (let z = -9; z > -258; z -= r.range(7.5, 13)) {
+    if (!libero(z) || !libero(z - 1)) continue;
+    lato = r.chance(0.7) ? -lato : lato;
+    const x = lato * r.range(4.0, 4.2);
+    const muro = lato > 0 ? PI / 2 : -PI / 2;
+    const c = r.next();
+    if (c < 0.34) metti('servi', x, z, ALT, muro + r.range(-0.3, 0.3), r.pick(gente), 'vetrina');
+    else if (c < 0.62) {
+      metti('servi', lato * 4.02, z, ALT, 0.1, r.pick(gente), 'chiacchiera');
+      metti('servi', lato * 4.1, z + 0.85, ALT, PI - 0.1, r.pick(gente), 'chiacchiera');
+    } else if (c < 0.84) metti('servi', lato * 3.85, z, ALT, PI + r.range(-0.2, 0.2), r.chance(0.5) ? 'telefono' : 'fotografo', 'foto');
+    else metti('servi', x, z, ALT, PI + r.range(-0.4, 0.4), r.pick(gente), 'cupola');
+  }
+
+  // Lungarno, marciapiede dei palazzi
+  const ostacoli = [[19.5, 27.4], [44.9, 47.4], [62, 73], [83, 86], [101.5, 105], [110.8, 113.2], [139, 142.5]];
+  for (let x = 30; x < 176; x += r.range(8, 14)) {
+    if (ostacoli.some(([a, b]) => x > a - 0.6 && x < b + 1.4)) continue;
+    const z = r.range(1.3, 2.4);
+    const y = (x > 16.4 && x < 60.8) || (x > 76 && x < 130) || x > 136 ? ALT : 0;
+    const c = r.next();
+    if (c < 0.3) metti('lungarno', x, 1.0, y, PI + r.range(-0.3, 0.3), r.pick(gente), 'vetrina');
+    else if (c < 0.6) {
+      metti('lungarno', x, z, y, PI / 2, r.pick(gente), 'chiacchiera');
+      metti('lungarno', x + 0.88, z + 0.1, y, -PI / 2, r.pick(gente), 'chiacchiera');
+    } else if (c < 0.82) metti('lungarno', x, z + 0.4, y, r.range(-0.5, 0.5), r.chance(0.5) ? 'telefono' : 'fotografo', 'foto');
+    else metti('lungarno', x, z, y, r.range(-0.6, 0.6), r.pick(gente), 'aspetta');
+  }
+  // al parapetto, solo all'andata
+  for (let x = 37; x < 146; x += r.range(9, 17)) {
+    metti('lungarno', x, 12.08, 0, r.range(-0.2, 0.2), r.pick(gente), 'affacciato', 452);
+    if (r.chance(0.45)) metti('lungarno', x + 0.8, 12.08, 0, r.range(-0.4, 0.1), r.pick(gente), 'affacciato', 452);
+  }
+  // il pittore accanto ai quadri e la signora della bancarella
+  metti('lungarno', 14.1, 1.75, 0, 0.15, 'cappellone', 'aspetta');
+  metti('lungarno', 23.6, 3.0, ALT, 0.1, 'innamorata', 'aspetta');
+  out[out.length - 1].peso = out[out.length - 2].peso = 0;
+  return out;
+}
+
+/** Punto calpestabile per chi fa cerchio attorno al protagonista: né dentro ai muri né in mezzo all'Arno. */
+export function calpestabile(luogo: WorldId, s: number, x: number, z: number): boolean {
+  if (luogo === 'servi') return s < 262 ? Math.abs(x) < 4.25 : true;
+  if (z > 12.15 || z < 1.2) return false;
+  if (x > 24.9 && x < 31 && z > 9.2) return false;
+  if (x > 19.8 && x < 27 && z < 3.6) return false;
+  return !(x > 6 && x < 14.8 && z < 2.6);
+}

@@ -5,11 +5,9 @@
 import * as THREE from 'three';
 import { LANE_HALF } from '../game/levels';
 
-export interface CamShot {
-  dist: number;
-  height: number;
-  /** quanto in basso sta il protagonista: 0 = centro, 1 = bordo inferiore */
-  low: number;
+/** Nella scena di sconfitta la camera sta un po' verso il centro della strada, non contro il muro o il parapetto. */
+export function scarto(roadX: number): number {
+  return Math.max(-0.3, Math.min(0.3, roadX * 0.13));
 }
 
 export class GameCamera {
@@ -115,7 +113,7 @@ export class GameCamera {
       // giro davanti al protagonista
       const k = this.front;
       if (k < 0.02) this.giro = roadX > 0 ? -1 : 1;
-      const a = yaw + this.giro * Math.PI * k + this.frontSpin;
+      const a = yaw + this.giro * Math.PI * k + scarto(roadX) * k + this.frontSpin;
       // a metà giro si stringe, così resta dentro la strada
       const D = THREE.MathUtils.lerp(dist, portrait ? 5.6 : 4.6, k) * (1 - 0.42 * Math.sin(Math.PI * k)) + this.pull;
       const H = THREE.MathUtils.lerp(height, 1.75, k) + this.pull * 0.4;

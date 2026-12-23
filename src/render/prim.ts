@@ -10,6 +10,8 @@ export class PrimBuilder {
   private si: number[] = [];
   private sw: number[] = [];
   private idx: number[] = [];
+  /** k = finezza: 1 da vicino, circa la metà per chi è lontano */
+  constructor(private k = 1) {}
 
   add(g: THREE.BufferGeometry, m: THREE.Matrix4, bone: number, slot: number, ao = 1): this {
     g = g.clone().applyMatrix4(m);
@@ -30,16 +32,20 @@ export class PrimBuilder {
   }
   ball(bone: number, slot: number, c: V3, r: V3 | number, seg = 14): this {
     const s = typeof r === 'number' ? [r, r, r] : r;
-    return this.add(new THREE.SphereGeometry(1, seg, Math.max(6, (seg * 0.7) | 0)), new THREE.Matrix4().compose(new THREE.Vector3(...c), new THREE.Quaternion(), new THREE.Vector3(s[0], s[1], s[2])), bone, slot);
+    seg = Math.max(6, Math.round(seg * this.k));
+    return this.add(new THREE.SphereGeometry(1, seg, Math.max(this.k < 1 ? 4 : 6, (seg * 0.7) | 0)), new THREE.Matrix4().compose(new THREE.Vector3(...c), new THREE.Quaternion(), new THREE.Vector3(s[0], s[1], s[2])), bone, slot);
   }
   tube(bone: number, slot: number, a: V3, b: V3, r0: number, r1 = r0, seg = 10): this {
     const A = new THREE.Vector3(...a);
     const D = new THREE.Vector3(...b).sub(A);
     const len = D.length();
-    const g = new THREE.CylinderGeometry(r1, r0, len, seg, 1);
+    seg = Math.max(5, Math.round(seg * this.k));
+    const g = new THREE.CylinderGeometry(r1, r0, len, seg, 1, this.k < 1);
     const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), D.clone().normalize());
     this.add(g, new THREE.Matrix4().compose(A.clone().addScaledVector(D, 0.5), q, new THREE.Vector3(1, 1, 1)), bone, slot);
-    this.ball(bone, slot, a, r0, seg);
+    seg = Math.round(seg / this.k);
+    // da lontano basta una pallina per giuntura
+    if (this.k === 1) this.ball(bone, slot, a, r0, seg);
     return this.ball(bone, slot, b, r1, seg);
   }
   box(bone: number, slot: number, c: V3, s: V3, rot: V3 = [0, 0, 0]): this {
@@ -48,6 +54,7 @@ export class PrimBuilder {
   }
   cyl(bone: number, slot: number, c: V3, r0: number, r1: number, h: number, seg = 14, rot: V3 = [0, 0, 0]): this {
     const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(...rot));
+    seg = Math.max(6, Math.round(seg * this.k));
     return this.add(new THREE.CylinderGeometry(r1, r0, h, seg), new THREE.Matrix4().compose(new THREE.Vector3(...c), q, new THREE.Vector3(1, 1, 1)), bone, slot);
   }
   build(): THREE.BufferGeometry {

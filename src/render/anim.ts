@@ -504,6 +504,44 @@ export function eatPose(p: Pose, rest: Rest, t: number, lost: number): void {
   ground(p, rest, j);
 }
 
+/** Gente ferma per strada: vetrine, foto, chiacchiere, gomiti sul parapetto. */
+export function comparsaPose(p: Pose, rest: Rest, t: number, posa: string, kind: Kind, seed: number): void {
+  const x = { kind, ph: 0, t, still: 1, gawk: 0, eyes: 0, shoulders: 0, feet: 0, vx: 0, sweep: 0, sweepSide: 1, bump: -1, seed };
+  const u = t + (seed % 97);
+  if (posa === 'cupola') x.gawk = ease((sin(u * 0.45) + 0.55) * 1.5);
+  touristPose(p, rest, x);
+  switch (posa) {
+    case 'foto': {
+      // alza il telefono, scatta, controlla com'è venuta
+      const su = ease((sin(u * 0.55) + 0.6) * 1.8);
+      tmp.copy(p);
+      for (const b of [B.armL, B.armR, B.foreL, B.foreR]) tmp.d.fill(0, b * 9, b * 9 + 3);
+      tmp.rot(B.armL, -1.35, -0.2, 0.1).rot(B.foreL, -0.7).rot(B.armR, -1.35, 0.2, -0.1).rot(B.foreR, -0.7).rot(B.head, -0.2);
+      p.blendBones(tmp, su, [B.armL, B.armR, B.foreL, B.foreR, B.head]);
+      break;
+    }
+    case 'chiacchiera': {
+      const parla = max(0, sin(u * 0.8 + (seed & 1) * PI));
+      p.add(B.head, sin(u * 3.1) * 0.08 * parla, sin(u * 1.3) * 0.12, 0);
+      if (kind !== 'gelato') p.rot(B.armL, -0.55 - 0.45 * parla * sin(u * 4.3) ** 2, 0, 0.3).rot(B.foreL, -1.25 + 0.4 * parla * sin(u * 5.1), -0.3, 0);
+      p.scale(B.mouth, 1.1, 1 + 2.6 * parla * Math.abs(sin(u * 8.5)), 1);
+      break;
+    }
+    case 'affacciato':
+      p.add(B.hips, 0.14, 0, sin(u * 0.5) * 0.05).add(B.spine, 0.3, 0, 0).add(B.head, -0.28, sin(u * 0.35) * 0.55, 0);
+      p.rot(B.armL, -1.1, 0, 0.3).rot(B.foreL, -0.75, -0.75, 0);
+      if (kind !== 'gelato') p.rot(B.armR, -1.1, 0, -0.3).rot(B.foreR, -0.75, 0.75, 0);
+      p.rot(B.legR, 0.1).rot(B.shinR, 0.35);
+      break;
+    case 'vetrina':
+      p.add(B.spine, 0.12, 0, 0).add(B.head, 0.1 + sin(u * 0.6) * 0.12, sin(u * 0.4) * 0.45, 0);
+      break;
+    default:
+      p.add(B.head, 0, sin(u * 0.5) * 0.7, 0);
+  }
+  ground(p, rest);
+}
+
 /** Il lampredottaio al lavoro: rimesta, assaggia l'aria e saluta col forchettone. k = 1 quando fa festa. */
 export function ostePose(p: Pose, rest: Rest, t: number, k: number): void {
   p.reset();

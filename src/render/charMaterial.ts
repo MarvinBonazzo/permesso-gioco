@@ -56,7 +56,7 @@ const SKIN_VERT = /* glsl */ `
 uniform sampler2D boneTex;
 attribute vec4 skinIndex;
 attribute vec4 skinWeight;
-attribute vec4 iInst; // riga, sole 0..1, lampo, dissolvenza
+attribute vec4 iInst; // riga, sole 0..1, lampo, altezza del terreno
 void bone(int b, int row, out vec4 a, out vec4 c, out vec4 e){
   a = texelFetch(boneTex, ivec2(b*3, row), 0);
   c = texelFetch(boneTex, ivec2(b*3+1, row), 0);
@@ -166,8 +166,8 @@ varying float vA;
 void main(){
   vec3 P; vec3 N = normal;
   skin(P, N);
-  float h = max(P.y, 0.0);
-  vec3 q = vec3(P.x - sunDir.x / sunDir.y * h, 0.014, P.z - sunDir.z / sunDir.y * h);
+  float h = max(P.y - iInst.w, 0.0);
+  vec3 q = vec3(P.x - sunDir.x / sunDir.y * h, iInst.w + 0.014, P.z - sunDir.z / sunDir.y * h);
   vA = iInst.y;
   gl_Position = projectionMatrix * viewMatrix * vec4(q, 1.0);
 }
@@ -216,43 +216,66 @@ export class CharMaterials {
   }
 }
 
-/** Una geometria di personaggio disegnata tante volte. */
-export class CharMesh {
+/** Un elenco di istanze della stessa geometria. */
+class Schiera {
   readonly mesh: THREE.Mesh;
-  readonly shadow: THREE.Mesh;
-  readonly inst: THREE.InstancedBufferAttribute;
-  private geo: THREE.InstancedBufferGeometry;
-  count = 0;
-  constructor(src: THREE.BufferGeometry, mats: CharMaterials, readonly capacity: number) {
-    const g = new THREE.InstancedBufferGeometry();
+  private inst: THREE.InstancedBufferAttribute;
+  private geo = new THREE.InstancedBufferGeometry();
+  n = 0;
+  constructor(src: THREE.BufferGeometry, mat: THREE.Material, private capacity: number, ordine: number) {
+    const g = this.geo;
     g.index = src.index;
     for (const k of ['position', 'normal', 'uv', 'skinIndex', 'skinWeight']) g.setAttribute(k, src.getAttribute(k));
     this.inst = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 4), 4);
     this.inst.setUsage(THREE.DynamicDrawUsage);
     g.setAttribute('iInst', this.inst);
     g.instanceCount = 0;
-    this.geo = g;
-    this.mesh = new THREE.Mesh(g, mats.main);
-    this.shadow = new THREE.Mesh(g, mats.shadow);
-    this.mesh.frustumCulled = this.shadow.frustumCulled = false;
-    this.mesh.matrixAutoUpdate = this.shadow.matrixAutoUpdate = false;
-    this.mesh.renderOrder = 5;
-    this.shadow.renderOrder = 3;
-    this.mesh.visible = this.shadow.visible = false;
+    this.mesh = new THREE.Mesh(g, mat);
+    this.mesh.frustumCulled = false;
+    this.mesh.matrixAutoUpdate = false;
+    this.mesh.renderOrder = ordine;
+    this.mesh.visible = false;
+  }
+  push(row: number, sun: number, flash: number, terra: number): void {
+    if (this.n >= this.capacity) return;
+    const a = this.inst.array as Float32Array;
+    const i = this.n++ * 4;
+    a[i] = row; a[i + 1] = sun; a[i + 2] = flash; a[i + 3] = terra;
+  }
+  end(si = true): void {
+    this.geo.instanceCount = this.n;
+    this.mesh.visible = si && this.n > 0;
+    if (this.mesh.visible) this.inst.needsUpdate = true;
+  }
+}
+
+/** Una geometria di personaggio disegnata tante volte; se c'è la versione leggera, la usano i lontani e tutte le ombre. */
+export class CharMesh {
+  readonly group = new THREE.Group();
+  private vicini: Schiera;
+  private lontani: Schiera | null = null;
+  private ombre: Schiera;
+  constructor(src: THREE.BufferGeometry, mats: CharMaterials, capacity: number, leggera?: THREE.BufferGeometry) {
+    this.vicini = new Schiera(src, mats.main, capacity, 5);
+    this.ombre = new Schiera(leggera ?? src, mats.shadow, capacity, 3);
+    this.group.add(this.ombre.mesh, this.vicini.mesh);
+    if (leggera) {
+      this.lontani = new Schiera(leggera, mats.main, capacity, 5);
+      this.group.add(this.lontani.mesh);
+    }
   }
   begin(): void {
-    this.count = 0;
+    this.vicini.n = this.ombre.n = 0;
+    if (this.lontani) this.lontani.n = 0;
   }
-  push(row: number, sun: number, flash = 0, fade = 0): void {
-    if (this.count >= this.capacity) return;
-    const a = this.inst.array as Float32Array;
-    const i = this.count++ * 4;
-    a[i] = row; a[i + 1] = sun; a[i + 2] = flash; a[i + 3] = fade;
+  /** `terra` = altezza del suolo su cui cade l'ombra; `lontano` = basta la versione leggera */
+  push(row: number, sun: number, flash = 0, terra = 0, lontano = false): void {
+    (lontano && this.lontani ? this.lontani : this.vicini).push(row, sun, flash, terra);
+    this.ombre.push(row, sun, 0, terra);
   }
   end(shadows: boolean): void {
-    this.geo.instanceCount = this.count;
-    this.mesh.visible = this.count > 0;
-    this.shadow.visible = shadows && this.count > 0;
-    if (this.count) this.inst.needsUpdate = true;
+    this.vicini.end();
+    this.lontani?.end();
+    this.ombre.end(shadows);
   }
 }

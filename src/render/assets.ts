@@ -61,7 +61,7 @@ export function greyFlying(): Record<Garment, THREE.BufferGeometry> {
 
 export function greyCast(): CastAssets {
   const tourists = {} as Record<Kind, CharAsset>;
-  for (const k of KINDS) tourists[k] = greyTourist(k);
+  for (const k of KINDS) tourists[k] = { ...greyTourist(k), lontano: greyTourist(k, 0.55).geo };
   return { tourists, hero: greyHero(), oste: greyOste(), props: greyProps(), flying: greyFlying() };
 }
 export { GARMENTS };

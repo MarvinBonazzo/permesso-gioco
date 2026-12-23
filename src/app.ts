@@ -455,6 +455,7 @@ export class App {
 
     this.audio.update(real, { running: this.state === 'run', crowd: sim.tourists.length, place: this.place });
     view.shadows = this.quality.shadows;
+    view.vita = this.quality.step.extras;
     if (!draw) return;
     if (this.libera) {
       const f = this.libera, c = this.cam.cam;
@@ -486,7 +487,7 @@ export class App {
     if (this.state === 'lost' && this.lostShown) {
       // il mosaico (sul telefono anche i piedi) resta sempre sopra la scritta
       this.v.copy(this.view.hero).setY(alto ? 0 : 0.24).project(c.cam);
-      y = THREE.MathUtils.clamp((1 - this.v.y) / 2 + c.spostaY - this.ui.cima('lost') + 0.02, 0, 0.3);
+      y = THREE.MathUtils.clamp((1 - this.v.y) / 2 + c.spostaY - this.ui.cima('lost') + (alto ? 0.02 : 0.05), 0, 0.3);
     }
     const k = Math.min(1, real * 5);
     c.spostaX += (x - c.spostaX) * k;

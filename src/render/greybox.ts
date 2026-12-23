@@ -8,6 +8,8 @@ import type { Garment } from '../game/levels';
 
 export interface CharAsset {
   geo: THREE.BufferGeometry;
+  /** versione leggera, per chi è lontano e per le ombre */
+  lontano?: THREE.BufferGeometry;
   rest: Rest;
 }
 
@@ -38,8 +40,8 @@ function arms(p: PrimBuilder, slot: number, short: boolean): void {
   }
 }
 
-export function greyTourist(kind: Kind): CharAsset {
-  const p = new PrimBuilder();
+export function greyTourist(kind: Kind, finezza = 1): CharAsset {
+  const p = new PrimBuilder(finezza);
   face(p, 0.055);
   legs(p, S.bottom, S.shoes, kind !== 'calzini' && kind !== 'gelato');
   arms(p, S.top, true);
@@ -120,7 +122,8 @@ export function greyHero(): HeroAsset {
   // petto villoso: ciuffetti a forma di albero, non una macchia
   for (const [x, y, r] of [[-0.1, 1.075, 0.036], [-0.05, 1.085, 0.042], [0, 1.08, 0.044], [0.05, 1.085, 0.042], [0.1, 1.075, 0.036], [-0.066, 1.035, 0.038], [0, 1.03, 0.044], [0.066, 1.035, 0.038], [-0.03, 0.985, 0.036], [0.032, 0.982, 0.036], [0, 0.94, 0.03]]) {
     const z = 0.16 * Math.sqrt(Math.max(0, 1 - (x / 0.22) ** 2 - ((y - 1) / 0.19) ** 2));
-    b.ball(B.chest, S.hair, [x, y, z - 0.004], [r * 1.35, r * 1.05, 0.0125], 8);
+    const n = new THREE.Vector3(x / 0.22 ** 2, (y - 1) / 0.19 ** 2, z / 0.16 ** 2).normalize();
+    b.add(new THREE.SphereGeometry(1, 8, 6), new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), n), new THREE.Vector3(r * 1.35, r * 1.05, 0.009)), B.chest, S.hair);
   }
   b.ball(B.head, S.hair, [0, 1.58, -0.06], [0.21, 0.14, 0.19]);
   // baffoni

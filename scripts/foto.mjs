@@ -29,6 +29,7 @@ const jobs = views.split(',').map(async (vn) => {
   await page.goto(`${url}?mute=1&q=alta&${query}`, { timeout: 20000 });
   await page.waitForFunction(() => window.permesso?.state === 'title' || window.permesso?.state === 'run', null, { timeout: 40000 });
   await page.waitForFunction(() => window.permesso.city.ready('servi') && window.permesso.city.ready('lungarno'), null, { timeout: 40000 }).catch(() => logs.push('città non pronta'));
+  const conti = [];
   for (const sc of scenes.split(',')) {
     await page.evaluate(async (sc) => {
       const g = window.permesso;
@@ -74,10 +75,11 @@ const jobs = views.split(',').map(async (vn) => {
     }, sc);
     await page.waitForTimeout(sc.startsWith('perso') || sc.startsWith('vinto') ? 700 : 260);
     await page.evaluate(() => window.permesso.tick(0.0001, true));
+    conti.push(sc + ' ' + (await page.evaluate(() => { const i = window.permesso.renderer.info.render; return `${i.calls}/${Math.round(i.triangles / 1000)}k`; })));
     await page.screenshot({ path: `${out}/${sc.replace(/[.@]/g, '_')}-${vn}.png` });
   }
-  const info = await page.evaluate(() => ({ calls: window.permesso.renderer.info.render.calls, tris: window.permesso.renderer.info.render.triangles, gpu: (() => { const gl = window.permesso.renderer.getContext(); const e = gl.getExtension('WEBGL_debug_renderer_info'); return e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : '?'; })() }));
-  console.log(vn, JSON.stringify(info), logs.length ? '\n' + [...new Set(logs)].join('\n') : 'nessun errore');
+  const info = await page.evaluate(() => ({ gpu: (() => { const gl = window.permesso.renderer.getContext(); const e = gl.getExtension('WEBGL_debug_renderer_info'); return e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : '?'; })() }));
+  console.log(vn, conti.join(', '), '|', info.gpu.replace(/^ANGLE \(|\)$/g, '').slice(0, 44), logs.length ? '\n' + [...new Set(logs)].join('\n') : 'nessun errore');
   await ctx.close();
 });
 await Promise.all(jobs);
