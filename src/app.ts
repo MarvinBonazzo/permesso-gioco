@@ -64,6 +64,7 @@ export class App {
   private v = new THREE.Vector3();
   private lineAt = 0;
   private annusato = false;
+  private battutaA = 0;
 
   constructor() {
     this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, stencil: true, powerPreference: 'high-performance', alpha: false });
@@ -320,8 +321,12 @@ export class App {
       case 'dash':
         this.cam.kick = 1;
         this.audio.dash();
+        if (!this.ui.talking && Math.random() < 0.35) this.say(TESTI.scatto, 1);
         break;
-      case 'brake': this.audio.brake(); break;
+      case 'brake':
+        this.audio.brake();
+        if (!this.ui.talking && Math.random() < 0.35) this.say(TESTI.freno, 1);
+        break;
       case 'lost': this.lose(); break;
       case 'won': this.win(); break;
       default: break;
@@ -331,6 +336,8 @@ export class App {
   private lose(): void {
     this.state = 'lost';
     this.endT = 0;
+    this.battutaA = 3.1;
+    this.lineAt = (Math.random() * TESTI.sconfittaBattute.length) | 0;
     this.controls.enabled = false;
     this.view.setMode('lost', this.sim);
     this.audio.lose();
@@ -442,7 +449,7 @@ export class App {
     this.inquadra(real);
     this.cam.update(real, view.hero.x, view.hero.z, cameraYaw(s), sim.x);
     if (s > SWAP_S && s < 312) this.cam.verone();
-    this.ui.flash(view.flash * 0.55);
+    this.ui.flash(view.flash * 0.3);
 
     // interfaccia
     if (this.state === 'run' || this.state === 'lost') {
@@ -516,6 +523,11 @@ export class App {
     if (!this.laughed && t > 0.95) {
       this.laughed = true;
       this.audio.laugh();
+    }
+    // poi, impietrito com'è, trova anche il coraggio di commentare
+    if (t > this.battutaA) {
+      this.battutaA = t + 5.5;
+      this.say(TESTI.sconfittaBattute, 2.6);
     }
   }
 

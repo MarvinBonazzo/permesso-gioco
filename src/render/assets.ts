@@ -64,7 +64,14 @@ export function greyProps(): Partial<Record<PropId, THREE.BufferGeometry>> {
       p.ball(0, S.mouth, [0.02, 0.03, 0.03], 0.012).ball(0, S.mouth, [-0.02, 0.03, 0.03], 0.012);
     }),
     panino: prim((p) => {
-      p.ball(0, S.accB, [0, 0.03, 0], [0.095, 0.055, 0.095]).ball(0, S.accA, [0, 0, 0], [0.1, 0.022, 0.1]).ball(0, S.accB, [0, -0.025, 0], [0.093, 0.035, 0.093]);
+      // semelle, lampredotto che straborda e salsa verde
+      p.ball(0, S.accB, [0, 0.043, 0], [0.128, 0.062, 0.105], 18).ball(0, S.accB, [0, -0.042, 0], [0.124, 0.04, 0.102], 18);
+      for (let i = 0; i < 9; i++) {
+        const a = (i / 9) * Math.PI * 2;
+        p.ball(0, S.accA, [Math.cos(a) * 0.098, Math.sin(a * 3) * 0.006 - 0.004, Math.sin(a) * 0.08], [0.036, 0.019, 0.034], 8);
+        if (i % 2) p.ball(0, S.accC, [Math.cos(a + 0.3) * 0.104, 0.016, Math.sin(a + 0.3) * 0.085], [0.028, 0.01, 0.026], 7);
+      }
+      p.ball(0, S.accA, [0, 0, 0], [0.1, 0.022, 0.085]);
     }),
   };
 }

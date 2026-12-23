@@ -45,8 +45,23 @@ export class PrimBuilder {
     this.add(g, new THREE.Matrix4().compose(A.clone().addScaledVector(D, 0.5), q, new THREE.Vector3(1, 1, 1)), bone, slot);
     seg = Math.round(seg / this.k);
     // da lontano basta una pallina per giuntura
-    if (this.k === 1) this.ball(bone, slot, a, r0, seg);
+    if (this.k >= 1) this.ball(bone, slot, a, r0, seg);
     return this.ball(bone, slot, b, r1, seg);
+  }
+  /** Guscio aperto: ellissoide che copre solo da `da` a `a` radianti attorno al corpo (0 = davanti, positivo = sinistra di chi lo porta). */
+  guscio(bone: number, slot: number, c: V3, r: V3, da: number, a: number, t0 = 0, t1 = Math.PI, seg = 18, ao = 1): this {
+    seg = Math.max(6, Math.round(seg * this.k));
+    const g = new THREE.SphereGeometry(1, seg, Math.max(6, (seg * 0.7) | 0), Math.PI / 2 + da, a - da, t0, t1 - t0);
+    return this.add(g, new THREE.Matrix4().compose(new THREE.Vector3(...c), new THREE.Quaternion(), new THREE.Vector3(...r)), bone, slot, ao);
+  }
+  /** Striscia di stoffa che passa per i punti dati (larga lungo x). */
+  striscia(bone: number, slot: number, pts: V3[], w: number, sp: number, ao = 1): this {
+    for (let i = 1; i < pts.length; i++) {
+      const A = new THREE.Vector3(...pts[i - 1]), D = new THREE.Vector3(...pts[i]).sub(A), len = D.length();
+      const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, -1, 0), D.clone().normalize());
+      this.add(new THREE.BoxGeometry(w, len + sp * 0.8, sp), new THREE.Matrix4().compose(A.addScaledVector(D, 0.5), q, new THREE.Vector3(1, 1, 1)), bone, slot, ao);
+    }
+    return this;
   }
   box(bone: number, slot: number, c: V3, s: V3, rot: V3 = [0, 0, 0]): this {
     const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(...rot));

@@ -99,6 +99,7 @@ button:focus-visible { outline: 3px solid var(--ocra); outline-offset: 3px; }
 .fumetto::before { border-top-color: var(--inchiostro); }
 .fumetto::after { border-top-color: #fff; margin-top: -5px; }
 .fumetto.on { visibility: visible; }
+.insieme { white-space: nowrap; }
 
 .lampo { position: absolute; inset: 0; background: #fff; opacity: 0; }
 .attesa { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); padding: 12px 22px; border-radius: 14px; background: #fff8e8; color: #2a1410; font: 700 clamp(17px, 2.4vmin + 8px, 26px)/1.25 'Barlow Condensed', sans-serif; box-shadow: 0 6px 0 #0006; opacity: 0; visibility: hidden; transition: opacity .2s; }

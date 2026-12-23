@@ -493,7 +493,9 @@ export function clapPose(p: Pose, rest: Rest, t: number, seed: number): void {
 export function eatPose(p: Pose, rest: Rest, t: number, lost: number): void {
   p.reset();
   idle(p, t);
-  const bite = ease((t - 0.7) / 0.35) * (1 - ease((t - 1.5) / 0.4)) + ease((t - 2.6) / 0.3) * (1 - ease((t - 3.3) / 0.4));
+  // un morso ogni tanto, e fra l'uno e l'altro mastica a occhi chiusi
+  const m = t < 2.6 ? t : 2.6 + ((t - 2.6) % 3);
+  const bite = ease((m - 0.7) / 0.35) * (1 - ease((m - 1.5) / 0.4)) + ease((m - 2.6) / 0.3) * (1 - ease((m - 3.3) / 0.4));
   p.rot(B.armL, -0.95 - bite * 0.28, -0.42, 0.1).rot(B.foreL, -1.35 - bite * 0.42, -0.15, 0);
   p.rot(B.armR, -0.95 - bite * 0.28, 0.42, -0.1).rot(B.foreR, -1.35 - bite * 0.42, 0.15, 0);
   p.rot(B.head, 0.1 + bite * 0.12, 0, sin(t * 1.8) * 0.06);

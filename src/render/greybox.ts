@@ -93,9 +93,12 @@ export function greyOste(): CharAsset {
   p.ball(B.hips, S.bottom, [0, 0.62, 0], [0.19, 0.13, 0.16]);
   p.ball(B.belly, S.top, [0, 0.8, 0.05], [0.235, 0.22, 0.235]);
   p.ball(B.chest, S.top, [0, 1.0, 0], [0.225, 0.19, 0.165]);
-  // grembiule (mezza sfera davanti alla pancia) e bustina di carta
-  p.add(new THREE.SphereGeometry(1, 16, 12, 0, Math.PI), new THREE.Matrix4().compose(new THREE.Vector3(0, 0.8, 0.052), new THREE.Quaternion(), new THREE.Vector3(0.243, 0.228, 0.243)), B.belly, S.accA);
-  p.box(B.hips, S.accA, [0, 0.52, 0.165], [0.42, 0.34, 0.02]).box(B.chest, S.accA, [0, 1.0, 0.168], [0.36, 0.26, 0.03]);
+  // grembiule che segue petto, pancia e cosce, con la tasca e i lacci
+  p.guscio(B.chest, S.accA, [0, 1.0, 0.002], [0.234, 0.2, 0.176], -0.8, 0.8, 0.88, 2.3, 16);
+  p.guscio(B.belly, S.accA, [0, 0.8, 0.052], [0.245, 0.23, 0.246], -1.3, 1.3, 0.3, 2.45, 20);
+  p.add(new THREE.CylinderGeometry(0.236, 0.262, 0.34, 18, 1, true, -1.15, 2.3), new THREE.Matrix4().compose(new THREE.Vector3(0, 0.51, 0.02), new THREE.Quaternion(), new THREE.Vector3(1, 1, 0.86)), B.hips, S.accA);
+  p.add(new THREE.CylinderGeometry(0.247, 0.256, 0.12, 12, 1, true, -0.5, 1), new THREE.Matrix4().compose(new THREE.Vector3(0, 0.54, 0.022), new THREE.Quaternion(), new THREE.Vector3(1, 1, 0.88)), B.hips, S.accA, 0.78);
+  p.tube(B.belly, S.accA, [-0.2, 0.74, -0.08], [0.2, 0.74, -0.08], 0.013).tube(B.belly, S.accA, [0, 0.74, -0.2], [0.07, 0.62, -0.21], 0.011).tube(B.belly, S.accA, [0, 0.74, -0.2], [-0.06, 0.6, -0.21], 0.011);
   p.tube(B.chest, S.accA, [0.09, 1.12, 0.14], [0.1, 1.2, 0.02], 0.014).tube(B.chest, S.accA, [-0.09, 1.12, 0.14], [-0.1, 1.2, 0.02], 0.014);
   p.ball(B.head, S.hair, [0, 1.5, -0.07], [0.2, 0.14, 0.17]);
   p.cyl(B.hat, S.white, [0, 1.655, 0], 0.17, 0.185, 0.1, 18).box(B.hat, S.white, [0, 1.7, 0], [0.3, 0.09, 0.13]);
@@ -109,10 +112,15 @@ export interface HeroAsset {
   rest: Rest;
   body: THREE.BufferGeometry;
   parts: Record<Garment, THREE.BufferGeometry>;
+  /** petto villoso, visibile solo senza camicia */
+  peli: THREE.BufferGeometry;
 }
 
+/** il protagonista si vede da vicino: sfere e cilindri più fini di quelli dei turisti */
+const FINE = 1.5;
+
 export function greyHero(): HeroAsset {
-  const b = new PrimBuilder();
+  const b = new PrimBuilder(FINE);
   face(b, 0.075);
   legs(b, S.skin, S.skin, true);
   arms(b, S.skin, true);
@@ -120,16 +128,17 @@ export function greyHero(): HeroAsset {
   b.ball(B.belly, S.skin, [0, 0.8, 0.05], [0.215, 0.2, 0.215]);
   b.ball(B.chest, S.skin, [0, 1.0, 0], [0.22, 0.19, 0.16]);
   // petto villoso: ciuffetti a forma di albero, non una macchia
+  const h = new PrimBuilder();
   for (const [x, y, r] of [[-0.1, 1.075, 0.036], [-0.05, 1.085, 0.042], [0, 1.08, 0.044], [0.05, 1.085, 0.042], [0.1, 1.075, 0.036], [-0.066, 1.035, 0.038], [0, 1.03, 0.044], [0.066, 1.035, 0.038], [-0.03, 0.985, 0.036], [0.032, 0.982, 0.036], [0, 0.94, 0.03]]) {
     const z = 0.16 * Math.sqrt(Math.max(0, 1 - (x / 0.22) ** 2 - ((y - 1) / 0.19) ** 2));
     const n = new THREE.Vector3(x / 0.22 ** 2, (y - 1) / 0.19 ** 2, z / 0.16 ** 2).normalize();
-    b.add(new THREE.SphereGeometry(1, 8, 6), new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), n), new THREE.Vector3(r * 1.35, r * 1.05, 0.009)), B.chest, S.hair);
+    h.add(new THREE.SphereGeometry(1, 8, 6), new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), n), new THREE.Vector3(r * 1.35, r * 1.05, 0.009)), B.chest, S.hair);
   }
   b.ball(B.head, S.hair, [0, 1.58, -0.06], [0.21, 0.14, 0.19]);
   // baffoni
   b.tube(B.head, S.hair, [0, 1.35, 0.235], [0.13, 1.33, 0.19], 0.032, 0.014).tube(B.head, S.hair, [0, 1.35, 0.235], [-0.13, 1.33, 0.19], 0.032, 0.014);
   const part = (f: (p: PrimBuilder) => void): THREE.BufferGeometry => {
-    const p = new PrimBuilder();
+    const p = new PrimBuilder(FINE);
     f(p);
     return p.build();
   };
@@ -137,6 +146,7 @@ export function greyHero(): HeroAsset {
     for (const [s, L, K] of [[1, B.legL, B.shinL], [-1, B.legR, B.shinR]] as const) {
       p.tube(L, S.bottom, [s * 0.1, 0.57, 0], [s * 0.105, 0.33, 0], 0.108, 0.092);
       p.tube(K, S.bottom, [s * 0.105, 0.33, 0], [s * 0.11, 0.12, 0], 0.092, 0.085);
+      p.cyl(K, S.bottom, [s * 0.11, 0.1, 0], 0.094, 0.093, 0.05, 14);
     }
     p.ball(B.hips, S.bottom, [0, 0.62, 0], [0.206, 0.152, 0.177]);
   };
@@ -149,18 +159,32 @@ export function greyHero(): HeroAsset {
   return {
     rest: defaultRest(),
     body: b.build(),
+    peli: h.build(),
     parts: {
       sciarpa: part((p) => {
         p.add(new THREE.TorusGeometry(0.13, 0.055, 10, 20), new THREE.Matrix4().compose(new THREE.Vector3(0, 1.2, 0.01), new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0, 0)), new THREE.Vector3(1, 1, 1.1)), B.chest, S.accA);
-        p.box(B.chest, S.accA, [0.07, 1.02, 0.2], [0.09, 0.32, 0.03]);
+        // il capo lungo scende sul petto e si appoggia sulla pancia
+        p.striscia(B.chest, S.accA, [[0.075, 1.19, 0.16], [0.08, 1.07, 0.212], [0.085, 0.97, 0.262]], 0.088, 0.03);
+        p.striscia(B.belly, S.accA, [[0.085, 0.97, 0.262], [0.088, 0.88, 0.296], [0.09, 0.79, 0.305]], 0.088, 0.03);
+        for (const x of [0.058, 0.079, 0.1, 0.121]) p.box(B.belly, S.accA, [x, 0.755, 0.304], [0.012, 0.06, 0.012]);
       }),
       giacca: part((p) => {
         sleeves(p, S.accB, 1.28);
-        p.ball(B.belly, S.accB, [0, 0.8, 0.02], [0.245, 0.23, 0.225]).ball(B.chest, S.accB, [0, 1.0, -0.01], [0.25, 0.215, 0.18]);
+        // aperta davanti: la pancia non la lascia chiudere
+        p.guscio(B.belly, S.accB, [0, 0.8, 0.036], [0.254, 0.234, 0.252], 0.56, Math.PI * 2 - 0.56, 0, Math.PI, 24);
+        p.guscio(B.chest, S.accB, [0, 1.0, 0], [0.254, 0.218, 0.2], 0.4, Math.PI * 2 - 0.4, 0, Math.PI, 24);
+        for (const s of [1, -1]) {
+          p.striscia(B.chest, S.accB, [[s * 0.066, 1.185, 0.14], [s * 0.088, 1.09, 0.196], [s * 0.104, 0.985, 0.212]], 0.052, 0.024, 0.72);
+          p.box(B.belly, S.accB, [s * 0.19, 0.76, 0.2], [0.09, 0.024, 0.03], [0, s * 0.85, 0]);
+        }
       }),
       camicia: part((p) => {
         sleeves(p, S.top, 1.1);
         p.ball(B.belly, S.top, [0, 0.8, 0.045], [0.227, 0.21, 0.225]).ball(B.chest, S.top, [0, 1.0, 0], [0.232, 0.2, 0.172]);
+        // colletto aperto, bottoni e il ciuffo che scappa fuori
+        for (const s of [1, -1]) p.box(B.chest, S.top, [s * 0.06, 1.155, 0.118], [0.075, 0.05, 0.022], [-0.75, 0, s * 0.45]);
+        for (const [x, y, r] of [[0, 1.142, 0.03], [-0.03, 1.15, 0.022], [0.03, 1.15, 0.022], [0, 1.112, 0.02]]) p.ball(B.chest, S.hair, [x, y, 0.172 * Math.sqrt(1 - ((y - 1) / 0.2) ** 2) - 0.004], [r, r * 0.9, 0.013], 8);
+        p.ball(B.chest, S.black, [0, 1.04, 0.171], [0.009, 0.009, 0.005], 6).ball(B.belly, S.black, [0, 0.9, 0.246], [0.009, 0.009, 0.006], 6).ball(B.belly, S.black, [0, 0.79, 0.27], [0.009, 0.009, 0.005], 6);
       }),
       scarpe: part((p) => {
         p.ball(B.footL, S.shoes, [0.115, 0.055, 0.05], [0.075, 0.06, 0.14]).ball(B.footR, S.shoes, [-0.115, 0.055, 0.05], [0.075, 0.06, 0.14]);

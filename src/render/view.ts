@@ -7,7 +7,7 @@ import { GARMENTS, LEVELS, PLAYER, type Garment } from '../game/levels';
 import { KINDS, sweepAmount, touristX, TROLLEY_BACK, TROLLEY_LAG, type Kind, type TouristDef } from '../game/course';
 import { Rng, clamp, lerp } from '../game/rng';
 import type { Sim, Tourist } from '../game/sim';
-import { BoneStore, CharMaterials, CharMesh, MAX_ROWS } from './charMaterial';
+import { BoneStore, CharMaterials, CharMesh, MAX_ROWS, SLOT } from './charMaterial';
 import { B, NB, Pose, lastBonePoint, lastBonePos, solve } from './rig';
 import {
   clapPose, comparsaPose, ease, eatPose, frozenPose, heroPose, idle, laughPose, ostePose, touristPose, waitPose, type LaughStyle,
@@ -98,6 +98,7 @@ export class GameView {
   readonly censor = new Censor();
   private kinds = {} as Record<Kind, CharMesh>;
   private heroBody: CharMesh;
+  private heroPeli: CharMesh;
   private heroParts = {} as Record<Garment, CharMesh>;
   private props = {} as Record<PropId, CharMesh>;
   private oste: CharMesh;
@@ -149,7 +150,8 @@ export class GameView {
     this.rests = cast.tourists;
     this.heroRest = cast.hero.rest;
     this.heroBody = new CharMesh(cast.hero.body, this.mats, 1);
-    s.add(this.heroBody.group);
+    this.heroPeli = new CharMesh(cast.hero.peli, this.mats, 1);
+    s.add(this.heroBody.group, this.heroPeli.group);
     for (const g of GARMENTS) {
       const m = new CharMesh(cast.hero.parts[g], this.mats, 1);
       this.heroParts[g] = m;
@@ -365,6 +367,7 @@ export class GameView {
 
     for (const k of KINDS) this.kinds[k].begin();
     this.heroBody.begin();
+    this.heroPeli.begin();
     for (const g of GARMENTS) { this.heroParts[g].begin(); this.fly[g].begin(); }
     for (const id in this.props) this.props[id as PropId].begin();
     this.oste.begin();
@@ -380,6 +383,7 @@ export class GameView {
 
     for (const k of KINDS) this.kinds[k].end(this.shadows);
     this.heroBody.end(this.shadows);
+    this.heroPeli.end(false);
     for (const g of GARMENTS) { this.heroParts[g].end(this.shadows); this.fly[g].end(this.shadows); }
     for (const id in this.props) this.props[id as PropId].end(this.shadows);
     this.oste.end(this.shadows && this.mode === 'won');
@@ -675,7 +679,9 @@ export class GameView {
     // durante la protezione il personaggio lampeggia
     const blink = this.mode === 'run' && sim.protect > 0 && sim.protect < PLAYER.protect - 0.12 ? 0.16 + 0.16 * Math.sin(time * 38) : 0;
     this.heroBody.push(HERO, sun, blink);
-    for (const c of this.cloths) if (c.mode === 'worn') this.heroParts[c.g].push(HERO, sun, blink);
+    const ha = (g: Garment): boolean => this.cloths.some((c) => c.g === g && c.mode === 'worn');
+    for (const c of this.cloths) if (c.mode === 'worn' && !(c.g === 'mutande' && ha('pantaloni'))) this.heroParts[c.g].push(HERO, sun, blink);
+    if (!ha('camicia')) this.heroPeli.push(HERO, sun, blink);
 
     if (this.mode === 'lost') {
       lastBonePoint(B.hips, 0, -0.03, 0, p3);
@@ -852,7 +858,11 @@ export class GameView {
         if (e.nextFlash <= 0) {
           e.nextFlash = 0.7 + Math.random() * 1.5;
           this.fx.emit(FX.flash, ph.x + Math.sin(e.yaw) * 0.05, ph.y, ph.z + Math.cos(e.yaw) * 0.05, { life: 0.22, s: 0.55, rot: 0 });
-          this.flash = 1;
+          // lo schermo intero sbianca poco e mai più di due volte al secondo
+          if (time - this.ultimoLampo > 0.6) {
+            this.ultimoLampo = time;
+            this.flash = 1;
+          }
           this.onFlash?.();
         }
       }
@@ -878,6 +888,7 @@ export class GameView {
     void time; void cam;
   }
   flash = 0;
+  private ultimoLampo = -9;
   private pigeonColor(): void {
     if (this.pigeonDone) return;
     this.pigeonDone = true;
@@ -887,6 +898,7 @@ export class GameView {
     this.store.setColor(10, 9, 0x222222);
     this.store.setColor(9, 7, 0xd9a25f);
     this.store.setColor(9, 6, 0x7a4a3a);
+    this.store.setColor(9, SLOT.accC, 0x5d9433);
     this.palDirty = true;
   }
   private pigeonDone = false;

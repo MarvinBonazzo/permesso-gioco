@@ -113,7 +113,7 @@ export class Ui {
     el('div', 'record', '', g);
     el('div', 'qr', '', t);
 
-    const l = mk('lost', 'perso', `<h1 class="grido">${TESTI.sconfitta}</h1><div class="sotto"></div><div class="fila"></div>`);
+    const l = mk('lost', 'perso', `<h1 class="grido">${TESTI.sconfitta.replace(/i’ \S+$/, '<span class="insieme">$&</span>')}</h1><div class="sotto"></div><div class="fila"></div>`);
     const lf = l.querySelector('.fila')!;
     this.btn(lf, TESTI.riprova, 'bottone', () => this.on.retry?.(), 'riprova');
     this.btn(lf, TESTI.condividi, 'bottone due', () => this.on.share?.(), 'condividi');
