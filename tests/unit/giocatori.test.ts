@@ -1,6 +1,6 @@
 /** I giocatori finti: gli stessi numeri chiesti nel progetto, su semi mai usati per la messa a punto. */
 import { availableParallelism } from 'node:os';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { Worker } from 'node:worker_threads';
 import { rolldown } from 'rolldown';
@@ -10,6 +10,7 @@ import type { BotKind, RunResult } from '../../src/game/bots';
 let dir = '';
 let file = '';
 beforeAll(async () => {
+  mkdirSync(join(process.cwd(), '.cache'), { recursive: true }); // in una copia appena scaricata non c'è
   dir = mkdtempSync(join(process.cwd(), '.cache', 'giocatori-'));
   file = join(dir, 'worker.mjs');
   const b = await rolldown({ input: 'tests/unit/gioca.worker.ts', platform: 'node' });
@@ -17,9 +18,10 @@ beforeAll(async () => {
 });
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
-/** Divide n partite fra i thread, lasciando liberi un paio di core. */
+/** Divide n partite fra i thread, lasciando liberi un paio di core sui PC che ne hanno tanti. */
 async function torneo(kind: BotKind, n: number): Promise<RunResult[]> {
-  const k = Math.max(1, Math.min(9, availableParallelism() - 3));
+  const core = availableParallelism();
+  const k = Math.max(1, Math.min(9, core > 6 ? core - 3 : core)); // su GitHub i core sono pochi: si usano tutti
   const parts = Array.from({ length: k }, (_, i) => [Math.floor((n * i) / k), Math.floor((n * (i + 1)) / k)]);
   const out = await Promise.all(
     parts.map(
@@ -43,7 +45,7 @@ describe('giocatori finti', () => {
     const t = r.reduce((a, x) => a + x.time, 0) / r.length;
     expect(t).toBeGreaterThan(100);
     expect(t).toBeLessThan(135);
-  }, 60000);
+  }, 240000);
 
   it('il medio (280 ms) arriva di solito al livello 3 o 4', async () => {
     const r = await torneo('medio', 200);
@@ -54,7 +56,7 @@ describe('giocatori finti', () => {
     expect((lv[2] + lv[3]) / r.length).toBeGreaterThan(0.55);
     expect((lv[0] + lv[1]) / r.length).toBeLessThan(0.2);
     expect(w / r.length).toBeLessThan(0.03);
-  }, 60000);
+  }, 240000);
 
   it('il bravo vince circa una volta su dieci', async () => {
     const r = await torneo('bravo', 400);
@@ -62,5 +64,5 @@ describe('giocatori finti', () => {
     process.stdout.write(`bravo: vittorie ${(w * 100).toFixed(1)}% su ${r.length}\n`);
     expect(w).toBeGreaterThan(0.06);
     expect(w).toBeLessThan(0.15);
-  }, 60000);
+  }, 240000);
 });
