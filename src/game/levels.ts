@@ -8,23 +8,25 @@ export const LANE_HALF = 2.5;
 
 export const PLAYER = {
   halfFront: 0.3,
-  halfSide: 0.175,
   halfDepth: 0.16,
   /** velocità laterale massima (m/s) */
   latMax: 4.8,
   /** accelerazione laterale da tastiera (m/s²) */
   latAcc: 46,
-  sideTime: 0.6,
-  sideCd: 1.2,
-  dashTime: 0.45,
-  dashMul: 1.6,
-  dashCd: 1.5,
   brakeTime: 0.5,
   brakeMul: 0.42,
   brakeCd: 1.5,
   protect: 1.2,
   nearMiss: 0.15,
 } as const;
+
+/**
+ * Nessuna fila è mai una parete chiusa: negli ultimi `da` secondi prima dell'incontro
+ * si vede sempre un passaggio largo almeno `min` (il protagonista ne occupa 0,6 m).
+ */
+export const PORTA = { min: 0.9, da: 1.5 } as const;
+/** Il muro dell'ultimo livello: gomito a gomito, ma con una porta che si vede da lontano. */
+export const MURO = { porta: [1.2, 1.4], finale: [1.1, 1.25] } as const;
 
 export const GARMENTS = ['sciarpa', 'giacca', 'camicia', 'scarpe', 'pantaloni', 'mutande'] as const;
 export type Garment = (typeof GARMENTS)[number];
@@ -92,19 +94,19 @@ export const LEVELS: LevelDef[] = [
   },
   {
     id: 4, place: 'lungarno-est', from: 278, to: 380, speed: 5.5, speedEnd: 5.5,
-    warn: 0.65, warnChance: 1, minGap: 0.7, gap: [0.95, 1.25], beat: [1.35, 1.1], free: 27, tail: 1.2,
+    warn: 0.65, warnChance: 1, minGap: 0.85, gap: [0.98, 1.25], beat: [1.35, 1.1], free: 27, tail: 1.2,
     fill: 0.75, move: 0.6,
     weights: { comitiva: 1.6, fila: 0.4, coppia: 0.5, selfie: 0.5, trolley: 0.3 }, laundry: true,
   },
   {
     id: 5, place: 'lungarno-est', from: 380, to: 460, speed: 6.0, speedEnd: 6.0,
-    warn: 0, warnChance: 0, minGap: 0.7, gap: [0.95, 1.25], beat: [1.25, 1.02], free: 10, tail: 1.2,
+    warn: 0, warnChance: 0, minGap: 0.85, gap: [0.98, 1.25], beat: [1.25, 1.02], free: 10, tail: 1.2,
     fill: 0.7, move: 0.75,
     weights: { attraversa: 1, fila: 0.9, coppia: 0.6, selfie: 0.6, fermo: 0.4, slalom: 0.7 }, laundry: true,
   },
   {
     id: 6, place: 'lungarno-ovest', from: 460, to: 600, speed: 6.0, speedEnd: 6.8,
-    warn: 0.6, warnChance: 0.5, minGap: 0.7, gap: [0.74, 1.0], beat: [1.05, 0.8], free: 18, tail: 1.2,
+    warn: 0.6, warnChance: 0.5, minGap: 0.85, gap: [0.95, 1.2], beat: [1.05, 0.8], free: 18, tail: 1.2,
     fill: 0.95, move: 0.65,
     weights: { comitiva: 0.8, fila: 0.6, muro: 1.2, selfie: 0.6, coppia: 0.6, slalom: 0.9, trolley: 0.3, attraversa: 0.5 },
     laundry: true,

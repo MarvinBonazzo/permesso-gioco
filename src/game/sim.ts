@@ -17,12 +17,10 @@ export interface Input {
   target: number | null;
   /** tastiera: -1, 0, 1 */
   dir: number;
-  side: boolean;
-  dash: boolean;
   brake: boolean;
 }
 export function emptyInput(): Input {
-  return { target: null, dir: 0, side: false, dash: false, brake: false };
+  return { target: null, dir: 0, brake: false };
 }
 
 export interface Tourist {
@@ -47,8 +45,6 @@ export type SimEvent =
   | { type: 'pass'; tourist: Tourist }
   | { type: 'laundry'; garment: Garment | null; item: LaundryState }
   | { type: 'laundryMiss'; item: LaundryState }
-  | { type: 'side' }
-  | { type: 'dash' }
   | { type: 'brake' }
   | { type: 'lost'; tourist: Tourist }
   | { type: 'won' };
@@ -80,10 +76,6 @@ export class Sim {
   worn: number = GARMENTS.length;
   protect = 0;
   stumble = 0;
-  side = 0;
-  sideCd = 0;
-  dash = 0;
-  dashCd = 0;
   brake = 0;
   brakeCd = 0;
   streak = 0;
@@ -118,9 +110,6 @@ export class Sim {
     this.activate();
   }
 
-  get halfWidth(): number {
-    return this.side > 0 ? PLAYER.halfSide : PLAYER.halfFront;
-  }
   get progress(): number {
     return clamp((this.s - this.startS) / (this.endS - this.startS), 0, 1);
   }
@@ -159,45 +148,26 @@ export class Sim {
     // --- azioni
     this.protect = Math.max(0, this.protect - dt);
     this.stumble = Math.max(0, this.stumble - dt);
-    if (this.side > 0) {
-      this.side = Math.max(0, this.side - dt);
-      if (this.side === 0) this.sideCd = PLAYER.sideCd;
-    } else this.sideCd = Math.max(0, this.sideCd - dt);
-    if (this.dash > 0) {
-      this.dash = Math.max(0, this.dash - dt);
-      if (this.dash === 0) this.dashCd = PLAYER.dashCd;
-    } else this.dashCd = Math.max(0, this.dashCd - dt);
     if (this.brake > 0) {
       this.brake = Math.max(0, this.brake - dt);
       if (this.brake === 0) this.brakeCd = PLAYER.brakeCd;
     } else this.brakeCd = Math.max(0, this.brakeCd - dt);
 
-    if (inp.side && this.side <= 0 && this.sideCd <= 0) {
-      this.side = PLAYER.sideTime;
-      this.events.push({ type: 'side' });
-    }
-    if (inp.dash && this.dash <= 0 && this.dashCd <= 0) {
-      this.dash = PLAYER.dashTime;
-      this.brake = 0;
-      this.events.push({ type: 'dash' });
-    }
     if (inp.brake && this.brake <= 0 && this.brakeCd <= 0) {
       this.brake = PLAYER.brakeTime;
-      this.dash = 0;
       this.events.push({ type: 'brake' });
     }
 
     // --- avanzamento
     let want = speedAt(this.s);
-    if (this.dash > 0) want *= PLAYER.dashMul;
     if (this.brake > 0) want *= PLAYER.brakeMul;
     if (this.stumble > 0) want *= 0.55;
-    const rate = this.dash > 0 || this.brake > 0 || this.stumble > 0 ? 40 : 14;
+    const rate = this.brake > 0 || this.stumble > 0 ? 40 : 14;
     this.v += clamp(want - this.v, -rate * dt, rate * dt);
     this.s += this.v * dt;
 
     // --- di lato
-    const lim = LANE_HALF - this.halfWidth;
+    const lim = LANE_HALF - PLAYER.halfFront;
     if (inp.target !== null) {
       const d = clamp(inp.target, -lim, lim) - this.x;
       this.vx = clamp(d / dt, -PLAYER.latMax, PLAYER.latMax);
@@ -231,7 +201,7 @@ export class Sim {
   }
 
   private updateTourists(): void {
-    const hw = this.halfWidth;
+    const hw = PLAYER.halfFront;
     const hd = PLAYER.halfDepth;
     let w = 0;
     for (let i = 0; i < this.tourists.length; i++) {

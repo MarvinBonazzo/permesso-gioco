@@ -38,7 +38,6 @@ export class Ui {
   private icons = {} as Record<Garment, HTMLElement>;
   private meters: HTMLElement;
   private meterBox: HTMLElement;
-  private sideBar: HTMLElement;
   private card = el('div', 'cartello', '', this.root);
   private plate = el('div', 'targa', '', this.root);
   private bubble = el('div', 'fumetto', '', this.root);
@@ -65,8 +64,6 @@ export class Ui {
     const p = el('button', 'tondo', PAUSE, t);
     p.setAttribute('aria-label', TESTI.pausa);
     p.addEventListener('click', () => this.on.pause?.());
-    const sb = el('div', 'fianco', '<i></i>', this.hud);
-    this.sideBar = sb;
     this.buildScreens();
   }
 
@@ -186,15 +183,6 @@ export class Ui {
         e.classList.add(gone ? 'appena' : 'torna');
       }
     });
-  }
-  setSide(active: number, cooldown: number): void {
-    const on = active > 0 || cooldown > 0;
-    this.sideBar.classList.toggle('on', on);
-    if (on) {
-      const b = this.sideBar.firstElementChild as HTMLElement;
-      b.style.transform = `scaleX(${active > 0 ? active : 1 - cooldown})`;
-      b.style.background = active > 0 ? 'var(--ocra)' : 'var(--carta)';
-    }
   }
 
   levelCard(id: number, place: boolean): void {

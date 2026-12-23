@@ -8,10 +8,11 @@
  *
  * Regola di onestà: dopo aver messo ogni ondata, un "protagonista grasso" largo quanto
  * il varco minimo del livello deve riuscire a passare muovendosi a velocità laterale
- * comoda. Se non ci riesce, l'ondata viene rifatta.
+ * comoda. Se non ci riesce, l'ondata viene rifatta. In più nessuna fila deve sembrare
+ * una parete: da `PORTA.da` secondi prima dell'incontro un passaggio si vede sempre.
  */
 import { Rng, clamp, lerp, smooth } from './rng';
-import { COURSE_LEN, LANE_HALF, LEVELS, levelAt, speedAt, type LevelDef, type Pattern } from './levels';
+import { COURSE_LEN, LANE_HALF, LEVELS, MURO, PORTA, levelAt, speedAt, type LevelDef, type Pattern } from './levels';
 
 export const KINDS = [
   'selfie', 'mappa', 'gelato', 'trolley', 'cappellone', 'guida', 'fotografo',
@@ -247,6 +248,34 @@ function spread(prev: Uint8Array, blocked: Uint8Array, reach: number, out: Uint8
   return any;
 }
 
+/** Larghezza (m) del passaggio più grande nella fila attorno a `sc`, quando all'incontro mancano `tau` secondi. */
+export function passaggio(ts: readonly TouristDef[], sc: number, tau: number): number {
+  const pieni: [number, number][] = [];
+  for (const t of ts) {
+    if (Math.abs(t.sc - sc) > 0.45) continue;
+    const x = touristX(t, tau);
+    pieni.push([x - t.hw, x + t.hw]);
+    if (t.sweep) {
+      const l = Math.sin((sweepAmount(t.sweep, tau) * Math.PI) / 2) * (t.sweep.len + STICK_HALF) * t.sweep.side;
+      pieni.push(l > 0 ? [x, x + l] : [x + l, x]);
+    }
+  }
+  pieni.sort((a, b) => a[0] - b[0]);
+  let largo = 0;
+  let fin = -LANE_HALF;
+  for (const [a, b] of pieni) {
+    largo = Math.max(largo, a - fin);
+    fin = Math.max(fin, b);
+  }
+  return Math.max(largo, LANE_HALF - fin);
+}
+
+/** Vero se da vicino nessuna fila dell'ondata è mai una parete chiusa. */
+export function sempreAperta(ts: readonly TouristDef[]): boolean {
+  for (const t of ts) for (let tau = PORTA.da; tau > -0.05; tau -= 0.05) if (passaggio(ts, t.sc, tau) < PORTA.min) return false;
+  return true;
+}
+
 /** velocità laterale "comoda" usata per garantire la strada libera (m/s) */
 export const COMFORT = 2.4;
 
@@ -445,7 +474,8 @@ function buildWave(c: Ctx, pattern: Pattern, gap: number, xg: number): TouristDe
         b.moves.push({ from: to + d, to, x0: xg + 0.31, x1: b.x, warn });
         add(a);
         add(b);
-        for (const x of fillSides(c, xg, gap + 1.35, lv.fill)) add(mk(c, walker(), x, { w, sc: c.sc + rng.range(-0.3, 0.3) }));
+        // la coppia sta in mezzo: ai lati si lascia aria, perché un passaggio si veda anche prima
+        for (const x of fillSides(c, xg, gap + 1.35, Math.min(0.45, lv.fill))) add(mk(c, walker(), x, { w, sc: c.sc + rng.range(-0.3, 0.3) }));
       } else {
         // sono separati e si riuniscono: il varco in mezzo sparisce
         const side = c.prev >= xg ? 1 : -1;
@@ -521,20 +551,10 @@ function buildWave(c: Ctx, pattern: Pattern, gap: number, xg: number): TouristDe
       break;
     }
     case 'muro': {
-      // muro compatto con un varco stretto: conviene mettersi di fianco
+      // tutti gomito a gomito tranne in un punto: la porta è larga, ferma e si vede da lontano
       const rows = c.final ? 1 : rng.int(1, 2);
       for (let r = 0; r < rows; r++) {
-        const xs = fillSides(c, xg, gap, 1, 0.31, 0.1);
-        xs.forEach((x) => {
-          const t = mk(c, walker(), x, { w: c.final ? 0.9 : 1.0, sc: c.sc + r * 0.85 });
-          if (!c.final && r === 0 && Math.abs(Math.abs(x - xg) - gap / 2 - 0.31) < 0.05 && rng.chance(0.5)) {
-            addMove(c, t, x + Math.sign(xg - x) * rng.range(0.4, 0.6), rng.range(0.4, 0.6), 0.45);
-          }
-          if (!add(t) && t.moves.length) {
-            t.moves = [];
-            add(t);
-          }
-        });
+        for (const x of fillSides(c, xg, gap, 1, 0.31, 0.1)) add(mk(c, walker(), x, { w: c.final ? 0.9 : 1.0, sc: c.sc + r * 0.85 }));
       }
       break;
     }
@@ -612,15 +632,18 @@ export function generateCourse(seed: number): Course {
         const c: Ctx = {
           rng: sub, lv, sc, v, prev, dt: t - prevT, prog, nextId: () => ids++, wave: waveId, final,
         };
-        const gap = sub.range(lv.gap[0], lerp(lv.gap[1], lv.gap[0] + 0.12, prog * 0.6)) + relax;
-        const xg = final
-          ? clamp(prev + sub.range(-0.55, 0.55), -LANE_HALF + gap / 2, LANE_HALF - gap / 2)
-          : pickGolden(c, gap);
+        let gap = sub.range(lv.gap[0], lerp(lv.gap[1], lv.gap[0] + 0.12, prog * 0.6)) + relax;
+        let xg = final ? prev + sub.range(-0.55, 0.55) : pickGolden(c, gap);
         let pattern: Pattern = final ? 'muro' : sub.weighted(lv.weights);
         if (pattern === last && sub.chance(0.6)) pattern = sub.weighted(lv.weights);
         if (attempt > 24) pattern = 'singolo';
-        const tourists = buildWave(c, pattern, final ? Math.max(gap, 0.78) : gap, xg);
-        if (!tourists.length) continue;
+        if (pattern === 'muro') {
+          const [a, b] = final ? MURO.finale : MURO.porta;
+          gap = sub.range(a, b) + relax;
+        }
+        xg = clamp(xg, -LANE_HALF + gap / 2, LANE_HALF - gap / 2);
+        const tourists = buildWave(c, pattern, gap, xg);
+        if (!tourists.length || !sempreAperta(tourists)) continue;
         const wave: WaveDef = {
           id: waveId, level: lv.id, pattern, sc, sAct: sAtNominalTime(t - HORIZON), T: HORIZON, v, golden: xg, gap, tourists,
         };

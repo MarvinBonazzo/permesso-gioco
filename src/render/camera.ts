@@ -14,7 +14,6 @@ export class GameCamera {
   readonly cam = new THREE.PerspectiveCamera(60, 1, 0.1, 1200);
   private aspect = 1;
   shake = 0;
-  kick = 0;
   private t = 0;
   /** scena di sconfitta: 0 = gioco, 1 = davanti al protagonista */
   front = 0;
@@ -80,7 +79,6 @@ export class GameCamera {
     height = THREE.MathUtils.lerp(height, 2.7, this.tunnel);
     const alpha = Math.atan(height / dist);
     const pitch = alpha - Math.atan(low * Math.tan(v / 2));
-    v += this.kick * 0.09;
 
     // la camera segue di lato solo in parte, così la strada resta al suo posto
     const follow = portrait ? 0.12 : 0.2;
@@ -148,6 +146,5 @@ export class GameCamera {
     else if (c.view) c.clearViewOffset();
     c.updateProjectionMatrix();
     this.shake = Math.max(0, this.shake - dt * 2.6);
-    this.kick += (0 - this.kick) * Math.min(1, dt * 5);
   }
 }

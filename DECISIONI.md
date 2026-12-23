@@ -6,12 +6,14 @@ Scelte fatte senza chiedere, con il motivo in una riga.
 - **Solo due luoghi**: via dei Servi con la Cupola in fondo (livelli 1-3) e il Lungarno davanti agli Uffizi, percorso in un verso e poi nell'altro (livelli 4-6). Lo ha chiesto l'utente; sostituisce la tabella dei sei luoghi. Le regole dei sei livelli restano quelle.
 - **Personaggi buffi confermati, Firenze il più realistica possibile**: tempo e peso dei file vanno alla città.
 
+- **Via lo scatto e la mossa "di fianco"**: chiesto dall'utente dopo averci giocato. Restano lo spostamento laterale e il freno.
+- **Nessuna fila è mai una parete**: da 1,5 s prima dell'incontro ogni fila mostra un passaggio di almeno 0,9 m; il "muro" dell'ultimo livello ha una porta ferma di 1,1-1,4 m. L'utente aveva trovato 5 persone in riga impossibili da passare: il varco c'era, ma largo 75-80 cm e a volte aperto solo mezzo secondo prima.
+
 ## Gioco
 - **Arrivo al banchino sulla terrazza degli Uffizi, con Ponte Vecchio davanti**: con due soli luoghi non si attraversa il ponte, ma lo si vede per tutto il livello finale.
 - **Il dietrofront ("Gl'è di là, grullo!")**: serve a guardare il Lungarno da tutte e due le parti e fa ridere.
 - **Un voltone buio fra i due luoghi**: nasconde il cambio di scena senza interrompere la corsa e dà il tempo di caricare il secondo posto.
-- **La ricarica di "di fianco" parte quando finisce l'effetto**: 0,6 s attivo + 1,2 s di attesa si capisce meglio di due tempi sovrapposti.
-- **Onestà garantita**: ogni ondata è verificata facendo passare un giocatore largo quanto il varco minimo (1,0 m, poi 0,7 m) a velocità comoda (2,4 m/s di lato, contro i 4,8 massimi). Se non passa, l'ondata si rifà.
+- **Onestà garantita**: ogni ondata è verificata facendo passare un giocatore largo quanto il varco minimo (1,0 m, poi 0,85 m) a velocità comoda (2,4 m/s di lato, contro i 4,8 massimi). Se non passa, l'ondata si rifà.
 - **Lunghezze dei livelli**: 80, 92, 106, 102, 80 e 140 m, regolate con i giocatori finti.
 
 ## Grafica

@@ -14,10 +14,8 @@ Dal [link](https://marvinbonazzo.github.io/permesso-gioco/), oppure senza intern
 
 | Azione | PC | Telefono |
 |---|---|---|
-| Di lato | A/D, frecce, mouse | trascina il dito |
-| Scatto | W, freccia su | dito verso l'alto |
+| Di lato | trascina col mouse, frecce, A/D | trascina il dito |
 | Freno | S, freccia giù | dito verso il basso |
-| Di fianco | Spazio | tocco rapido |
 
 ## Sviluppo
 

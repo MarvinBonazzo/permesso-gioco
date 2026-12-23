@@ -28,7 +28,7 @@ export const TESTI = {
     { luogo: 'Via de’ Servi', titolo: 'Bastoni e fidanzati!', cosa: 'Spazzano di lato, si lasciano, si ripigliano' },
     { luogo: 'Lungarno degli Uffizi', titolo: 'Le comitive!', cosa: 'I’ varco si move: seguilo' },
     { luogo: 'Lungarno degli Uffizi', titolo: 'Basta segni!', cosa: 'Guarda gli occhi, le spalle e i piedi' },
-    { luogo: 'Verso Ponte Vecchio', titolo: 'Gl’è di là, grullo!', cosa: 'Tutto insieme. Mettiti di fianco!' },
+    { luogo: 'Verso Ponte Vecchio', titolo: 'Gl’è di là, grullo!', cosa: 'Tutto insieme: cerca la porta!' },
   ],
 
   /** battute del protagonista quando lo urtano, per numero di vestiti persi (1..5) */
@@ -49,7 +49,6 @@ export const TESTI = {
     'Un sono un monumento!', 'La foto dopo!', 'La mappa l’è a rovescio!', 'Icché gli guardano?', 'Dianzi ’un c’era nessuno!',
   ],
   freno: ['Bono bono bono!', 'Fermo lì!', 'Piano!'],
-  scatto: ['Via via via!', 'Ora o mai più!', 'O la va o la spacca!'],
   dietrofront: ['Gl’è di là! Che grullo!'],
   /** passa davanti al banchino correndo dalla parte sbagliata */
   odorino: ['Che odorino… mah, tiriam via!'],
@@ -83,8 +82,8 @@ export const TESTI = {
   allenamentoFatto: 'Pezzo passato!',
   chiuso: 'Ci devi prima arrivare',
 
-  comandiPc: ['A / D o mouse: di lato', 'W: scatto', 'S: freno', 'Spazio: di fianco'],
-  comandiTel: ['Trascina: di lato', 'Dito in su: scatto', 'Dito in giù: freno', 'Tocco: di fianco'],
+  comandiPc: ['Trascina col mouse, frecce o A / D: di lato', 'S: freno'],
+  comandiTel: ['Trascina il dito: di lato', 'Dito in giù: freno'],
 
   condivisione: (vinto: boolean, metri: number, titolo: string): string =>
     vinto ? `Son arrivato a i’ lampredotto! ${titolo}.` : `M’hanno spogliato a ${metri} metri da i’ lampredotto. Permesso!`,

@@ -7,7 +7,7 @@ import { GARMENTS, LEVELS, PLAYER, type Garment } from '../game/levels';
 import { KINDS, sweepAmount, touristX, TROLLEY_BACK, TROLLEY_LAG, type Kind, type TouristDef } from '../game/course';
 import { Rng, clamp, lerp } from '../game/rng';
 import type { Sim, Tourist } from '../game/sim';
-import { BoneStore, CharMaterials, CharMesh, MAX_ROWS, SLOT } from './charMaterial';
+import { BoneStore, CharMaterials, CharMesh, MAX_ROWS, PAL, SLOT } from './charMaterial';
 import { B, NB, Pose, lastBonePoint, lastBonePos, solve } from './rig';
 import {
   clapPose, comparsaPose, ease, eatPose, frozenPose, heroPose, idle, laughPose, ostePose, touristPose, waitPose, type LaughStyle,
@@ -110,8 +110,6 @@ export class GameView {
   private cloths: Cloth[] = [];
   private pose = new Pose();
   private heroPh = 0;
-  private side = 0;
-  private dash = 0;
   private brake = 0;
   private bump = -1;
   private bumpSide = 1;
@@ -193,7 +191,7 @@ export class GameView {
     this.mode = 'run';
     this.modeT = 0;
     this.bump = -1;
-    this.side = this.dash = this.brake = 0;
+    this.brake = 0;
     this.censor.hide();
     this.fx.clear();
   }
@@ -468,7 +466,8 @@ export class GameView {
       if (row === undefined) return;
       this.propRows.set(ownerRow * 8 + this.propSlot, row);
       const P = this.store.pal;
-      P.copyWithin(row * 64, ownerRow * 64, ownerRow * 64 + 64);
+      const riga = PAL * 4;
+      P.copyWithin(row * riga, ownerRow * riga, (ownerRow + 1) * riga);
       this.palDirty = true;
     }
     this.propSlot++;
@@ -646,7 +645,7 @@ export class GameView {
       yaw += (TAVOLA.yaw - yaw) * gira;
       if (T < 0.62) {
         this.heroPh += dt * 13 * (1 - T);
-        heroPose(p, this.heroRest, { ph: this.heroPh, t: time, lost, side: 0, dash: 0, brake: 0, vx: 0, bump: -1, bumpSide: 1 });
+        heroPose(p, this.heroRest, { ph: this.heroPh, t: time, lost, brake: 0, vx: 0, bump: -1, bumpSide: 1 });
       } else eatPose(p, this.heroRest, T - 0.35, lost);
     } else if (this.mode === 'title') {
       yaw += Math.PI;
@@ -654,22 +653,19 @@ export class GameView {
       waitPose(p, this.heroRest, time);
     } else {
       const go = (v: number, on: boolean, k: number): number => v + ((on ? 1 : 0) - v) * Math.min(1, dt * k);
-      this.side = go(this.side, sim.side > 0.06, 22);
-      this.dash = go(this.dash, sim.dash > 0, 16);
       this.brake = go(this.brake, sim.brake > 0, 20);
       const stride = lost >= 5 ? 1.35 : lost >= 4 ? 1.6 : lost >= 3 ? 1.9 : 2.25;
       const before = this.heroPh;
-      const pace = this.side > 0.5 ? 1.25 : 1;
-      this.heroPh += ((sim.v * dt * Math.PI * 2) / stride) * pace * (1 - this.brake * 0.6);
+      this.heroPh += ((sim.v * dt * Math.PI * 2) / stride) * (1 - this.brake * 0.6);
       if (Math.floor(before / Math.PI + 0.5) !== Math.floor(this.heroPh / Math.PI + 0.5)) {
         this.onStep?.(Math.floor(this.heroPh / Math.PI + 0.5) & 1, lost >= 4);
-        if (sim.dash > 0 || sim.brake > 0) {
+        if (sim.brake > 0) {
           this.fx.emit(FX.puff, this.hero.x, 0.08, this.hero.z, { life: 0.45, s: 0.14, ds: 0.7, vy: 0.5, color: 0xe8dcc6 });
         }
       }
       if (this.bump >= 0) this.bump += dt;
       heroPose(p, this.heroRest, {
-        ph: this.heroPh, t: time, lost, side: this.side, dash: this.dash, brake: this.brake, vx: sim.vx, bump: this.bump, bumpSide: this.bumpSide,
+        ph: this.heroPh, t: time, lost, brake: this.brake, vx: sim.vx, bump: this.bump, bumpSide: this.bumpSide,
       });
     }
     solve(p, this.heroRest, this.hero.x, 0, this.hero.z, yaw, 1, this.store.data, this.store.rowOffset(HERO));

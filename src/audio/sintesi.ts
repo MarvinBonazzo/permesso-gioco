@@ -438,8 +438,8 @@ export function bucato(): Onda {
 export const SUONI = {
   corda74: () => corda(74), tuba: () => tuba(43), ancia: () => ancia(64), corda67: () => corda(67), corda81: () => corda(81, 0.9),
   passo0: () => passo(false, 0), passo1: () => passo(false, 1), passo2: () => passo(false, 2),
-  botta, sproing: () => sproing(), stoffa, tin: () => tin(84), su: () => fruscio(700, 2600, 0.2), via: () => fruscio(400, 1900, 0.5, 1),
-  fischio: () => coulisse(520, 1500, 0.34), frena: frenata, sonagli, mani: battimano, cassa: grancassa,
+  botta, sproing: () => sproing(), stoffa, tin: () => tin(84), su: () => fruscio(700, 2600, 0.2),
+  frena: frenata, sonagli, mani: battimano, cassa: grancassa,
   corda60: () => corda(60, 1.3), corda88: () => corda(88, 0.7), clarino67: () => clarino(67), clarino79: () => clarino(79, 0.6),
   nudo0: () => passo(true, 0), nudo1: () => passo(true, 1), nudo2: () => passo(true, 2), bucato, scatto,
   riso0: () => risata(150, 'a', 9, 0.165, 1), riso1: () => risata(270, 'a', 11, 0.14, 1.17), riso2: () => risata(330, 'i', 12, 0.12, 1.2, 1),

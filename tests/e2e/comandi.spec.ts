@@ -1,6 +1,7 @@
 import { apri, expect, test } from './base';
 
 const x = (page: any): Promise<number> => page.evaluate(() => window.permesso.sim.x as number);
+const passo = (page: any): Promise<{ v: number; x: number }> => page.evaluate(() => ({ v: window.permesso.sim.v, x: window.permesso.sim.x }));
 /** pista libera: niente turisti, così si provano solo i comandi */
 const libera = (page: any): Promise<void> => page.evaluate(() => {
   const g = window.permesso, passo = g.sim.step.bind(g.sim);
@@ -24,12 +25,15 @@ test('tastiera e mouse', async ({ page, isMobile, hasTouch }) => {
   await page.keyboard.up('ArrowLeft');
   expect(await x(page)).toBeLessThan(b - 0.8);
 
-  await page.keyboard.press('Space');
-  await page.waitForFunction(() => window.permesso.sim.side > 0, null, { timeout: 400 });
-  await page.waitForTimeout(700);
-  await page.keyboard.press('w');
-  await page.waitForFunction(() => window.permesso.sim.dash > 0, null, { timeout: 400 });
-  await page.waitForTimeout(900);
+  // clic, Spazio e W non fanno niente: né scatti né mosse per farsi più stretti
+  await page.waitForTimeout(250);
+  const prima = await passo(page);
+  await page.mouse.click(640, 500);
+  for (const k of ['Space', 'w', 'ArrowUp']) await page.keyboard.press(k);
+  await page.waitForTimeout(200);
+  const dopo = await passo(page);
+  expect(dopo.v).toBeCloseTo(prima.v, 2);
+  expect(dopo.x).toBeCloseTo(prima.x, 2);
   await page.keyboard.press('ArrowDown');
   await page.waitForFunction(() => window.permesso.sim.brake > 0, null, { timeout: 400 });
 
@@ -75,18 +79,20 @@ test('un dito solo', async ({ page, hasTouch, browserName }) => {
   expect(await x(page)).toBeLessThan(b - 0.5);
   await dito('su', 132, 700);
 
-  await page.touchscreen.tap(200, 640);
-  await page.waitForFunction(() => window.permesso.sim.side > 0, null, { timeout: 500 });
-  await page.waitForTimeout(800);
-
   const striscio = async (verso: number): Promise<void> => {
     await dito('giu', 200, 600);
     for (let i = 1; i <= 6; i++) { await dito('muovi', 200, 600 + verso * i * 22); await page.waitForTimeout(12); }
     await dito('su', 200, 600 + verso * 132);
   };
+  // un tocco o una strisciata in su non fanno niente
+  await page.waitForTimeout(450);
+  const prima = await passo(page);
+  await page.touchscreen.tap(200, 640);
   await striscio(-1);
-  await page.waitForFunction(() => window.permesso.sim.dash > 0, null, { timeout: 500 });
-  await page.waitForTimeout(1000);
+  await page.waitForTimeout(150);
+  const dopo = await passo(page);
+  expect(dopo.v).toBeCloseTo(prima.v, 2);
+  expect(dopo.x).toBeCloseTo(prima.x, 2);
   await striscio(1);
   await page.waitForFunction(() => window.permesso.sim.brake > 0, null, { timeout: 500 });
 

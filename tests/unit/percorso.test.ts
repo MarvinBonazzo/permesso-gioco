@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { generateCourse, touristBoxes, ownTau, type Box } from '../../src/game/course';
-import { LEVELS, LANE_HALF, COURSE_LEN } from '../../src/game/levels';
+import { generateCourse, passaggio, touristBoxes, ownTau, type Box } from '../../src/game/course';
+import { LEVELS, LANE_HALF, COURSE_LEN, PLAYER, PORTA } from '../../src/game/levels';
 import { Sim, emptyInput } from '../../src/game/sim';
 
 describe('percorso', () => {
@@ -16,7 +16,7 @@ describe('percorso', () => {
     expect(LEVELS[0].from).toBe(0);
     expect(LEVELS[5].to).toBe(COURSE_LEN);
     for (let i = 1; i < LEVELS.length; i++) expect(LEVELS[i].from).toBe(LEVELS[i - 1].to);
-    for (const l of LEVELS) expect(l.minGap).toBe(l.id <= 3 ? 1.0 : 0.7);
+    for (const l of LEVELS) expect(l.minGap).toBe(l.id <= 3 ? 1.0 : 0.85);
   });
 
   it('i turisti stanno in strada e i livelli hanno tutti almeno un’ondata', () => {
@@ -33,6 +33,23 @@ describe('percorso', () => {
       expect(c.laundry.map((l) => l.level)).toEqual([3, 4, 5, 6]);
     }
   });
+
+  it('nessuna fila è mai una parete: da vicino si vede sempre un passaggio più largo del protagonista', () => {
+    let file = 0;
+    for (let seed = 1; seed <= 60; seed++) {
+      for (const w of generateCourse(seed * 7919 + 31).waves) {
+        for (const t of w.tourists) {
+          for (let tau = PORTA.da; tau > -0.05; tau -= 0.03) {
+            file++;
+            // un filo di tolleranza: il generatore controlla ogni 0,05 s, qui si guarda anche in mezzo
+            if (passaggio(w.tourists, t.sc, tau) < PORTA.min - 0.06) throw new Error(`seme ${seed}, livello ${w.level}, ${w.pattern}: fila chiusa ${tau.toFixed(1)} s prima`);
+          }
+        }
+      }
+    }
+    expect(file).toBeGreaterThan(10000);
+    expect(PORTA.min).toBeGreaterThan(PLAYER.halfFront * 2 + 0.25);
+  }, 30000);
 
   it('sei urti e si perde', () => {
     const c = generateCourse(7);

@@ -289,11 +289,6 @@ export class GameAudio {
     this.fx('tin', 0.5, 2 ** (scala[Math.min(streak - 1, scala.length - 1)] / 12), 0.02);
     if (streak > 2) this.fx('tin', 0.3, 2 ** ((scala[Math.min(streak - 1, scala.length - 1)] + 7) / 12), 0.09);
   }
-  side(): void { this.fx('su', 0.55, 0.9 + Math.random() * 0.15); }
-  dash(): void {
-    this.fx('via', 0.8);
-    this.fx('fischio', 0.24);
-  }
   brake(): void { this.fx('frena', 0.4); }
   laundry(): void { this.fx('bucato', 0.75); }
   flash(): void { this.fx('scatto', 0.35, 0.9 + Math.random() * 0.3, 0, Math.random() * 1.4 - 0.7); }

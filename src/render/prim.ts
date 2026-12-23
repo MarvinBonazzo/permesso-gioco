@@ -10,6 +10,7 @@ export class PrimBuilder {
   private si: number[] = [];
   private sw: number[] = [];
   private idx: number[] = [];
+  private asp = 0;
   /** k = finezza: 1 da vicino, circa la metà per chi è lontano */
   constructor(private k = 1) {}
 
@@ -24,11 +25,28 @@ export class PrimBuilder {
       const shade = ao * (0.82 + 0.18 * Math.max(-1, Math.min(1, n.getY(i))));
       this.uv.push(slot, shade);
       this.si.push(bone, 0, 0, 0);
-      this.sw.push(1, 0, 0, 0);
+      this.sw.push(1, 0, this.asp, 0);
     }
     if (g.index) for (let i = 0; i < g.index.count; i++) this.idx.push(base + g.index.getX(i));
     else for (let i = 0; i < p.count; i++) this.idx.push(base + i);
     return this;
+  }
+  /** Da qui in poi le forme sono di un solo personaggio del guardaroba (0 = di tutti); `mezzo` = le lascia quando scende. */
+  solo(id: number, mezzo = false): this {
+    this.asp = id ? id + (mezzo ? 64 : 0) : 0;
+    return this;
+  }
+  /** Solido di rivoluzione: gonne, grembiuli, bottiglie. `pts` = [altezza, raggio] dal basso in alto. */
+  tornito(bone: number, slot: number, pts: [number, number][], seg = 18, c: V3 = [0, 0, 0], prof = 1, ao = 1): this {
+    seg = Math.max(7, Math.round(seg * this.k));
+    const g = new THREE.LatheGeometry(pts.map(([y, r]) => new THREE.Vector2(r, y)), seg);
+    return this.add(g, new THREE.Matrix4().compose(new THREE.Vector3(...c), new THREE.Quaternion(), new THREE.Vector3(1, 1, prof)), bone, slot, ao);
+  }
+  /** Anello sdraiato attorno al corpo; `s` lo schiaccia per seguire una testa o una pancia. */
+  anello(bone: number, slot: number, c: V3, R: number, r: number, s: V3 = [1, 1, 1], seg = 22, rot: V3 = [0, 0, 0]): this {
+    const g = new THREE.TorusGeometry(R, r, Math.max(5, Math.round(9 * this.k)), Math.max(8, Math.round(seg * this.k)));
+    g.rotateX(Math.PI / 2);
+    return this.add(g, new THREE.Matrix4().compose(new THREE.Vector3(...c), new THREE.Quaternion().setFromEuler(new THREE.Euler(...rot)), new THREE.Vector3(...s)), bone, slot);
   }
   ball(bone: number, slot: number, c: V3, r: V3 | number, seg = 14): this {
     const s = typeof r === 'number' ? [r, r, r] : r;
@@ -82,7 +100,7 @@ export class PrimBuilder {
         this.nor.push(0, Math.cos(t), Math.sin(t));
         this.uv.push(slot, 0.95);
         this.si.push(bone, 0, 0, 0);
-        this.sw.push(1, 0, 0, 0);
+        this.sw.push(1, 0, this.asp, 0);
       }
     }
     for (let i = 0; i < seg; i++) {

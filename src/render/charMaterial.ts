@@ -6,12 +6,16 @@ import * as THREE from 'three';
 import { NB } from './rig';
 
 export const MAX_ROWS = 96;
-export const PAL = 16;
+export const PAL = 22;
 
 /** Caselle della tavolozza di ogni personaggio. */
 export const SLOT = {
   skin: 0, top: 1, top2: 2, bottom: 3, shoes: 4, hair: 5, accA: 6, accB: 7,
   white: 8, black: 9, mouth: 10, metal: 11, blush: 12, hat: 13, accC: 14, accD: 15,
+  // solo per il protagonista: lente a specchio, montatura fluo, cresta (base e punte), cuoio lucido
+  lente: 16, fluo: 17, cresta: 18, punte: 19, cuoio: 20,
+  // non è un colore: nell'alfa c'è quale aspetto del guardaroba si vede
+  aspetto: 21,
 } as const;
 
 export class BoneStore {
@@ -39,6 +43,10 @@ export class BoneStore {
     this.pal[i + 2] = color & 255;
     this.pal[i + 3] = pattern * 16;
   }
+  /** Quale personaggio del guardaroba mostra questa riga; `aPiedi` nasconde monopattino, carrello e piedistallo. */
+  setAspetto(row: number, id: number, aPiedi = false): void {
+    this.pal[(row * PAL + SLOT.aspetto) * 4 + 3] = id + (aPiedi ? 128 : 0);
+  }
   flush(palette: boolean): void {
     this.tex.needsUpdate = true;
     if (palette) this.palTex.needsUpdate = true;
@@ -54,6 +62,7 @@ export interface LightRig {
 
 const SKIN_VERT = /* glsl */ `
 uniform sampler2D boneTex;
+uniform sampler2D palTex;
 attribute vec4 skinIndex;
 attribute vec4 skinWeight;
 attribute vec4 iInst; // riga, sole 0..1, lampo, altezza del terreno
@@ -61,6 +70,14 @@ void bone(int b, int row, out vec4 a, out vec4 c, out vec4 e){
   a = texelFetch(boneTex, ivec2(b*3, row), 0);
   c = texelFetch(boneTex, ivec2(b*3+1, row), 0);
   e = texelFetch(boneTex, ivec2(b*3+2, row), 0);
+}
+// i pezzi degli altri personaggi dello stesso guardaroba finiscono fuori dallo schermo
+bool altrui(){
+  float w = skinWeight.z;
+  if (w < 0.5) return false;
+  float ho = floor(texelFetch(palTex, ivec2(21, int(iInst.x + 0.5)), 0).a * 255.0 + 0.5);
+  float aPiedi = step(127.5, ho);
+  return abs(mod(w, 64.0) - mod(ho, 128.0)) > 0.5 || (w > 63.5 && aPiedi > 0.5);
 }
 void skin(out vec3 P, inout vec3 N){
   int row = int(iInst.x + 0.5);
@@ -79,7 +96,6 @@ void skin(out vec3 P, inout vec3 N){
 
 const VERT = /* glsl */ `
 ${SKIN_VERT}
-uniform sampler2D palTex;
 varying vec3 vN;
 varying vec3 vW;
 varying vec3 vRest;
@@ -97,7 +113,7 @@ void main(){
   vSlot = float(slot);
   vPal = texelFetch(palTex, ivec2(slot, row), 0);
   vPal2 = texelFetch(palTex, ivec2(slot == 1 ? 2 : slot == 3 ? 14 : slot, row), 0).rgb;
-  gl_Position = projectionMatrix * viewMatrix * vec4(P, 1.0);
+  gl_Position = altrui() ? vec4(0.0, 0.0, 2.0, 1.0) : projectionMatrix * viewMatrix * vec4(P, 1.0);
 }
 `;
 
@@ -136,6 +152,7 @@ void main(){
   if (!gl_FrontFacing) N = -N;
   vec3 V = normalize(cameraPosition - vW);
   vec3 base = pattern(vPal.rgb, vPal2);
+  float cuoio = step(abs(vSlot - 20.0), 0.5);
   float ndl = dot(N, sunDir);
   float lit = smoothstep(-0.12, 0.55, ndl) * vInst.y;
   float ao = vAo;
@@ -148,14 +165,30 @@ void main(){
   float fr = pow(1.0 - max(dot(N, V), 0.0), 3.0);
   col += fr * skyColor * 0.22 * ao;
   vec3 H = normalize(V + sunDir);
-  float gl = (vSlot > 7.5 && vSlot < 11.5) ? 1.0 : (vSlot > 3.5 && vSlot < 4.5 ? 0.35 : 0.08);
+  float gl = (vSlot > 7.5 && vSlot < 11.5) ? 1.0 : (vSlot > 3.5 && vSlot < 4.5 ? 0.35 : cuoio > 0.5 ? 0.3 : 0.08);
   col += gl * sunColor * 0.55 * pow(max(dot(N, H), 0.0), 60.0) * (0.35 + 0.65 * vInst.y);
+  col += cuoio * skyColor * 0.05 * pow(max(dot(reflect(-V, N), vec3(0.0, 1.0, 0.0)), 0.0), 2.0);
   col += vInst.z * vec3(1.0, 0.97, 0.9) * (0.35 + 0.65 * max(dot(N, V), 0.0));
   float d = distance(cameraPosition, vW);
   col = mix(col, fogColor, smoothstep(fogRange.x, fogRange.y, d) * 0.85);
   gl_FragColor = vec4(col, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
+  if (vSlot > 15.5 && vSlot < 19.5) {
+    // occhiali e cresta: colori accesi, saltano la curva da pellicola che li renderebbe pastello
+    vec3 c = pow(vPal.rgb, vec3(0.4545));
+    float luce = (0.6 + 0.34 * lit + 0.06 * N.y) * mix(1.0, ao, 0.7);
+    if (vSlot < 16.5) {
+      // lente a specchio: arancio in alto, fucsia e blu verso il basso, con due riflessi obliqui
+      float k = clamp((vRest.y - 1.41) / 0.13 + N.y * 0.25, 0.0, 1.0);
+      c = mix(mix(vec3(0.16, 0.08, 0.95), vec3(1.0, 0.08, 0.5), smoothstep(0.0, 0.45, k)), vec3(1.0, 0.62, 0.0), smoothstep(0.45, 1.0, k));
+      float o = vRest.x - (vRest.y - 1.47) * 0.75;
+      c = mix(c, vec3(1.0, 0.97, 0.88), 0.72 * (1.0 - smoothstep(0.012, 0.015, abs(o - 0.118))) + 0.6 * (1.0 - smoothstep(0.004, 0.007, abs(o - 0.092))));
+      luce = max(luce, 0.86);
+    } else if (vSlot < 17.5) luce = max(luce, 0.9);
+    c = c * luce + pow(max(dot(N, H), 0.0), 50.0) * 0.35 * vInst.y;
+    gl_FragColor.rgb = c + vInst.z * vec3(1.0, 0.97, 0.9) * 0.8;
+  }
 }
 `;
 
@@ -169,7 +202,7 @@ void main(){
   float h = max(P.y - iInst.w, 0.0);
   vec3 q = vec3(P.x - sunDir.x / sunDir.y * h, iInst.w + 0.014, P.z - sunDir.z / sunDir.y * h);
   vA = iInst.y;
-  gl_Position = projectionMatrix * viewMatrix * vec4(q, 1.0);
+  gl_Position = altrui() ? vec4(0.0, 0.0, 2.0, 1.0) : projectionMatrix * viewMatrix * vec4(q, 1.0);
 }
 `;
 const SHADOW_FRAG = /* glsl */ `

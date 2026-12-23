@@ -63,10 +63,6 @@ button:focus-visible { outline: 3px solid var(--ocra); outline-offset: 3px; }
 .tondo .s { fill: var(--carta); stroke: var(--inchiostro); stroke-width: 7; stroke-linejoin: round; paint-order: stroke fill; }
 .tondo .l { fill: none; stroke: var(--carta); stroke-width: 4.5; stroke-linecap: round; filter: drop-shadow(0 0 1.5px var(--inchiostro)) drop-shadow(0 0 1.5px var(--inchiostro)); }
 
-.fianco { position: absolute; left: 50%; bottom: calc(var(--sab) + 14px); width: calc(var(--u) * 6); height: 6px; margin-left: calc(var(--u) * -3); border-radius: 3px; background: rgba(28,16,11,.45); overflow: hidden; opacity: 0; transition: opacity .15s; }
-.fianco.on { opacity: 1; }
-.fianco i { display: block; height: 100%; width: 100%; background: var(--carta); transform-origin: 0 50%; }
-
 /* cartello di livello */
 .cartello { position: absolute; left: 0; right: 0; top: 17%; text-align: center; padding: 0 18px; visibility: hidden; }
 .cartello.on { visibility: visible; }

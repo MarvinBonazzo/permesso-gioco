@@ -58,7 +58,7 @@ const jobs = views.split(',').map(async (vn) => {
         if (sc.startsWith('perso')) {
           const at = /^perso([\d.]+)?/.exec(sc)[1], dove = +(/@(\d+)/.exec(sc)?.[1] ?? 130);
           run(() => g.sim.s >= dove);
-          g.bot = { think: (sim) => { let b = null, d = 1e9; for (const t of sim.tourists) { const q = t.s - sim.s; if (q > 0 && q < d) { d = q; b = t.x; } } return { target: b, dir: 0, side: false, dash: false, brake: false }; } };
+          g.bot = { think: (sim) => { let b = null, d = 1e9; for (const t of sim.tourists) { const q = t.s - sim.s; if (q > 0 && q < d) { d = q; b = t.x; } } return { target: b, dir: 0, brake: false }; } };
           run(() => g.state === 'lost');
           const T = at ? +at : 2.6;
           for (let t = 0; t < T; t += 1 / 60) g.tick(1 / 60, false);

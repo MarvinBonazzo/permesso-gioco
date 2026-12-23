@@ -160,7 +160,6 @@ export function touristPose(p: Pose, rest: Rest, i: TouristPoseInput): void {
   ground(p, rest, g.hop * Math.abs(sin(i.ph)) * (1 - i.still));
 }
 const tmp = new Pose();
-const tmp2 = new Pose();
 
 export function idle(p: Pose, t: number): void {
   const b = sin(t * 2.1);
@@ -280,8 +279,6 @@ export interface HeroPoseInput {
   /** vestiti persi: 0..6 */
   lost: number;
   /** 0..1 */
-  side: number;
-  dash: number;
   brake: number;
   vx: number;
   /** secondi dall'ultimo urto, o -1 */
@@ -297,8 +294,8 @@ export function heroPose(p: Pose, rest: Rest, i: HeroPoseInput): void {
   if (n >= 3) { g.amp = 0.86; g.hop = 0.12; }
   if (n >= 4) { g.tip = 0.35; g.knee = 1.75; g.hop = 0.17; g.amp = 0.8; g.squash = 0.1; }
   if (n >= 5) { g.pinch = 0.2; g.amp = 0.66; g.knee = 1.35; g.tip = 0.28; g.sway = 0.17; g.lean = 0.2; g.hop = 0.1; }
-  g.amp *= 1 + i.dash * 0.2 - i.brake * 0.5;
-  g.lean += i.dash * 0.3 - i.brake * 0.42;
+  g.amp *= 1 - i.brake * 0.5;
+  g.lean -= i.brake * 0.42;
   gait(p, i.ph, g);
   const s = sin(i.ph);
 
@@ -326,13 +323,6 @@ export function heroPose(p: Pose, rest: Rest, i: HeroPoseInput): void {
     p.add(B.head, -0.05, sin(i.t * 6.5) * 0.5, 0);
   }
 
-  if (i.dash > 0) {
-    tmp.copy(p);
-    tmp.rot(B.armL, 1.1, 0, 0.35).rot(B.armR, 1.1, 0, -0.35).rot(B.foreL, -0.2).rot(B.foreR, -0.2);
-    if (n < 3) p.blendBones(tmp, i.dash * 0.85, [B.armL, B.armR, B.foreL, B.foreR]);
-    p.d[B.root * 9 + 8] *= 1 + 0.14 * i.dash;
-    p.d[B.root * 9 + 7] *= 1 - 0.07 * i.dash;
-  }
   if (i.brake > 0) {
     const w = sin(i.t * 34) * 0.35;
     tmp.copy(p);
@@ -341,26 +331,8 @@ export function heroPose(p: Pose, rest: Rest, i: HeroPoseInput): void {
     tmp.rot(B.legR, -0.45).rot(B.shinR, 0.2).rot(B.footR, 0);
     p.blendBones(tmp, i.brake, n < 3 ? [5, 6, 8, 9, 11, 12, 13, 14, 15, 16] : [11, 12, 13, 14, 15, 16]);
   }
-  if (i.side > 0) {
-    // di fianco: pancia in dentro, braccia in alto, faccia avanti
-    const k = i.side;
-    tmp2.reset();
-    const q = sin(i.ph);
-    tmp2.rot(B.legL, -0.1, 0, 0.34 + q * 0.26).rot(B.legR, -0.1, 0, -0.34 + q * 0.26);
-    tmp2.rot(B.shinL, 0.25 + 0.2 * max(0, q)).rot(B.shinR, 0.25 + 0.2 * max(0, -q));
-    tmp2.rot(B.footL, 0.25).rot(B.footR, 0.25);
-    if (n >= 5) {
-      tmp2.rot(B.armL, -0.45, 0, -0.2).rot(B.foreL, -0.7, -0.8, 0).rot(B.armR, -0.45, 0, 0.2).rot(B.foreR, -0.7, 0.8, 0);
-    } else tmp2.rot(B.armL, -2.9, 0, 0.12).rot(B.armR, -2.9, 0, -0.12).rot(B.foreL, -0.25).rot(B.foreR, -0.25);
-    tmp2.scale(B.belly, 0.9, 1.12, 0.55).scale(B.root, 0.96, 1.06, 0.86);
-    tmp2.rot(B.chest, -0.1, 0, 0);
-    tmp2.rot(B.head, 0, 1.25, 0);
-    p.blend(tmp2, k);
-    p.add(B.root, 0, -1.4 * k, 0);
-  }
-
   const lean = Math.max(-0.34, Math.min(0.34, i.vx * 0.075));
-  p.add(B.root, 0, i.side > 0 ? 0 : -lean * 0.9, -lean);
+  p.add(B.root, 0, -lean * 0.9, -lean);
   p.add(B.head, 0, 0, lean * 0.6);
 
   if (i.bump >= 0 && i.bump < 0.9) {
@@ -379,7 +351,7 @@ export function heroPose(p: Pose, rest: Rest, i: HeroPoseInput): void {
   } else if (n >= 3) {
     p.scale(B.mouth, 0.9, 1.6 + 0.5 * sin(i.t * 7), 1);
   }
-  ground(p, rest, g.hop * sin(i.ph) ** 2 * (1 - i.side * 0.6) * (1 - i.brake));
+  ground(p, rest, g.hop * sin(i.ph) ** 2 * (1 - i.brake));
 }
 
 /** Impietrito: braccia rigide, occhi sbarrati, un tremito. t = secondi dall'inizio della scena. */

@@ -41,8 +41,6 @@ export interface HumanSkill {
   /** intervallo medio fra due distrazioni e loro durata (s) */
   lapseEvery: number;
   lapseTime: number;
-  /** probabilità di mettersi di fianco quando serve */
-  side: number;
   /** probabilità di leggere sguardo e spalle quando non ci sono segni */
   gaze: number;
   /** margine che cerca di tenere (m) */
@@ -52,11 +50,11 @@ export interface HumanSkill {
 export const SKILLS: Record<'medio' | 'bravo', HumanSkill> = {
   medio: {
     reaction: 0.28, noise: 0.1, tick: 0.14, look: 1.5, lat: 2.7,
-    lapseEvery: 6.5, lapseTime: 0.65, side: 0.25, gaze: 0.35, margin: 0.1,
+    lapseEvery: 6.5, lapseTime: 0.65, gaze: 0.35, margin: 0.1,
   },
   bravo: {
     reaction: 0.2, noise: 0.035, tick: 0.07, look: 2.5, lat: 3.9,
-    lapseEvery: 30, lapseTime: 0.35, side: 0.85, gaze: 0.8, margin: 0.1,
+    lapseEvery: 30, lapseTime: 0.35, gaze: 0.8, margin: 0.1,
   },
 };
 
@@ -147,7 +145,7 @@ export class HumanBot implements Bot {
     const k = this.skill;
     this.look(sim);
     const inp = this.inp;
-    inp.side = inp.dash = inp.brake = false;
+    inp.brake = false;
     if (sim.t >= this.nextLapse) {
       this.lapseUntil = sim.t + k.lapseTime * this.rng.range(0.6, 1.4);
       this.nextLapse = sim.t + k.lapseEvery * this.rng.range(0.5, 1.5);
@@ -179,7 +177,6 @@ export class HumanBot implements Bot {
     const cost = this.cost;
     cost.fill(0);
     const half = PLAYER.halfFront;
-    let tight = Infinity;
     for (const o of snap.list) {
       const tc = (o.s - o.w * age - sim.s) / Math.max(0.5, sim.v + o.w);
       if (tc < -0.15 || tc > k.look + 0.1) continue;
@@ -196,10 +193,6 @@ export class HumanBot implements Bot {
           if (d < 0) cost[i * NX + j] += 60 + -d * 40;
           else if (d < k.margin) cost[i * NX + j] += 6 * (1 - d / k.margin);
         }
-      }
-      if (tc < 0.42 && tc > 0.02) {
-        const c = Math.abs(sim.x - x) - r;
-        if (c > -0.14 && c < tight) tight = c;
       }
     }
     // programmazione dinamica all'indietro
@@ -232,7 +225,6 @@ export class HumanBot implements Bot {
     for (let i = 0; i < Math.min(steps, 3); i++) j = clamp(j + choice[i * NX + j], 0, NX - 1);
     this.aim = -LANE_HALF + j * DX;
     this.noise = this.noise * 0.6 + this.rng.gauss() * k.noise * 0.8;
-    if (tight < 0.12 && sim.side <= 0 && sim.sideCd <= 0 && this.rng.chance(k.side)) this.inp.side = true;
   }
 }
 

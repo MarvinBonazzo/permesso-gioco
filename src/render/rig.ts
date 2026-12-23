@@ -9,16 +9,16 @@ export const BONES = [
   'root', 'hips', 'spine', 'chest', 'head',
   'armL', 'foreL', 'handL', 'armR', 'foreR', 'handR',
   'legL', 'shinL', 'footL', 'legR', 'shinR', 'footR',
-  'eyes', 'mouth', 'brows', 'belly', 'prop', 'prop2', 'hat',
+  'eyes', 'mouth', 'brows', 'belly', 'prop', 'prop2', 'hat', 'lenti',
 ] as const;
 export const NB = BONES.length;
 export const B = {
   root: 0, hips: 1, spine: 2, chest: 3, head: 4,
   armL: 5, foreL: 6, handL: 7, armR: 8, foreR: 9, handR: 10,
   legL: 11, shinL: 12, footL: 13, legR: 14, shinR: 15, footR: 16,
-  eyes: 17, mouth: 18, brows: 19, belly: 20, prop: 21, prop2: 22, hat: 23,
+  eyes: 17, mouth: 18, brows: 19, belly: 20, prop: 21, prop2: 22, hat: 23, lenti: 24,
 } as const;
-export const PARENT = [-1, 0, 1, 2, 3, 3, 5, 6, 3, 8, 9, 1, 11, 12, 1, 14, 15, 4, 4, 4, 2, 10, 7, 4];
+export const PARENT = [-1, 0, 1, 2, 3, 3, 5, 6, 3, 8, 9, 1, 11, 12, 1, 14, 15, 4, 4, 4, 2, 10, 7, 4, 4];
 
 export type Rest = Float32Array;
 
@@ -44,6 +44,7 @@ export function defaultRest(): Rest {
   set(B.prop, -0.235, 0.6, 0.02);
   set(B.prop2, 0.235, 0.6, 0.02);
   set(B.hat, 0, 1.62, 0);
+  set(B.lenti, 0, 1.49, 0.2);
   return r;
 }
 

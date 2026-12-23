@@ -1,7 +1,7 @@
 /** Direttore d'orchestra: stati, tempo, eventi della simulazione, camera e schermate. */
 import * as THREE from 'three';
 import { generateCourse, type Course } from './game/course';
-import { COURSE_LEN, GARMENTS, LEVELS, PLAYER } from './game/levels';
+import { COURSE_LEN, GARMENTS, LEVELS } from './game/levels';
 import { Sim, STEP, type SimEvent, type SimOptions } from './game/sim';
 import { makeBot, type Bot, type BotKind } from './game/bots';
 import './render/look';
@@ -329,12 +329,6 @@ export class App {
         this.say(e.garment ? TESTI.panni : TESTI.panniPieni, 1.4);
         break;
       }
-      case 'side': this.audio.side(); break;
-      case 'dash':
-        this.cam.kick = 1;
-        this.audio.dash();
-        if (!this.ui.talking && Math.random() < 0.35) this.say(TESTI.scatto, 1);
-        break;
       case 'brake':
         this.audio.brake();
         if (!this.ui.talking && Math.random() < 0.35) this.say(TESTI.freno, 1);
@@ -466,7 +460,6 @@ export class App {
     // interfaccia
     if (this.state === 'run' || this.state === 'lost') {
       this.ui.setMeters(COURSE_LEN - sim.s);
-      this.ui.setSide(sim.side / PLAYER.sideTime, sim.sideCd / PLAYER.sideCd);
     }
     this.v.copy(view.headTop).project(this.cam.cam);
     this.ui.updateBubble(real, (this.v.x * 0.5 + 0.5) * innerWidth, (-this.v.y * 0.5 + 0.5) * innerHeight);

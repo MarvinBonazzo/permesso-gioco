@@ -76,7 +76,7 @@ test('il mosaico copre sempre', async ({ page }, info) => {
       while (g.sim.s < dove && n++ < 60000) g.tick(1 / 60, false);
       // vicino all'arrivo non c'è posto per sei urti: ci si arriva già in mutande
       if (dove > 500) { g.sim.worn = 1; view.reset(1); }
-      g.bot = { think: (sim: any) => { let x = null, d = 1e9; for (const t of sim.tourists) { const q = t.s - sim.s; if (q > 0 && q < d) { d = q; x = t.x; } } return { target: x, dir: 0, side: false, dash: false, brake: false }; } };
+      g.bot = { think: (sim: any) => { let x = null, d = 1e9; for (const t of sim.tourists) { const q = t.s - sim.s; if (q > 0 && q < d) { d = q; x = t.x; } } return { target: x, dir: 0, brake: false }; } };
       while (g.state === 'run' && n++ < 90000) g.tick(1 / 60, false);
       if (g.state !== 'lost') { fuori.push(`${dove} m: non ha perso`); continue; }
       // dal primo istante a sette secondi, ogni fotogramma
