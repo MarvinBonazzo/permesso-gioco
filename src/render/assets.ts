@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { KINDS, type Kind } from '../game/course';
 import { GARMENTS, type Garment } from '../game/levels';
 import { SLOT as S } from './charMaterial';
-import { greyHero, greyTourist, type CharAsset, type HeroAsset } from './greybox';
+import { greyHero, greyOste, greyTourist, type CharAsset, type HeroAsset } from './greybox';
 import { PrimBuilder } from './prim';
 
 export type PropId = 'trolley' | 'stick' | 'phone' | 'ombrello' | 'piccione' | 'panino' | 'banchino' | 'filo';
@@ -11,6 +11,7 @@ export type PropId = 'trolley' | 'stick' | 'phone' | 'ombrello' | 'piccione' | '
 export interface CastAssets {
   tourists: Record<Kind, CharAsset>;
   hero: HeroAsset;
+  oste: CharAsset;
   /** oggetti rigidi, legati all'osso 0 */
   props: Partial<Record<PropId, THREE.BufferGeometry>>;
   /** vestiti in volo, centrati nell'origine */
@@ -61,6 +62,6 @@ export function greyFlying(): Record<Garment, THREE.BufferGeometry> {
 export function greyCast(): CastAssets {
   const tourists = {} as Record<Kind, CharAsset>;
   for (const k of KINDS) tourists[k] = greyTourist(k);
-  return { tourists, hero: greyHero(), props: greyProps(), flying: greyFlying() };
+  return { tourists, hero: greyHero(), oste: greyOste(), props: greyProps(), flying: greyFlying() };
 }
 export { GARMENTS };

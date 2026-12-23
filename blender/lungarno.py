@@ -158,6 +158,8 @@ def colonna(x, z, r=.3):
 def pilastro(x0, x1, z0, z1, h, lati='frbl'):       # f = sud, b = nord, r = est, l = ovest
     d = dict(f=((x0, z1), (x1, z1)), b=((x1, z0), (x0, z0)), r=((x1, z1), (x1, z0)), l=((x0, z0), (x0, z1)))
     for c in lati: muro(Q, *d[c], 0, h, 'conci')
+def lato_x(x, verso, z0, z1, y0, h, zona, n, m):     # parete a x costante che guarda verso +x o -x
+    a, b = (z1, z0) if verso > 0 else (z0, z1); griglia_q(Q, (x, y0, a), (0, 0, b - a), (0, h, 0), zona, n, m)
 for s in (-1, 1):
     mx = lambda a, b: (min(s * a, s * b), max(s * a, s * b)); den, fuo = ('l', 'r') if s > 0 else ('r', 'l')
     pilastro(*mx(7.55, 9.55), -2.0, BUCO, 7.2, 'b' + den + fuo); pilastro(*mx(7.55, 9.55), ZF, -6.2, 7.2, 'f' + den + fuo); pilastro(*mx(14.49, 16.15), -1.9, BUCO, 7.2, 'b'); pilastro(*mx(14.49, 16.15), ZF, -6.3, 7.2, 'f')
@@ -170,9 +172,9 @@ for s in (-1, 1):
     # trabeazione che regge la volta, soffitto delle campate laterali, architrave fra i pilastri
     x = s * 2.75; zz = np.linspace(BUCO, ZF, 6)
     for z0, z1 in zip(zz, zz[1:]): q = [(x, YB, z0), (x, YB, z1), (x, YV, z1), (x, YV, z0)]; Q.quad(*(q if s < 0 else [q[1], q[0], q[3], q[2]]), 'trave_p')
-    a, b = mx(2.75, 3.55); griglia_q(Q, (a, YB, -6.95), (b - a, 0, 0), (0, 0, 6.0), 'intonaco', 1, 6); x = s * 3.55; griglia_q(Q, (x, YB, -6.95), (0, 0, 6.0), (0, 1.2, 0), 'intonaco', 6, 1)
+    a, b = mx(2.75, 3.55); griglia_q(Q, (a, YB, -6.95), (b - a, 0, 0), (0, 0, 6.0), 'intonaco', 1, 6); lato_x(s * 3.55, s, -6.95, -.95, YB, 1.2, 'intonaco', 6, 1)
     a, b = mx(3.55, 7.55); griglia_q(Q, (a, 6.25, -6.95), (b - a, 0, 0), (0, 0, 6.0), 'volta', 2, 3); a, b = mx(7.55, 9.55); griglia_q(Q, (a, YB, -6.2), (b - a, 0, 0), (0, 0, 4.2), 'intonaco', 2, 4)
-    for x in (7.55, 9.55): griglia_q(Q, (s * x, YB, -6.2), (0, 0, 4.2), (0, 2.1, 0), 'intonaco', 4, 2)
+    lato_x(s * 7.55, -s, -6.2, -2., YB, 2.1, 'intonaco', 4, 2); lato_x(s * 9.55, s, -6.2, -2., YB, 2.1, 'intonaco', 4, 2)
     a, b = mx(9.55, 14.49); botte(Q, 'z', BUCO, ZF, (a + b) / 2, 2.47, 7.2, 'conci', 'volta', pannelli=2, piedi=7.19); muro(Q, (a, ZF), (b, ZF), 0, 9.7, 'intonaco', (1.7, 1.6)); a, b = mx(2.75, 7.55); muro(Q, (a, ZF), (b, ZF), 0, 6.3, 'intonaco', (1.6, 1.6))
     x = s * 14.49; A = (x, 0, ZF) if s > 0 else (x, 0, BUCO); parete_arco(Q, A, (0, 0, 1 if s > 0 else -1), BUCO - ZF, 9.8, 1.7 if s > 0 else 1.6, 6.1 if s > 0 else 6.0, 7.2, 'conci')
     Q.tubo([(s * 9.5, 7.3, -.6), (s * 14.5, 7.3, -.6)], .03, 'ghisa', 4)

@@ -21,6 +21,8 @@ export class GameCamera {
   /** scena di sconfitta: 0 = gioco, 1 = davanti al protagonista */
   front = 0;
   frontSpin = 0;
+  /** da che parte gira: mai contro il muro più vicino */
+  private giro = 1;
   pull = 0;
   /** passaggio coperto: camera più bassa e vicina */
   tunnel = 0;
@@ -29,6 +31,12 @@ export class GameCamera {
   viewX = 0;
   /** schermata iniziale: 1 = vicino al protagonista, con la Cupola alle sue spalle */
   intro = 0;
+  /** scena di vittoria: 0 = gioco, 1 = davanti al banchino */
+  festa = 0;
+  festaSpin = 0;
+  /** quanto si sposta l'immagine per lasciare posto alle scritte: +x verso destra, +y verso l'alto (frazione di schermo) */
+  spostaX = 0;
+  spostaY = 0;
 
   resize(w: number, h: number): void {
     this.aspect = w / Math.max(1, h);
@@ -43,6 +51,13 @@ export class GameCamera {
     const p = this.cam.position;
     const lim = 1.95 + 9 * THREE.MathUtils.smoothstep(p.z, 0.35, 2.4);
     p.x = THREE.MathUtils.clamp(p.x, -lim, lim);
+  }
+
+  /** Sul Lungarno la camera della sconfitta non deve finire dentro al banchino. */
+  lungarno = false;
+  private banco(): void {
+    const p = this.cam.position;
+    if (this.lungarno && p.x > 24.6 && p.x < 31 && p.z > 8.6) p.z = 8.6;
   }
 
   /** (px, pz) protagonista, yaw direzione di marcia, roadX = scostamento del protagonista dalla mezzeria */
@@ -89,19 +104,20 @@ export class GameCamera {
 
     if (this.intro > 0) {
       const k = this.intro;
-      const D = portrait ? 4.6 : 4.2;
-      const side = portrait ? 0 : 0.0;
-      c.position.lerp(new THREE.Vector3(px + bx * D + rx * side, 1.5, pz + bz * D + rz * side), k);
+      const D = portrait ? 5.4 : 4.3;
+      c.position.lerp(new THREE.Vector3(px + bx * D, 1.5, pz + bz * D), k);
       const up = portrait ? 0.16 : 0.1;
       c.rotation.set(THREE.MathUtils.lerp(-pitch, up, k), yaw, 0, 'YXZ');
-      c.fov = THREE.MathUtils.lerp(c.fov, portrait ? 56 : 46, k);
+      c.fov = THREE.MathUtils.lerp(c.fov, portrait ? 61 : 47, k);
     }
 
     if (this.front > 0) {
       // giro davanti al protagonista
       const k = this.front;
-      const a = yaw + Math.PI * k + this.frontSpin;
-      const D = THREE.MathUtils.lerp(dist, portrait ? 5.6 : 4.6, k) + this.pull;
+      if (k < 0.02) this.giro = roadX > 0 ? -1 : 1;
+      const a = yaw + this.giro * Math.PI * k + this.frontSpin;
+      // a metà giro si stringe, così resta dentro la strada
+      const D = THREE.MathUtils.lerp(dist, portrait ? 5.6 : 4.6, k) * (1 - 0.42 * Math.sin(Math.PI * k)) + this.pull;
       const H = THREE.MathUtils.lerp(height, 1.75, k) + this.pull * 0.4;
       const look = THREE.MathUtils.lerp(0, portrait ? 1.0 : 0.95, k);
       const fx = px + Math.sin(a) * D;
@@ -117,6 +133,21 @@ export class GameCamera {
       const q = new THREE.Quaternion().setFromRotationMatrix(m);
       c.quaternion.slerp(q, Math.min(1, k * 1.8));
     }
+    if (this.front > 0) this.banco();
+    if (this.festa > 0) {
+      // da nord-est: lui davanti, il banchino dietro, Ponte Vecchio in fondo
+      const k = this.festa;
+      const a = (portrait ? 1.24 : 1.13) + this.festaSpin;
+      const D = portrait ? 5.9 : 5.3;
+      const mira = new THREE.Vector3(px, portrait ? 1.12 : 1.05, pz);
+      const dove = new THREE.Vector3(px + Math.sin(a) * D, 1.55, pz - Math.cos(a) * D);
+      c.position.lerp(dove, k);
+      c.fov = THREE.MathUtils.lerp(c.fov, portrait ? 56 : 44, k);
+      const q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(c.position, mira, new THREE.Vector3(0, 1, 0)));
+      c.quaternion.slerp(q, Math.min(1, k * 1.5));
+    }
+    if (this.spostaX || this.spostaY) c.setViewOffset(1000 * this.aspect, 1000, -this.spostaX * 1000 * this.aspect, this.spostaY * 1000, 1000 * this.aspect, 1000);
+    else if (c.view) c.clearViewOffset();
     c.updateProjectionMatrix();
     this.shake = Math.max(0, this.shake - dt * 2.6);
     this.kick += (0 - this.kick) * Math.min(1, dt * 5);

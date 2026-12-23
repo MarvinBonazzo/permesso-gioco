@@ -47,6 +47,18 @@ export function dressTourist(store: BoneStore, row: number, kind: Kind, seed: nu
   return r.range(0.94, 1.1);
 }
 
+export function dressOste(store: BoneStore, row: number): void {
+  base(store, row);
+  store.setColor(row, S.skin, 0xe6ad86);
+  store.setColor(row, S.blush, 0xd97f66);
+  store.setColor(row, S.hair, 0x8d8a86);
+  store.setColor(row, S.top, 0xf6f3ea);
+  store.setColor(row, S.top2, 0xf6f3ea);
+  store.setColor(row, S.bottom, 0x3a4a63);
+  store.setColor(row, S.accA, 0x8e1f1c);
+  store.setColor(row, S.shoes, 0xf1efe8);
+}
+
 export function dressHero(store: BoneStore, row: number): void {
   base(store, row);
   store.setColor(row, S.skin, 0xe9b48c);

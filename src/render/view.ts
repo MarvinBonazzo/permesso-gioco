@@ -10,9 +10,9 @@ import type { Sim, Tourist } from '../game/sim';
 import { BoneStore, CharMaterials, CharMesh, MAX_ROWS } from './charMaterial';
 import { B, NB, Pose, lastBonePoint, lastBonePos, solve } from './rig';
 import {
-  clapPose, ease, eatPose, frozenPose, heroPose, idle, laughPose, touristPose, waitPose, type LaughStyle,
+  clapPose, ease, eatPose, frozenPose, heroPose, idle, laughPose, ostePose, touristPose, waitPose, type LaughStyle,
 } from './anim';
-import { dressHero, dressTourist } from './cast';
+import { dressHero, dressOste, dressTourist } from './cast';
 import { frameAt, toWorld, cameraYaw, SWAP_S, type Frame, type WorldId } from './path';
 import type { CastAssets, PropId } from './assets';
 import type { City } from './cityApi';
@@ -21,7 +21,16 @@ import { Censor, FX, Particles } from './fx';
 import type { GameCamera } from './camera';
 
 const HERO = 0;
+const OSTE = 11;
 const STRIDE = 1.25;
+/** dove si mangia: davanti allo spigolo del banchino, al sole */
+export const TAVOLA = { x: 30.6, z: 9.25, yaw: Math.PI - 1.16 };
+const BANCO = { x: 27.75, z: 11.15 };
+/** posti di chi applaude: (verso destra, verso il fondo) visti dalla camera della vittoria */
+const PLATEA: readonly [number, number][] = [
+  [1.15, 0.7], [-2.35, 0.75], [1.95, 0.1], [1.55, 1.95], [2.5, 1.2], [-2.05, -0.35], [2.2, 2.95], [3.05, 0.1], [3.4, 1.95], [-2.85, -0.45],
+  [3.15, 3.2], [4.1, 0.9], [4.05, 2.9], [2.9, 4.2], [4.9, 1.9], [4.0, 4.3],
+];
 
 interface Actor {
   row: number;
@@ -87,6 +96,8 @@ export class GameView {
   private heroBody: CharMesh;
   private heroParts = {} as Record<Garment, CharMesh>;
   private props = {} as Record<PropId, CharMesh>;
+  private oste: CharMesh;
+  private osteRest;
   private fly = {} as Record<Garment, CharMesh>;
   private actors = new Map<number, Actor>();
   private free: number[] = [];
@@ -144,8 +155,12 @@ export class GameView {
       this.props[id as PropId] = m;
       s.add(m.shadow, m.mesh);
     }
+    this.oste = new CharMesh(cast.oste.geo, this.mats, 1);
+    this.osteRest = cast.oste.rest;
+    s.add(this.oste.shadow, this.oste.mesh);
     s.add(this.marks.mesh, this.fx.mesh, this.censor.mesh);
     dressHero(this.store, HERO);
+    dressOste(this.store, OSTE);
     this.reset();
   }
 
@@ -231,7 +246,7 @@ export class GameView {
     const near = sim.tourists
       .filter((q) => Math.abs(q.s - sim.s) < 40)
       .sort((a, b) => Math.abs(a.s - sim.s) - Math.abs(b.s - sim.s));
-    const want = Math.max(11, Math.min(this.crowdMax, 20));
+    const want = laugh ? Math.max(11, Math.min(this.crowdMax, 20)) : PLATEA.length;
     const list: { kind: Kind; seed: number; x: number; z: number; garment: Garment | null; row: number; size: number }[] = [];
     for (const q of near.slice(0, want)) {
       const a = this.actor(q.def);
@@ -261,14 +276,22 @@ export class GameView {
     this.palDirty = true;
     this.actors.clear();
     this.extras = [];
-    const hx = this.hero.x;
-    const hz = this.hero.z;
+    const hx = laugh ? this.hero.x : TAVOLA.x;
+    const hz = laugh ? this.hero.z : TAVOLA.z;
     // posti sul cerchio: il davanti resta aperto per la camera
     const camA = Math.atan2(fw.x, fw.z);
     const n = list.length;
     const slots: { a: number; r: number }[] = [];
-    const inner = Math.min(n, 11);
-    for (let i = 0; i < inner; i++) slots.push({ a: camA + 0.72 + ((Math.PI * 2 - 1.44) * (i + 0.5)) / inner, r: laugh ? 1.75 : 2.1 });
+    const inner = laugh ? Math.min(n, 11) : n;
+    if (laugh) for (let i = 0; i < inner; i++) slots.push({ a: camA + 0.72 + ((Math.PI * 2 - 1.44) * (i + 0.5)) / inner, r: 1.75 });
+    else {
+      // platea: mezza luna aperta verso la camera, senza coprire il banchino né Ponte Vecchio
+      const vx = Math.sin(TAVOLA.yaw), vz = Math.cos(TAVOLA.yaw);
+      for (const [d, l] of PLATEA) {
+        const x = vz * d - vx * l, z = -vx * d - vz * l;
+        slots.push({ a: Math.atan2(x, z), r: Math.hypot(x, z) });
+      }
+    }
     for (let i = inner; i < n; i++) slots.push({ a: camA + 0.95 + ((Math.PI * 2 - 1.9) * (i - inner + 0.5)) / Math.max(1, n - inner), r: 2.75 });
     const styles: LaughStyle[] = [0, 5, 2, 0, 1, 4, 5, 0, 2, 5, 4, 0, 1, 0, 4, 5, 2, 0, 4, 1];
     const lying = 2 + Math.floor(rng.range(0, 1.99));
@@ -313,6 +336,11 @@ export class GameView {
     const f = frameAt(s, this.frame);
     const w = toWorld(f, x);
     this.hero.set(w.x, 0, w.z);
+    if (this.mode === 'won') {
+      // gli ultimi passi li fa da solo, fino al banco
+      const k = 1 - (1 - Math.min(1, this.modeT / 0.75)) ** 2;
+      this.hero.set(w.x + (TAVOLA.x - w.x) * k, 0, w.z + (TAVOLA.z - w.z) * k);
+    }
     this.heroYaw = f.yaw;
     this.city.show(f.world);
     if (this.litFor !== f.world) {
@@ -324,6 +352,7 @@ export class GameView {
     this.heroBody.begin();
     for (const g of GARMENTS) { this.heroParts[g].begin(); this.fly[g].begin(); }
     for (const id in this.props) this.props[id as PropId].begin();
+    this.oste.begin();
     this.marks.begin(time);
 
     if (this.mode === 'lost' || this.mode === 'won') this.drawExtras(dt, time, this.mode === 'lost', cam);
@@ -331,15 +360,39 @@ export class GameView {
     this.drawHero(sim, dt, x, f, time);
     this.drawCloths(sim, dt, time, f.world);
     if (run) this.drawLaundry(sim, s, time);
+    if (f.world === 'lungarno') this.drawOste(time);
 
     for (const k of KINDS) this.kinds[k].end(this.shadows);
     this.heroBody.end(this.shadows);
     for (const g of GARMENTS) { this.heroParts[g].end(this.shadows); this.fly[g].end(this.shadows); }
     for (const id in this.props) this.props[id as PropId].end(this.shadows);
+    this.oste.end(this.shadows && this.mode === 'won');
     this.marks.end();
     this.fx.update(dt);
     this.store.flush(this.palDirty);
     this.palDirty = false;
+  }
+
+  private osteA = { sun: 0.12 };
+  /** Dietro al banco c'è chi cuoce: rimesta da solo, e alla fine fa festa anche lui. */
+  private drawOste(time: number): void {
+    if (Math.abs(this.hero.x - BANCO.x) > 70) return;
+    let x = BANCO.x, y = 0.06, z = BANCO.z, yaw = Math.PI, festa = 0;
+    if (this.mode === 'won') {
+      // salta il banco a piè pari e atterra accanto a lui
+      const k = clamp((this.modeT - 0.35) / 0.6, 0, 1);
+      const vx = Math.sin(TAVOLA.yaw), vz = Math.cos(TAVOLA.yaw);
+      const a = { x: TAVOLA.x - vz * 1.12 - vx * 0.42, z: TAVOLA.z + vx * 1.12 - vz * 0.42 };
+      x += (a.x - x) * k;
+      z += (a.z - z) * k;
+      y = 0.06 * (1 - k) + Math.sin(k * Math.PI) * 1.35;
+      yaw += (TAVOLA.yaw - 0.25 - yaw) * k;
+      festa = ease(this.modeT / 0.35);
+    }
+    ostePose(this.pose, this.osteRest, time, festa);
+    solve(this.pose, this.osteRest, x, y, z, yaw, 1.06, this.store.data, this.store.rowOffset(OSTE));
+    this.osteA.sun += ((this.mode === 'won' ? this.city.sunAt('lungarno', x, z) : 0.12) - this.osteA.sun) * 0.2;
+    this.oste.push(OSTE, this.osteA.sun);
   }
 
   /** Scrive una matrice rigida in una riga libera e disegna l'oggetto. */
@@ -536,7 +589,13 @@ export class GameView {
     if (this.mode === 'lost') {
       frozenPose(p, this.heroRest, this.modeT);
     } else if (this.mode === 'won') {
-      eatPose(p, this.heroRest, this.modeT, lost);
+      const T = this.modeT;
+      const gira = ease((T - 0.45) / 0.4);
+      yaw += (TAVOLA.yaw - yaw) * gira;
+      if (T < 0.62) {
+        this.heroPh += dt * 13 * (1 - T);
+        heroPose(p, this.heroRest, { ph: this.heroPh, t: time, lost, side: 0, dash: 0, brake: 0, vx: 0, bump: -1, bumpSide: 1 });
+      } else eatPose(p, this.heroRest, T - 0.35, lost);
     } else if (this.mode === 'title') {
       yaw += Math.PI;
       idle(p, time);
@@ -575,7 +634,7 @@ export class GameView {
       this.censor.show(p3.x, p3.y, p3.z, time, 1 + Math.exp(-this.modeT * 9) * 0.5, 1);
     } else this.censor.hide();
 
-    if (this.mode === 'won') {
+    if (this.mode === 'won' && this.modeT > 0.72) {
       lastBonePos(B.handL, p3);
       const l = { ...p3 };
       lastBonePos(B.handR, p3);

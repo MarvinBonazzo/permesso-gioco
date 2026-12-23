@@ -82,6 +82,27 @@ export function greyTourist(kind: Kind): CharAsset {
   return { geo: p.build(), rest: defaultRest() };
 }
 
+/** Il lampredottaio: grembiule, bustina di carta e forchettone. */
+export function greyOste(): CharAsset {
+  const p = new PrimBuilder();
+  face(p, 0.066);
+  legs(p, S.bottom, S.shoes, true);
+  arms(p, S.top, true);
+  p.ball(B.hips, S.bottom, [0, 0.62, 0], [0.19, 0.13, 0.16]);
+  p.ball(B.belly, S.top, [0, 0.8, 0.05], [0.235, 0.22, 0.235]);
+  p.ball(B.chest, S.top, [0, 1.0, 0], [0.225, 0.19, 0.165]);
+  // grembiule (mezza sfera davanti alla pancia) e bustina di carta
+  p.add(new THREE.SphereGeometry(1, 16, 12, 0, Math.PI), new THREE.Matrix4().compose(new THREE.Vector3(0, 0.8, 0.052), new THREE.Quaternion(), new THREE.Vector3(0.243, 0.228, 0.243)), B.belly, S.accA);
+  p.box(B.hips, S.accA, [0, 0.52, 0.165], [0.42, 0.34, 0.02]).box(B.chest, S.accA, [0, 1.0, 0.168], [0.36, 0.26, 0.03]);
+  p.tube(B.chest, S.accA, [0.09, 1.12, 0.14], [0.1, 1.2, 0.02], 0.014).tube(B.chest, S.accA, [-0.09, 1.12, 0.14], [-0.1, 1.2, 0.02], 0.014);
+  p.ball(B.head, S.hair, [0, 1.5, -0.07], [0.2, 0.14, 0.17]);
+  p.cyl(B.hat, S.white, [0, 1.655, 0], 0.17, 0.185, 0.1, 18).box(B.hat, S.white, [0, 1.7, 0], [0.3, 0.09, 0.13]);
+  p.tube(B.head, S.hair, [0, 1.355, 0.23], [0.1, 1.34, 0.195], 0.024, 0.012).tube(B.head, S.hair, [0, 1.355, 0.23], [-0.1, 1.34, 0.195], 0.024, 0.012);
+  // forchettone in mano
+  p.tube(B.prop, S.metal, [-0.235, 0.62, 0.02], [-0.235, 0.62, 0.36], 0.011).tube(B.prop, S.metal, [-0.26, 0.62, 0.36], [-0.26, 0.62, 0.46], 0.008).tube(B.prop, S.metal, [-0.21, 0.62, 0.36], [-0.21, 0.62, 0.46], 0.008).box(B.prop, S.metal, [-0.235, 0.62, 0.36], [0.06, 0.014, 0.014]);
+  return { geo: p.build(), rest: defaultRest() };
+}
+
 export interface HeroAsset {
   rest: Rest;
   body: THREE.BufferGeometry;
@@ -96,7 +117,11 @@ export function greyHero(): HeroAsset {
   b.ball(B.hips, S.skin, [0, 0.62, 0], [0.18, 0.13, 0.15]);
   b.ball(B.belly, S.skin, [0, 0.8, 0.05], [0.215, 0.2, 0.215]);
   b.ball(B.chest, S.skin, [0, 1.0, 0], [0.22, 0.19, 0.16]);
-  b.ball(B.chest, S.hair, [0, 1.03, 0.115], [0.12, 0.1, 0.06]);
+  // petto villoso: ciuffetti a forma di albero, non una macchia
+  for (const [x, y, r] of [[-0.1, 1.075, 0.036], [-0.05, 1.085, 0.042], [0, 1.08, 0.044], [0.05, 1.085, 0.042], [0.1, 1.075, 0.036], [-0.066, 1.035, 0.038], [0, 1.03, 0.044], [0.066, 1.035, 0.038], [-0.03, 0.985, 0.036], [0.032, 0.982, 0.036], [0, 0.94, 0.03]]) {
+    const z = 0.16 * Math.sqrt(Math.max(0, 1 - (x / 0.22) ** 2 - ((y - 1) / 0.19) ** 2));
+    b.ball(B.chest, S.hair, [x, y, z - 0.004], [r * 1.35, r * 1.05, 0.0125], 8);
+  }
   b.ball(B.head, S.hair, [0, 1.58, -0.06], [0.21, 0.14, 0.19]);
   // baffoni
   b.tube(B.head, S.hair, [0, 1.35, 0.235], [0.13, 1.33, 0.19], 0.032, 0.014).tube(B.head, S.hair, [0, 1.35, 0.235], [-0.13, 1.33, 0.19], 0.032, 0.014);
@@ -110,7 +135,7 @@ export function greyHero(): HeroAsset {
       p.tube(L, S.bottom, [s * 0.1, 0.57, 0], [s * 0.105, 0.33, 0], 0.108, 0.092);
       p.tube(K, S.bottom, [s * 0.105, 0.33, 0], [s * 0.11, 0.12, 0], 0.092, 0.085);
     }
-    p.ball(B.hips, S.bottom, [0, 0.63, 0], [0.2, 0.14, 0.17]);
+    p.ball(B.hips, S.bottom, [0, 0.62, 0], [0.206, 0.152, 0.177]);
   };
   const sleeves = (p: PrimBuilder, slot: number, k: number): void => {
     for (const [s, U, E] of [[1, B.armL, B.foreL], [-1, B.armR, B.foreR]] as const) {

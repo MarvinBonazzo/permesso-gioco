@@ -88,6 +88,7 @@ export const TESTI = {
 
   condivisione: (vinto: boolean, metri: number, titolo: string): string =>
     vinto ? `Son arrivato a i’ lampredotto! ${titolo}.` : `M’hanno spogliato a ${metri} metri da i’ lampredotto. Permesso!`,
+  salvata: 'Foto salvata!',
   telefono: 'Aprilo sul telefono',
   contestoPerso: 'Un attimo, si riaccende…',
 } as const;

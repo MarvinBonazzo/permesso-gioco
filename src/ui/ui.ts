@@ -101,7 +101,7 @@ export class Ui {
     };
     mk('load', 'carica', `<h1 class="grido">${TESTI.titolo}</h1><div class="barra"><i></i></div><p>${TESTI.caricamento}</p>`);
 
-    const t = mk('title', 'titolo', `<div class="testa"><h1 class="grido">${TESTI.titolo}</h1><br><h2>${TESTI.sottotitolo}</h2></div><div class="giu"></div>`);
+    const t = mk('title', 'titolo', `<h1 class="grido">${TESTI.titolo}</h1><h2>${TESTI.sottotitolo}</h2><div class="giu"></div>`);
     const g = t.querySelector('.giu')!;
     this.btn(g, TESTI.gioca, 'bottone', () => this.on.play?.(), 'gioca');
     const touch = matchMedia('(pointer: coarse)').matches;
@@ -142,6 +142,15 @@ export class Ui {
   show(name: string | null): void {
     for (const [k, s] of this.screens) s.classList.toggle('on', k === name);
     this.hud.classList.toggle('on', name === null || name === 'lost');
+  }
+  /** a che altezza comincia la scritta di una schermata (0 = in cima, 1 = in fondo) */
+  cima(name: string): number {
+    const h = this.screens.get(name)?.querySelector('h1');
+    return h ? h.offsetTop / Math.max(1, innerHeight) : 1;
+  }
+  /** avviso breve, sopra a tutto */
+  avviso(testo: string): void {
+    this.pop(testo, innerWidth / 2, innerHeight * 0.3, '', 'var(--ocra)');
   }
   isOpen(name: string): boolean {
     return this.screens.get(name)?.classList.contains('on') ?? false;

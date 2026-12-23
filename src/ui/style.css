@@ -77,13 +77,20 @@ button:focus-visible { outline: 3px solid var(--ocra); outline-offset: 3px; }
 @keyframes botta { 0% { transform: scale(2.6) rotate(-5deg); opacity: 0; } 9% { transform: scale(.94) rotate(-2.2deg); opacity: 1; } 13%, 84% { transform: scale(1) rotate(-2.2deg); opacity: 1; } 100% { transform: scale(.9) translateY(-40px) rotate(-2.2deg); opacity: 0; } }
 @keyframes botta2 { 0%, 11% { transform: translateY(22px) rotate(-1deg); opacity: 0; } 18%, 84% { transform: rotate(-1deg); opacity: 1; } 100% { transform: translateY(-20px) rotate(-1deg); opacity: 0; } }
 
+@media (min-aspect-ratio: 1/1) {
+  /* di lato, sulle facciate: in mezzo si continua a vedere la Cupola */
+  .cartello { top: calc(var(--sat) + 32px + var(--u) * 4.6); left: calc(var(--sal) + 14px); right: auto; text-align: left; padding: 0; }
+  .cartello .grido { font-size: calc(var(--u) * 3); transform-origin: 0 50%; max-width: 44vw; }
+  .cartello p { font-size: calc(var(--u) * 1.35); }
+}
+
 /* targa stradale di marmo */
 .targa { position: absolute; left: calc(var(--sal, 0px) + 14px); top: calc(var(--sat) + 20px + var(--u) * 1.9); transform-origin: 0 50%; visibility: hidden; font-family: Georgia, 'Times New Roman', serif; font-weight: 700; text-transform: uppercase; letter-spacing: .09em; font-size: min(calc(var(--u) * 1.05), 4.4vw); color: #23211f; white-space: nowrap; padding: .62em 1.15em .56em;
   background: linear-gradient(115deg, #fbfaf6 0%, #e9e6de 34%, #f6f4ee 52%, #dedbd3 70%, #f4f2ec 100%); box-shadow: 0 0 0 2px #b9b4a8, 0 3px 0 2px #8d877b, 0 8px 18px rgba(0,0,0,.35); }
 .targa.on { visibility: visible; animation: targa 2.6s both; }
 @keyframes targa { 0% { transform: translateX(-120%); } 14%, 86% { transform: none; } 100% { transform: translateX(-120%); } }
 
-.volante { position: absolute; left: 0; top: 0; font-size: calc(var(--u) * 1.75); white-space: nowrap; animation: vola .85s both; }
+.volante { position: absolute; left: 0; top: 0; text-transform: uppercase; font-size: calc(var(--u) * 1.6); white-space: nowrap; animation: vola .85s both; }
 .volante em { font: 700 .55em 'Barlow Condensed', sans-serif; -webkit-text-stroke: .2em var(--inchiostro); paint-order: stroke fill; color: var(--ocra); margin-left: .3em; }
 @keyframes vola { 0% { transform: translate(var(--x), var(--y)) translate(-50%, -20%) scale(.3) rotate(8deg); opacity: 0; } 18% { transform: translate(var(--x), var(--y)) translate(-50%, -60%) scale(1.14) rotate(-4deg); opacity: 1; } 70% { opacity: 1; } 100% { transform: translate(var(--x), var(--y)) translate(-50%, -150%) scale(1) rotate(-4deg); opacity: 0; } }
 
@@ -105,22 +112,29 @@ button:focus-visible { outline: 3px solid var(--ocra); outline-offset: 3px; }
 .bottone.due { font: 700 calc(var(--u) * 1.22)/1 'Barlow Condensed', sans-serif; background: var(--carta); min-height: 48px; border-width: 3px; box-shadow: 0 4px 0 var(--inchiostro); padding: .5em 1em .58em; }
 .fila { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; align-items: center; }
 
-.titolo { justify-content: space-between; }
-.titolo .testa { margin-top: 3.5vh; }
-.titolo h1 { font-size: min(calc(var(--u) * 6.4), 14.6vw); transform: rotate(-4deg); color: var(--ocra); }
-.titolo h2 { font: 700 min(calc(var(--u) * 1.6), 5.6vw)/1.1 'Barlow Condensed', sans-serif; margin-top: .7em; display: inline-block; background: var(--viola); padding: .2em .6em .28em; border: 3px solid var(--inchiostro); transform: rotate(-2deg); }
+.titolo h1 { font-size: min(calc(var(--u) * 6.4), 14.6vw); transform: rotate(-4deg); color: var(--ocra); margin: 3.2vh 0 auto; }
+.titolo h2 { font: 700 min(calc(var(--u) * 1.6), 5.6vw)/1.1 'Barlow Condensed', sans-serif; margin-bottom: 14px; background: var(--viola); padding: .2em .6em .28em; border: 3px solid var(--inchiostro); transform: rotate(-2deg); }
 .titolo .giu { display: grid; gap: 16px; justify-items: center; }
-.titolo .giu .bottone:first-child { font-size: calc(var(--u) * 2.1); padding-inline: 1.5em; }
+.titolo .giu > .bottone { font-size: calc(var(--u) * 2.1); padding-inline: 1.5em; }
 .comandi { display: flex; gap: 4px 18px; flex-wrap: wrap; justify-content: center; font-weight: 700; text-shadow: 0 0 4px var(--inchiostro), 0 1px 3px var(--inchiostro), 0 0 12px rgba(28,16,11,.8); max-width: 46em; }
+@media (min-aspect-ratio: 1/1) {
+  /* schermo largo: scritte a sinistra, lui e la Cupola a destra */
+  .titolo { align-items: flex-start; justify-content: center; padding-left: calc(var(--sal) + 6vw); }
+  .titolo h1 { margin: 0 0 .34em; }
+  .titolo h2 { margin-bottom: 1.5em; }
+  .titolo .giu { justify-items: start; }
+  .titolo .comandi { justify-content: flex-start; max-width: 38vw; }
+}
 .record { font-weight: 700; text-shadow: 0 0 4px var(--inchiostro), 0 1px 3px var(--inchiostro); }
 
-.perso .grido { font-size: min(calc(var(--u) * 4.7), 14.2vw); color: #fff; }
+.perso .grido { font-size: min(calc(var(--u) * 4.35), 13vw); color: #fff; text-transform: uppercase; }
 .perso h1 { animation: schianto .5s cubic-bezier(.2,1.3,.4,1) both; animation-delay: var(--d, 0s); }
 .perso .sotto { font: 700 min(calc(var(--u) * 1.6), 5.4vw)/1.1 'Barlow Condensed', sans-serif; background: var(--giglio); border: 3px solid var(--inchiostro); padding: .22em .65em .3em; margin: .6em 0 1em; transform: rotate(-1.4deg); }
 @keyframes schianto { 0% { transform: scale(3) rotate(-10deg); opacity: 0; } 60% { transform: scale(.95) rotate(-3deg); opacity: 1; } 100% { transform: scale(1) rotate(-3deg); opacity: 1; } }
 
 .vinto .scheda { background: var(--carta); color: var(--inchiostro); border: 4px solid var(--inchiostro); box-shadow: 0 8px 0 rgba(28,16,11,.55); padding: 18px 22px 20px; width: min(430px, 100%); animation: sale .55s cubic-bezier(.2,1.2,.4,1) both; }
 @keyframes sale { from { transform: translateY(70%); opacity: 0; } }
+@media (min-aspect-ratio: 1/1) { .vinto { align-items: flex-start; justify-content: center; padding-left: calc(var(--sal) + 5vw); } }
 .vinto h1 { font: 400 min(calc(var(--u) * 2.3), 8.4vw)/1 'Permesso Grido', sans-serif; color: var(--viola); text-wrap: balance; }
 .vinto dl { display: grid; grid-template-columns: 1fr auto; gap: 3px 16px; margin: 14px 0 16px; text-align: left; font-size: calc(var(--u) * 1.15); }
 .vinto dd { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
@@ -149,15 +163,14 @@ button:focus-visible { outline: 3px solid var(--ocra); outline-offset: 3px; }
 @media (max-width: 760px), (max-height: 480px) { .qr.on { display: none; } }
 
 @media (orientation: landscape) and (max-height: 520px) {
-  .cartello { top: 15%; }
+  .cartello { top: calc(var(--sat) + 24px + var(--u) * 2.4); }
   .targa { top: calc(var(--sat) + 8px); }
-  .titolo .testa { margin-top: 0; }
   .titolo h1 { font-size: min(calc(var(--u) * 5), 12vw); }
+  .titolo h2 { margin-bottom: .8em; }
   .titolo .giu { gap: 9px; }
-  .perso .grido { font-size: min(calc(var(--u) * 4), 9.6vw); }
+  .perso .grido { font-size: min(calc(var(--u) * 3.7), 8.6vw); }
   .perso .sotto { margin: .4em 0 .6em; }
-  .vinto { align-items: flex-end; }
-  .vinto .scheda { width: min(390px, 52vw); padding: 12px 16px 14px; }
+  .vinto .scheda { width: min(350px, 46vw); padding: 12px 16px 14px; }
   .vinto dl { margin: 8px 0 10px; gap: 0 14px; font-size: calc(var(--u) * 1.05); }
   .tasti { flex-direction: row; }
 }

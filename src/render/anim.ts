@@ -504,6 +504,26 @@ export function eatPose(p: Pose, rest: Rest, t: number, lost: number): void {
   ground(p, rest, j);
 }
 
+/** Il lampredottaio al lavoro: rimesta, assaggia l'aria e saluta col forchettone. k = 1 quando fa festa. */
+export function ostePose(p: Pose, rest: Rest, t: number, k: number): void {
+  p.reset();
+  idle(p, t);
+  const giro = t * 4.2;
+  p.rot(B.armR, -0.95 + sin(giro) * 0.1, 0.25 + cos(giro) * 0.14, -0.1).rot(B.foreR, -0.75 + cos(giro) * 0.12, 0, 0).rot(B.handR, 0.5);
+  p.rot(B.armL, -0.55, 0, 0.35).rot(B.foreL, -1.0, -0.5, 0);
+  p.rot(B.head, 0.16, sin(t * 0.7) * 0.5, sin(t * 1.3) * 0.04);
+  p.rot(B.chest, 0.08, sin(giro) * 0.05, 0);
+  if (k > 0) {
+    const q = sin(t * 9);
+    tmp.copy(p);
+    tmp.d.set([0, 0, 0], B.armR * 9); tmp.d.set([0, 0, 0], B.foreR * 9); tmp.d.set([0, 0, 0], B.armL * 9); tmp.d.set([0, 0, 0], B.foreL * 9); tmp.d.set([0, 0, 0], B.head * 9);
+    tmp.rot(B.armR, -2.5 + q * 0.16, 0, -0.35).rot(B.foreR, -0.35 + q * 0.12).rot(B.armL, -2.4 - q * 0.16, 0, 0.35).rot(B.foreL, -0.35 - q * 0.12).rot(B.head, -0.12, 0, q * 0.08);
+    p.blendBones(tmp, k, [B.armR, B.foreR, B.armL, B.foreL, B.head]);
+    p.scale(B.mouth, 1 + 0.4 * k, 1 + (3 + q) * k, 1);
+  }
+  ground(p, rest, k * max(0, sin(t * 8)) * 0.06);
+}
+
 /** Schermata iniziale: aspetta impaziente, guarda l'orologio, batte il piede e si liscia i baffi. */
 export function waitPose(p: Pose, rest: Rest, t: number): void {
   p.reset();

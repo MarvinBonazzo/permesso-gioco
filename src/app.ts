@@ -175,6 +175,7 @@ export class App {
     this.view.mode = 'title';
     this.cam.front = 0;
     this.cam.pull = 0;
+    this.cam.festa = 0;
     this.intro = 1;
     this.ui.hideCards();
     this.ui.show('title');
@@ -208,6 +209,7 @@ export class App {
     this.cam.front = 0;
     this.cam.frontSpin = 0;
     this.cam.pull = 0;
+    this.cam.festa = 0;
     this.cam.shake = 0;
     if (this.state !== 'title') this.intro = Math.min(this.intro, 0);
     this.place = '';
@@ -241,6 +243,10 @@ export class App {
     this.last = performance.now();
   }
 
+  /** l'immagine da condividere, per i test */
+  async condividi(): Promise<HTMLCanvasElement> {
+    return (await import('./ui/share')).componi(this);
+  }
   private async share(): Promise<void> {
     const { shareResult } = await import('./ui/share');
     await shareResult(this);
@@ -351,6 +357,7 @@ export class App {
     this.endT = 0;
     this.controls.enabled = false;
     this.view.setMode('won', this.sim);
+    this.ui.setMeters(0);
     this.audio.win();
     this.ui.hideCards();
   }
@@ -431,6 +438,8 @@ export class App {
     this.cam.tunnel = s > 266 && s < 303 ? Math.min(ease((s - 266) / 7), 1 - ease((s - 294) / 8)) : 0;
     this.cam.tight = s > UTURN.at - 4 && s < UTURN_END + 9 ? Math.min(ease((s - UTURN.at + 4) / 4), 1 - ease((s - UTURN_END - 2) / 7)) : 0;
     this.cam.intro = ease(this.intro);
+    this.cam.lungarno = s > SWAP_S;
+    this.inquadra(real);
     this.cam.update(real, view.hero.x, view.hero.z, cameraYaw(s), sim.x);
     if (s > SWAP_S && s < 312) this.cam.verone();
     this.ui.flash(view.flash * 0.55);
@@ -462,6 +471,28 @@ export class App {
     this.renderer.render(view.scene, this.cam.cam);
   }
 
+  /** Sposta l'immagine quando le scritte coprirebbero la scena: scheda a sinistra su PC, in basso sul telefono. */
+  private inquadra(real: number): void {
+    const c = this.cam, alto = c.portrait;
+    if (this.state !== 'won' && this.state !== 'lost') {
+      // titolo: lui sta fra la scritta e i bottoni, poi l'immagine torna al centro mentre parte la corsa
+      const k = c.intro;
+      c.spostaX = alto ? 0 : 0.2 * k;
+      c.spostaY = alto ? 0.175 * k : 0;
+      return;
+    }
+    let x = 0, y = 0;
+    if (this.state === 'won' && this.wonShown) { if (alto) y = 0.2; else x = 0.15; }
+    if (this.state === 'lost' && this.lostShown) {
+      // il mosaico (sul telefono anche i piedi) resta sempre sopra la scritta
+      this.v.copy(this.view.hero).setY(alto ? 0 : 0.24).project(c.cam);
+      y = THREE.MathUtils.clamp((1 - this.v.y) / 2 + c.spostaY - this.ui.cima('lost') + 0.02, 0, 0.3);
+    }
+    const k = Math.min(1, real * 5);
+    c.spostaX += (x - c.spostaX) * k;
+    c.spostaY += (y - c.spostaY) * k;
+  }
+
   private metersPerPixel(): number {
     // quanto è larga la strada sullo schermo all'altezza del protagonista
     const c = this.cam.cam;
@@ -489,11 +520,10 @@ export class App {
 
   private wonScene(real: number): void {
     const t = (this.endT += real);
-    this.cam.front = ease(t / 1.1);
-    this.cam.frontSpin = Math.sin(t * 0.45) * 0.22;
-    this.cam.pull = ease((t - 1) / 1.5) * 0.4;
-    if (t < 3 && Math.random() < real * 26) this.view.confetti();
-    if (!this.wonShown && t > 1.9) {
+    this.cam.festa = ease((t - 0.1) / 1.15);
+    this.cam.festaSpin = Math.sin(t * 0.4) * 0.09;
+    if (t > 0.6 && t < 4 && Math.random() < real * 26) this.view.confetti();
+    if (!this.wonShown && t > 2.2) {
       this.wonShown = true;
       const sim = this.sim;
       const points = this.score();
@@ -508,6 +538,28 @@ export class App {
       }
       this.ui.won({ title: TESTI.titoli[sim.worn], worn: sim.worn, nears: sim.nears, streak: sim.bestStreak, points, time: sim.t, record });
     }
+  }
+
+  /** Fotografa la scena a una misura qualsiasi: serve per l'immagine da condividere. */
+  scatta(w: number, h: number, su: number): HTMLCanvasElement {
+    const r = this.renderer, c = this.cam;
+    const era = [c.spostaX, c.spostaY] as const, pr = r.getPixelRatio();
+    this.endT = Math.max(this.endT, 1.8);
+    r.setPixelRatio(1);
+    r.setSize(w, h, false);
+    c.resize(w, h);
+    c.spostaX = 0;
+    c.spostaY = su;
+    this.tick(0);
+    const foto = document.createElement('canvas');
+    foto.width = w;
+    foto.height = h;
+    foto.getContext('2d')!.drawImage(r.domElement, 0, 0);
+    [c.spostaX, c.spostaY] = era;
+    r.setPixelRatio(pr);
+    this.resize();
+    this.tick(0);
+    return foto;
   }
 
   /** usato dai test per giocare da soli */

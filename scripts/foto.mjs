@@ -54,21 +54,27 @@ const jobs = views.split(',').map(async (vn) => {
         const m = /^s([\d.]+)/.exec(sc);
         if (m) run(() => g.sim.s >= +m[1]);
         if (sc.startsWith('perso')) {
-          const at = /^perso([\d.]+)?/.exec(sc)[1];
-          run(() => g.sim.s >= 130);
+          const at = /^perso([\d.]+)?/.exec(sc)[1], dove = +(/@(\d+)/.exec(sc)?.[1] ?? 130);
+          run(() => g.sim.s >= dove);
           g.bot = { think: (sim) => { let b = null, d = 1e9; for (const t of sim.tourists) { const q = t.s - sim.s; if (q > 0 && q < d) { d = q; b = t.x; } } return { target: b, dir: 0, side: false, dash: false, brake: false }; } };
           run(() => g.state === 'lost');
           const T = at ? +at : 2.6;
           for (let t = 0; t < T; t += 1 / 60) g.tick(1 / 60, false);
         }
-        if (sc.startsWith('vinto')) { run(() => g.state === 'won'); for (let t = 0; t < 3; t += 1 / 60) g.tick(1 / 60, false); }
+        if (sc.startsWith('vinto')) { const T = +(/^vinto([\d.]+)?/.exec(sc)[1] ?? 3.4); run(() => g.state === 'won'); for (let t = 0; t < T; t += 1 / 60) g.tick(1 / 60, false); }
       }
-      if (!/^(perso|vinto|titolo)/.test(sc)) g.ui.hideCards();
+      if (sc === 'allenamento') { g.save.reached = 4; g.ui.on.training(); }
+      if (sc === 'crediti') g.ui.on.credits();
+      if (sc.includes('foto')) { const m = await g.condividi(); const i = new Image(); i.src = m.toDataURL('image/jpeg', 0.9); await i.decode(); i.id = 'provafoto'; i.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;object-fit:contain;background:#000;z-index:99'; document.body.append(i); }
+      else document.querySelectorAll('#provafoto').forEach((e) => e.remove());
+      if (sc.startsWith('pausa')) { run(() => g.sim.s >= 20); g.pause(); }
+      if (sc.startsWith('carta')) run(() => g.sim.s >= +sc.slice(5));
+      if (!/^(perso|vinto|titolo|carta)/.test(sc)) g.ui.hideCards();
       g.tick(1 / 60, true);
     }, sc);
     await page.waitForTimeout(sc.startsWith('perso') || sc.startsWith('vinto') ? 700 : 260);
     await page.evaluate(() => window.permesso.tick(0.0001, true));
-    await page.screenshot({ path: `${out}/${sc.replace(/\./g, '_')}-${vn}.png` });
+    await page.screenshot({ path: `${out}/${sc.replace(/[.@]/g, '_')}-${vn}.png` });
   }
   const info = await page.evaluate(() => ({ calls: window.permesso.renderer.info.render.calls, tris: window.permesso.renderer.info.render.triangles, gpu: (() => { const gl = window.permesso.renderer.getContext(); const e = gl.getExtension('WEBGL_debug_renderer_info'); return e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : '?'; })() }));
   console.log(vn, JSON.stringify(info), logs.length ? '\n' + [...new Set(logs)].join('\n') : 'nessun errore');
