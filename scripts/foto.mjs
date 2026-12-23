@@ -11,6 +11,7 @@ const [out = 'shots', scenes = 'titolo,s20', views = 'pc,tel', query = ''] = pro
 mkdirSync(out, { recursive: true });
 const VIEW = {
   pc: { viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 },
+  hd: { viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 },
   tel: { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true },
   telo: { viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true },
 };

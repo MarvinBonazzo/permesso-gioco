@@ -111,14 +111,14 @@ def ritocca(t):
         t.clona((-.15, 4.0, .35, 6.1), .55, 4.0); t.intonaco((5.28, 3.55, 6.22, 4.66), (2.62, 3.4, 2.95, 4.3), poisson=False, rif=(.6, 3.7, 2.4, 4.3)); t.clona((5.68, .02, 6.35, 1.2), 2.6, 1.3, w=.36, h=1.2, sfuma=6)
         t.clona((.17, .08, 2.26, 2.42), 3.46, .1, da='34', w=1.58, h=2.45, sfuma=0); t.togli(-.15, 15.6, .2, 15.9)
     if k == '33':
-        t.clona((-4.47, 0, .25, 3.96), -4.5, 0, flip=True, da='45', sfuma=5); t.intonaco((-4.47, 3.8, .25, 4.5), (-2.05, 3.05, -1.15, 3.75), poisson=False, sfuma=7); t.intonaco((-4.4, 7.7, -3.7, 8.6), (-2.3, 7.0, -1.6, 7.6)) if False else None
+        t.clona((-4.47, 0, .25, 3.96), -4.5, 0, flip=True, da='45', sfuma=5); t.clona((-4.47, 0, -4.17, .18), -4.47, .43, sfuma=2); t.intonaco((-4.47, 3.8, .25, 4.5), (-2.05, 3.05, -1.15, 3.75), poisson=False, sfuma=7); t.intonaco((-4.4, 7.7, -3.7, 8.6), (-2.3, 7.0, -1.6, 7.6)) if False else None
     if k == '27':
         t.clona((-.02, 12.8, .98, 15.03), 1.6, 12.8, sfuma=14); t.intonaco((.05, .1, 5.0, 4.08), (.3, 9.75, 4.7, 10.8), poisson=False, sfuma=0); t.clona((-.02, 0, 5.06, 2.95), -5.1, 0, da='36', tinta=(1.03, .93, .62), sfuma=26)
         t.clona((.58, 0, 2.3, 2.7), -4.5, 0, da='36', sfuma=2); x = t.px(2.93, 0, 5.01, 2.86); w, h = x[2] - x[0], x[3] - x[1]
         m = np.zeros((h, w), np.float32); cv2.ellipse(m, (w // 2, w // 2), (w // 2 - 2, w // 2 - 2), 0, 180, 360, 1, -1); m[w // 2:, 2:-2] = 1
         t.posa(t.prendi((-2.15, 0, -.07, 2.86), da='36'), (2.93, 0, 5.01, 2.86), 0, cv2.GaussianBlur(m, (0, 0), 1.2)); t.sfoca(1.38, .98, 2.18, 1.28, r=16)
     if k == '45':
-        t.clona((-.14, 13.2, .67, 14.02), -2.42, 13.2); t.clona((-.6, 13.98, .67, 14.25), -2.4, 13.98); t.clona((.5, 0, .67, 14.25), .2, sfuma=3)
+        t.clona((-.14, 13.2, .67, 14.02), -2.42, 13.2); t.clona((-.6, 13.98, .67, 14.25), -2.4, 13.98); t.clona((.5, 0, .67, 14.25), .2, sfuma=3); t.clona((-.08, 0, .67, .18), -.08, .43, sfuma=2)      # via i sacchetti
     if k == '42':
         t.clona((-12.94, 0, .19, 3.86), -13.0, 0, flip=True, da='47', sfuma=2, tinta=(.93, .92, .93)); t.intonaco((-12.94, 3.72, .19, 4.24), (-3.0, 7.75, -1.2, 8.4), poisson=False, sfuma=5, rif=(-10.5, 2.95, -9.6, 3.35)); t.clona((-.78, 4.2, .19, 4.66), -4.3, 4.2)
 
@@ -147,14 +147,25 @@ def pareggia(t):
     # dominante fredda delle foto nuvolose: l'intonaco chiaro torna leggermente caldo
     if col[2] / col[0] > .74:
         wb = (np.array([1.0, .965, .85]) / (col / col[0])) ** .8; a = a * wb; col = col * wb
-    g = .56 * (y / .56) ** .45 / y; a = a * g; col = col * g
+    # intonaco chiaro verso .56; la pietra forte (alb) resta scura com'è davvero
+    alb = R[t.k].get('alb', .56); g = alb * (y / alb) ** .45 / y; a = a * g; col = col * g
     # ombre appena più profonde: i neri delle foto sono velati
     a = np.clip(a - .006, 0, None) / .994
     s = srgb(a); s = s + .45 * (s - cv2.GaussianBlur(s, (0, 0), 1.1))
     return np.clip(s, 0, 255)[..., ::-1].astype(np.uint8), [round(float(x), 4) for x in col]
 
+def soglie(im, n=24):
+    """le ultime righe finiscono spalmate sui gradini: via le frange colorate dell'obiettivo e i bianchi bruciati del marciapiede"""
+    z = im[-n:].astype(np.float32); g = z.mean(-1, keepdims=True); rif = cv2.GaussianBlur(im[-4 * n:-n].astype(np.float32).mean(0, keepdims=True), (0, 0), 9); rg = np.maximum(rif.mean(-1, keepdims=True), 1)
+    # si toccano solo i pixel sbagliati: molto più chiari di ciò che sta sopra, oppure colorati dove sopra non c'è colore
+    cz = np.abs(z - g).max(-1, keepdims=True); cr = np.abs(rif - rg).max(-1, keepdims=True); verde = z[..., 1:2] - np.maximum(z[..., :1], z[..., 2:])
+    m = np.clip(np.maximum(np.maximum((g - rg - 20) / 16, (cz - cr - 14) / 10), np.where(rif[..., 1:2] > rif.max(-1, keepdims=True) - 1, 0, (verde - 3) / 5)), 0, 1)
+    m = cv2.GaussianBlur(cv2.dilate(m[..., 0], np.ones((3, 7), np.uint8)), (0, 0), 1.6)[..., None] * np.clip((np.arange(n) + 1) / (n * .4), 0, 1)[:, None, None]
+    # il pixel corretto tiene il disegno della foto, spento, con metà del colore di sopra
+    giusto = np.minimum(g * .8, rg + 6) * (1 + .5 * (rif / rg - 1)); im = im.copy(); im[-n:] = np.clip(z + (giusto - z) * m, 0, 255).astype(np.uint8); return im
+
 def fai(k):
-    t = Tela(k); ritocca(t); im, col = pareggia(t); scrivi(f'{OUT}/f_{k}.png', im)
+    t = Tela(k); ritocca(t); im, col = pareggia(t); im = im if k in ('33', '45') else soglie(im); scrivi(f'{OUT}/f_{k}.png', im)
     return k, dict(u=[t.u0, t.u1], h=t.h, w=t.W, hpx=t.H, muro=col)
 
 if __name__ == '__main__':

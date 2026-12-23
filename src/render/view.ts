@@ -870,6 +870,12 @@ export class GameView {
         lastBonePos(B.eyes, p3);
         this.fx.emit(FX.drop, p3.x, p3.y, p3.z, { life: 0.55, s: 0.05, vx: (Math.random() - 0.5) * 2, vz: (Math.random() - 0.5) * 2, vy: 2, g: 7, color: 0x9fdcff });
       }
+      if (laugh) {
+        // mentre la camera gli gira davanti, chi si trova in mezzo non deve coprire la scena
+        const c = cam.cam.position, ux = this.hero.x - c.x, uz = this.hero.z - c.z;
+        const q = ((x - c.x) * ux + (z - c.z) * uz) / Math.max(0.01, ux * ux + uz * uz);
+        if (q > -0.12 && q < 0.8 && Math.hypot(x - c.x - ux * q, z - c.z - uz * q) < 0.5) continue;
+      }
       e.sun = this.sunFor(e, this.frame.world, x, z, dt || 1);
       this.kinds[e.kind].push(e.row, e.sun);
     }
