@@ -34,6 +34,12 @@ Dal [link](https://marvinbonazzo.github.io/permesso-gioco/), oppure senza intern
 
 Sul telefono basta tenere giù il dito e trascinarlo.
 
+Ognuno sta sempre in mezzo alla sua corsia: se quella dove corri è libera, è libera davvero.
+
+E non ci sono solo persone. Lo stormo di piccioni che si alza e va a posarsi nella corsia accanto, l'operaio che sbuca dal tombino, il bassotto che tira il guinzaglio di traverso, la botte di Chianti che rotola:
+
+![Piccioni, tombino, bassotto e botte](docs/ostacoli.jpg)
+
 Per terra si vedono appena appena cinque corsie sottilissime. Nei primi 60 metri ci sono anche le istruzioni: la scia verde dice dove passare, il rosso dove c'è qualcuno. Poi bisogna arrangiarsi. Le corsie non obbligano a niente: ci si muove liberi, anche fra l'una e l'altra.
 
 ## Punti

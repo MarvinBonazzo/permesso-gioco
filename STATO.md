@@ -26,6 +26,7 @@ Tutto quello che è stato chiesto finora è fatto e pubblicato:
 18. [x] Percorso segreto, l'Inferno (livelli 13-15): si apre dalla botola solo dopo aver battuto Ponte Vecchio. Prima il gioco non ne parla mai (lo controlla `tests/e2e/percorsi.spec.ts`).
 19. [x] Corsie sottili per tutta la corsa, istruzioni nei primi 60 metri, musica nuova per l'Inferno, transenne degli Uffizi e lampo che restava acceso corretti.
 20. [x] Corsia più larga, urti che corrispondono a quello che si vede, difficoltà di tutti i livelli alzata di poco.
+21. [x] Turisti sempre in mezzo alla loro corsia (`buildWave` in `src/game/course.ts` lavora per corsie, non per metri), circa 400 battute (`src/text/testi.ts`), quattro ostacoli nuovi (`src/render/ostacoli.ts`: piccioni, tombino, bassotto, botte), difficoltà di ogni livello alzata di poco.
 
 ## Come si aggiunge un percorso
 Luogo: `blender/<luogo>.py` (modello e cottura) -> `blender/<luogo>_esporta.py` -> `node scripts/impacchetta.mjs <luogo>` -> `public/citta/<luogo>/`.

@@ -87,7 +87,8 @@ export class App {
   private contextLost = false;
   private attesa = false;
   private v = new THREE.Vector3();
-  private lineAt = 0;
+  /** le battute escono come da un mazzo di carte: finché non son finite un se ne ripete nessuna */
+  private mazzi = new WeakMap<readonly string[], string[]>();
   private annusato = false;
   private battutaA = 0;
 
@@ -146,6 +147,7 @@ export class App {
     if (this.dito) this.view.preavviso = TELEFONO.preavviso;
     this.view.onFlash = () => this.audio.flash();
     this.view.onFuoco = (ghiaccio, lato) => this.audio.fiammata(ghiaccio, lato);
+    this.view.ostacoli.onSuono = (o, lato) => { if (this.state === 'run') this.audio.ostacolo(o, lato); };
     this.view.onStep = (f, bare) => this.audio.step(f, bare);
     this.ui.prova(false);
     this.home();
@@ -457,10 +459,27 @@ export class App {
   }
 
   private say(lines: readonly string[], secs = 1.7): void {
-    const t = lines[this.lineAt++ % lines.length];
+    let m = this.mazzi.get(lines);
+    if (!m?.length) {
+      this.mazzi.set(lines, (m = [...lines]));
+      for (let i = m.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [m[i], m[j]] = [m[j], m[i]]; }
+    }
+    const t = m.pop()!;
     this.ui.say(t, secs);
     this.audio.mumble(t);
-    this.chatT = 7 + Math.random() * 6;
+    this.chatT = 4.5 + Math.random() * 4;
+  }
+  /** Commenta qualcosa di appena successo, se non sta già parlando: non ogni volta, se no viene a noia. */
+  private commenta(lines: readonly string[], quanto: number): void {
+    if (!this.ui.talking && Math.random() < quanto) this.say(lines, 1.4);
+  }
+  /** Di che si parla correndo: di quanto manca, di come s'è vestiti, di dove si è, o di nulla in particolare. */
+  private chiacchiera(): readonly string[] {
+    const s = this.sim.s, addosso = this.sim.worn, giu = PERCORSO.id === 'inferno';
+    if (COURSE_LEN - s < 65 && Math.random() < 0.6) return TESTI.corsaQuasi;
+    if (addosso <= 3 && Math.random() < 0.35) return addosso === 1 ? TESTI.corsaMutande : TESTI.corsaSvestito;
+    if (giu) return s > 410 ? TESTI.corsaGhiaccio : TESTI.corsaInferno;
+    return Math.random() < 0.45 ? TESTI.corsaLuogo[this.sim.level.place.split('-')[0]] : TESTI.corsa;
   }
 
   private onEvent(e: SimEvent): void {
@@ -485,9 +504,11 @@ export class App {
         if (e.left > 0) {
           this.slow = 0.15;
           this.audio.hit(e.left);
-          const lines = e.tourist.def.fuoco ? (sim.s > 400 ? TESTI.gelato : TESTI.bruciato) : TESTI.urti[GARMENTS.length - e.left - 1];
-          this.lineAt = (Math.random() * lines.length) | 0;
-          this.say(lines, 1.8);
+          // o se la prende con chi l'ha urtato, o piange il vestito
+          const d = e.tourist.def, giu = PERCORSO.id === 'inferno';
+          const cosa = d.cosa === 'tombino' && giu ? 'arca' : d.cosa ?? (d.botte ? 'botte' : d.cane ? (giu ? 'cerbero' : 'bassotto') : d.masso ? 'masso' : '');
+          const suo = cosa ? TESTI.colpa[cosa] : Math.random() < 0.5 ? TESTI.colpa[this.view.chi(d)] : undefined;
+          this.say(d.fuoco && !cosa ? (sim.s > 400 ? TESTI.gelato : TESTI.bruciato) : suo ?? TESTI.urti[GARMENTS.length - e.left - 1], 1.8);
         }
         if (navigator.vibrate && !this.bot) {
           try { navigator.vibrate(e.left > 0 ? 60 : [80, 60, 200]); } catch { /* niente vibrazione */ }
@@ -499,12 +520,15 @@ export class App {
         const names = TESTI.peloSerie;
         this.annuncia(names[Math.min(e.streak - 1, names.length - 1)], puntiPelo(e.streak), e.streak > 2 ? 3 : 2, e.side, e.streak > 2);
         this.audio.near(e.streak);
+        if (e.streak >= 4) this.commenta(TESTI.bravate, 0.5);
         break;
       }
       case 'premio': {
         this.view.onPremio(e.che, e.x, e.s);
         this.annuncia(TESTI.premi[e.che], e.punti, PESO[e.che], e.lato, e.che !== 'infilata');
         this.audio.premio(e.che);
+        if (e.che === 'calciante') this.commenta(TESTI.dribbling, 0.3);
+        else if (e.che === 'tris') this.commenta(TESTI.ricco, 0.8);
         break;
       }
       case 'laundry': {
@@ -513,7 +537,6 @@ export class App {
         this.ui.setWorn(sim.worn);
         this.audio.laundry();
         if (e.garment) this.annuncia(TESTI.premi.panni, PUNTI.panni, 5, 0, true);
-        this.lineAt = (Math.random() * 5) | 0;
         this.say(e.garment ? TESTI.panni : TESTI.panniPieni, 1.4);
         break;
       }
@@ -538,7 +561,6 @@ export class App {
     this.state = 'lost';
     this.endT = 0;
     this.battutaA = 3.1;
-    this.lineAt = (Math.random() * TESTI.sconfittaBattute.length) | 0;
     this.controls.enabled = false;
     this.view.setMode('lost', this.sim);
     this.audio.lose();
@@ -683,9 +705,7 @@ export class App {
       }
       this.chatT -= dt;
       if (this.chatT <= 0 && !this.ui.talking) {
-        const l = PERCORSO.id !== 'inferno' ? TESTI.corsa : sim.s > 410 ? TESTI.corsaGhiaccio : TESTI.corsaInferno;
-        this.lineAt = (Math.random() * l.length) | 0;
-        this.say(l, 1.4);
+        this.say(this.chiacchiera(), 1.4);
       }
     } else if (this.state === 'lost') this.lostScene(real);
     else if (this.state === 'won') this.wonScene(real);
@@ -830,7 +850,6 @@ export class App {
     if (!this.brindato && t > 0.75) {
       this.brindato = true;
       const l = PERCORSO.id === 'inferno' ? TESTI.vittoriaInferno : TESTI.vittoria;
-      this.lineAt = (Math.random() * l.length) | 0;
       this.say(l, 1.5);
     }
     if (!this.contato && (t > f.dura || (this.salta && t > 1.5))) {

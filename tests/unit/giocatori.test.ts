@@ -71,20 +71,21 @@ describe('giocatori finti', () => {
   }, 240000);
 
   it('sul telefono lo stesso giocatore se la cava meglio, ma non è una passeggiata', async () => {
-    const r = await torneo('bravo', 200, true);
+    const r = await torneo('bravo', 400, true);
     const w = r.filter((x) => x.won).length / r.length;
     process.stdout.write(`bravo sul telefono: vittorie ${(w * 100).toFixed(1)}% su ${r.length}\n`);
     expect(w).toBeGreaterThan(0.02);
     expect(w).toBeLessThan(0.25);
   }, 240000);
 
-  it.each([['signoria', 3], ['ponte', 3]] as const)('percorso %s: si può sempre finire senza urti, ma il bravo ci riesce ancora più di rado', async (percorso, livelli) => {
+  it.each([['signoria', 3, 9], ['ponte', 3, 12]] as const)('percorso %s: si può sempre finire senza urti, ma il bravo ci riesce ancora più di rado', async (percorso, livelli, ultimo) => {
     const [p, b] = [await torneo('perfetto', 200, false, percorso), await torneo('bravo', 400, false, percorso)];
     expect(p.filter((x) => !x.won || x.hits)).toEqual([]);
     expect(p[0].hitsPerLevel.length).toBe(livelli);
     const w = b.filter((x) => x.won).length / b.length;
     process.stdout.write(`${percorso}: bravo ${(w * 100).toFixed(1)}% su ${b.length}, durata ${(p.reduce((a, x) => a + x.time, 0) / p.length).toFixed(0)} s\n`);
-    expect(w).toBeGreaterThan(0);
+    // le vittorie si contano sulle dita: per sapere che non è un muro si guarda quanti vedono l'ultimo livello
+    expect(b.filter((x) => x.level === ultimo).length / b.length).toBeGreaterThan(0.04);
     expect(w).toBeLessThan(0.035);
   }, 240000);
 

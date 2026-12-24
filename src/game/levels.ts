@@ -6,7 +6,7 @@
 export let COURSE_LEN = 600;
 /** Quant'è larga ognuna delle cinque corsie disegnate a terra (m). */
 export const CORSIA = 1.1;
-/** Il centro di ogni corsia (m dalla mezzeria). Ogni varco si apre in mezzo a una di queste. */
+/** Il centro di ogni corsia (m dalla mezzeria). Chi viene incontro sta sempre in mezzo a una di queste. */
 export const CORSIE = [-2 * CORSIA, -CORSIA, 0, CORSIA, 2 * CORSIA] as const;
 /** Mezza larghezza della strada giocabile (m): le cinque corsie, arrotondate alle caselle da 4 cm del generatore. */
 export const LANE_HALF = 2.76;
@@ -21,7 +21,9 @@ export const PLAYER = {
   /** accelerazione laterale da tastiera (m/s²) */
   latAcc: 46,
   protect: 1.2,
-  nearMiss: 0.15,
+  nearMiss: 0.2,
+  /** chi passa con uno per parte, a meno di così (m) da tutt'e due, s'è infilato: preciso in mezzo alla corsia ne ha mezzo metro per lato */
+  infilata: 0.7,
   /** sfiorarsi non è urtarsi: fino a qui (m) i vestiti si toccano e basta, e vale come "Per un pelo!" */
   grazia: 0.04,
   /** chi si è già superato con le spalle non conta più: quanto ne resta di traverso (m) */
@@ -32,7 +34,7 @@ export const PLAYER = {
  * Sul telefono il pollice è meno preciso e lo schermo più piccolo: il tempo scorre un filo più piano
  * e per contare come urto bisogna prendersi un po' di più. Percorso e turisti sono gli stessi.
  */
-export const TELEFONO = { tempo: 0.88, grazia: 0.09, preavviso: 1.25 } as const;
+export const TELEFONO = { tempo: 0.88, grazia: 0.08, preavviso: 1.25 } as const;
 
 /**
  * Nessuna fila è mai una parete chiusa: negli ultimi `da` secondi prima dell'incontro
@@ -43,9 +45,9 @@ export const PORTA = { min: 0.8, da: 1.3 } as const;
  * Dietro a un varco unico non spunta nessuno: chi lo attraversa e tira dritto ha la strada libera
  * per almeno `dietro` secondi. `unico` = larghezza oltre la quale un varco non è più una strettoia (m).
  */
-export const STRETTOIA = { dietro: 0.76, unico: 1.4 } as const;
-/** Il muro: gomito a gomito, con una porta sempre aperta che però, spesso, si sposta all'ultimo. */
-export const MURO = { porta: [0.88, 1.04], finale: [0.86, 0.96], scorre: 0.85, ultimi: 34 } as const;
+export const STRETTOIA = { dietro: 0.66, unico: 1.7 } as const;
+/** Il muro: uno per corsia, con una porta sempre aperta che però, spesso, si sposta all'ultimo. */
+export const MURO = { scorre: 0.85, ultimi: 34 } as const;
 
 /**
  * Punti: ogni metro, ogni sfiorata (in serie vale di più, fino a cinque volte), l'arrivo e i vestiti rimasti. Arrivare conta più di tutto.
@@ -82,7 +84,11 @@ export type Pattern =
   | 'vetrine'
   | 'statua'
   | 'fiammata'
-  | 'masso';
+  | 'masso'
+  | 'piccioni'
+  | 'tombino'
+  | 'bassotto'
+  | 'botte';
 
 export type PlaceId = 'servi' | 'lungarno-est' | 'lungarno-ovest' | 'uffizi' | 'signoria' | 'ponte' | 'gola' | 'dite' | 'cocito';
 
@@ -98,8 +104,6 @@ export interface LevelDef {
   /** probabilità che il segno ci sia davvero (livello 6: misto) */
   warnChance: number;
   minGap: number;
-  /** larghezza del varco buono (m) */
-  gap: [number, number];
   /** secondi fra un'ondata e la successiva, a inizio e fine livello */
   beat: [number, number];
   /** metri liberi all'inizio del livello */
@@ -121,81 +125,81 @@ export interface LevelDef {
 const DUOMO: LevelDef[] = [
   {
     id: 1, place: 'servi', from: 0, to: 80, speed: 5.1, speedEnd: 5.5,
-    warn: 0.9, warnChance: 1, minGap: 1.0, gap: [1.12, 1.48], beat: [1.18, 0.95], free: 14, tail: 1.2,
+    warn: 0.9, warnChance: 1, minGap: 1.0, beat: [1.1, 0.88], free: 14, tail: 1.2,
     fill: 0.6, move: 0.76,
-    weights: { singolo: 0.9, fila: 0.6 }, laundry: false,
+    weights: { singolo: 0.9, fila: 0.6, piccioni: 0.5 }, laundry: false,
   },
   {
     id: 2, place: 'servi', from: 80, to: 172, speed: 5.9, speedEnd: 6.2,
-    warn: 0.7, warnChance: 1, minGap: 1.0, gap: [1.03, 1.32], beat: [1.06, 0.89], free: 11, tail: 1.2,
-    fill: 0.76, move: 0.78,
-    weights: { singolo: 0.2, fila: 0.7, fermo: 0.9, trolley: 0.9, zigzag: 0.55 }, laundry: false,
+    warn: 0.7, warnChance: 1, minGap: 1.0, beat: [0.83, 0.7], free: 11, tail: 1.2,
+    fill: 0.88, move: 0.78,
+    weights: { singolo: 0.2, fila: 0.7, fermo: 0.9, trolley: 0.9, zigzag: 0.55, piccioni: 0.55, bassotto: 0.7 }, laundry: false,
   },
   {
     id: 3, place: 'servi', from: 172, to: 278, speed: 6.5, speedEnd: 6.8,
-    warn: 0.58, warnChance: 1, minGap: 1.0, gap: [1, 1.16], beat: [0.84, 0.69], free: 11, tail: 17,
-    fill: 0.8, move: 0.81,
-    weights: { fila: 0.5, fermo: 0.3, trolley: 0.4, selfie: 0.9, coppia: 1.25, finta: 0.8, indietro: 0.7 }, laundry: true,
+    warn: 0.58, warnChance: 1, minGap: 1.0, beat: [0.65, 0.54], free: 11, tail: 17,
+    fill: 0.92, move: 0.81,
+    weights: { fila: 0.5, fermo: 0.3, trolley: 0.4, selfie: 0.9, coppia: 1.25, finta: 0.8, indietro: 0.7, tombino: 0.8, bassotto: 0.6 }, laundry: true,
   },
   {
     id: 4, place: 'lungarno-est', from: 278, to: 380, speed: 7.2, speedEnd: 7.5,
-    warn: 0.5, warnChance: 1, minGap: 0.8, gap: [0.86, 1.03], beat: [0.88, 0.73], free: 28, tail: 1.2,
-    fill: 0.86, move: 0.81,
-    weights: { comitiva: 1.3, fila: 0.4, coppia: 0.42, selfie: 0.4, trolley: 0.3, muro: 0.55, catena: 0.9, giravolta: 0.6, zigzag: 0.33 }, laundry: true, difesa: 0.5,
+    warn: 0.5, warnChance: 1, minGap: 0.8, beat: [0.66, 0.56], free: 28, tail: 1.2,
+    fill: 1, move: 0.81,
+    weights: { comitiva: 1.3, fila: 0.4, coppia: 0.42, selfie: 0.4, trolley: 0.3, muro: 0.55, catena: 0.9, giravolta: 0.6, zigzag: 0.33, botte: 0.75, bassotto: 0.55 }, laundry: true, difesa: 0.5,
   },
   {
     id: 5, place: 'lungarno-est', from: 380, to: 460, speed: 7.7, speedEnd: 8,
-    warn: 0, warnChance: 0, minGap: 0.8, gap: [0.83, 1.01], beat: [0.83, 0.7], free: 11, tail: 1.2, chiuso: 458,
-    fill: 0.85, move: 0.94,
-    weights: { attraversa: 0.9, fila: 0.7, coppia: 0.7, selfie: 0.4, fermo: 0.3, slalom: 0.84, muro: 0.7, finta: 0.7, trappola: 0.84, zigzag: 0.42, indietro: 0.3 }, laundry: true, difesa: 0.55,
+    warn: 0, warnChance: 0, minGap: 0.8, beat: [0.66, 0.56], free: 11, tail: 1.2, chiuso: 458,
+    fill: 1, move: 0.94,
+    weights: { attraversa: 0.9, fila: 0.7, coppia: 0.7, selfie: 0.4, fermo: 0.3, slalom: 0.84, muro: 0.7, finta: 0.7, trappola: 0.84, zigzag: 0.42, indietro: 0.3, tombino: 0.8, piccioni: 0.5 }, laundry: true, difesa: 0.55,
   },
   {
     id: 6, place: 'lungarno-ovest', from: 460, to: 600, speed: 8.2, speedEnd: 9.3,
-    warn: 0.45, warnChance: 0.4, minGap: 0.8, gap: [0.82, 0.94], beat: [0.72, 0.57], free: 20, tail: 1.2,
-    fill: 0.98, move: 0.91,
-    weights: { comitiva: 0.7, fila: 0.5, muro: 1.96, selfie: 0.4, coppia: 0.7, slalom: 0.98, trolley: 0.3, attraversa: 0.5, trappola: 0.84, finta: 0.5, catena: 0.5, giravolta: 0.4 },
+    warn: 0.45, warnChance: 0.4, minGap: 0.8, beat: [0.56, 0.44], free: 20, tail: 1.2,
+    fill: 1, move: 0.91,
+    weights: { comitiva: 0.7, fila: 0.5, muro: 1.96, selfie: 0.4, coppia: 0.7, slalom: 0.98, trolley: 0.3, attraversa: 0.5, trappola: 0.84, finta: 0.5, catena: 0.5, giravolta: 0.4, tombino: 0.65, botte: 0.55, piccioni: 0.4, bassotto: 0.35 },
     laundry: true, difesa: 0.6,
   },
 ];
 const SIGNORIA: LevelDef[] = [
   {
     id: 7, place: 'uffizi', from: 0, to: 170, speed: 7.6, speedEnd: 8,
-    warn: 0.42, warnChance: 0.6, minGap: 0.8, gap: [0.84, 1.01], beat: [0.96, 0.82], free: 16, tail: 1.2,
-    fill: 0.92, move: 0.91,
-    weights: { comitiva: 0.8, fila: 0.6, selfie: 0.6, muro: 0.72, slalom: 0.3, zigzag: 0.42, catena: 0.8, giravolta: 0.8, fermo: 0.5, coppia: 0.65 }, laundry: true, difesa: 0.55,
+    warn: 0.42, warnChance: 0.6, minGap: 0.8, beat: [0.69, 0.6], free: 16, tail: 1.2,
+    fill: 1, move: 0.91,
+    weights: { comitiva: 0.8, fila: 0.6, selfie: 0.6, muro: 0.72, slalom: 0.3, zigzag: 0.42, catena: 0.8, giravolta: 0.8, fermo: 0.5, coppia: 0.65, bassotto: 0.7, piccioni: 0.6, botte: 0.55 }, laundry: true, difesa: 0.55,
   },
   {
     id: 8, place: 'uffizi', from: 170, to: 345, speed: 8.4, speedEnd: 8.9,
-    warn: 0, warnChance: 0, minGap: 0.8, gap: [0.82, 0.97], beat: [0.87, 0.73], free: 12, tail: 1.2,
-    fill: 0.94, move: 0.96,
-    weights: { attraversa: 0.8, finta: 0.9, trappola: 1.04, muro: 1.04, slalom: 0.65, indietro: 0.7, zigzag: 0.52, selfie: 0.5, coppia: 0.65, giravolta: 0.4 }, laundry: true, difesa: 0.6,
+    warn: 0, warnChance: 0, minGap: 0.8, beat: [0.685, 0.58], free: 12, tail: 1.2,
+    fill: 1, move: 0.96,
+    weights: { attraversa: 0.8, finta: 0.9, trappola: 1.04, muro: 1.04, slalom: 0.65, indietro: 0.7, zigzag: 0.52, selfie: 0.5, coppia: 0.65, giravolta: 0.4, tombino: 0.95, bassotto: 0.5, piccioni: 0.4 }, laundry: true, difesa: 0.6,
   },
   {
     id: 9, place: 'signoria', from: 345, to: 500, speed: 9.2, speedEnd: 9.9,
-    warn: 0.38, warnChance: 0.35, minGap: 0.8, gap: [0.82, 0.93], beat: [0.81, 0.65], free: 14, tail: 1.2,
+    warn: 0.38, warnChance: 0.35, minGap: 0.8, beat: [0.62, 0.51], free: 14, tail: 1.2,
     fill: 1, move: 0.94,
-    weights: { muro: 2.25, comitiva: 0.7, slalom: 1.05, trappola: 1.05, finta: 0.6, catena: 0.6, giravolta: 0.5, attraversa: 0.5, zigzag: 0.6, coppia: 0.52 }, laundry: true, difesa: 0.65,
+    weights: { muro: 2.25, comitiva: 0.7, slalom: 1.05, trappola: 1.05, finta: 0.6, catena: 0.6, giravolta: 0.5, attraversa: 0.5, zigzag: 0.6, coppia: 0.52, piccioni: 0.8, tombino: 0.75, botte: 0.65 }, laundry: true, difesa: 0.65,
   },
 ];
 
 const PONTE: LevelDef[] = [
   {
     id: 10, place: 'ponte', from: 0, to: 176, speed: 9, speedEnd: 9.5,
-    warn: 0.38, warnChance: 0.55, minGap: 0.8, gap: [0.82, 0.95], beat: [0.8, 0.68], free: 16, tail: 1.2,
+    warn: 0.38, warnChance: 0.55, minGap: 0.8, beat: [0.61, 0.52], free: 16, tail: 1.2,
     fill: 1, move: 0.94,
-    weights: { vetrine: 1.7, comitiva: 0.6, selfie: 0.5, muro: 1.26, slalom: 0.9, zigzag: 0.9, catena: 0.6, giravolta: 0.6, coppia: 0.49, fermo: 0.3 }, laundry: true, difesa: 0.6,
+    weights: { vetrine: 1.7, comitiva: 0.6, selfie: 0.5, muro: 1.26, slalom: 0.9, zigzag: 0.9, catena: 0.6, giravolta: 0.6, coppia: 0.49, fermo: 0.3, botte: 0.8, bassotto: 0.65, piccioni: 0.5 }, laundry: true, difesa: 0.6,
   },
   {
     id: 11, place: 'ponte', from: 176, to: 338, speed: 9.8, speedEnd: 10.3,
-    warn: 0, warnChance: 0, minGap: 0.8, gap: [0.82, 0.94], beat: [0.74, 0.62], free: 14, tail: 1.2,
+    warn: 0, warnChance: 0, minGap: 0.8, beat: [0.61, 0.515], free: 14, tail: 1.2,
     fill: 1, move: 0.96,
-    weights: { statua: 1.6, attraversa: 0.6, finta: 0.8, trappola: 1.68, muro: 1.89, slalom: 1.26, indietro: 0.6, zigzag: 1.05, selfie: 0.4, giravolta: 0.5 }, laundry: true, difesa: 0.65,
+    weights: { statua: 1.6, attraversa: 0.6, finta: 0.8, trappola: 1.68, muro: 1.89, slalom: 1.26, indietro: 0.6, zigzag: 1.05, selfie: 0.4, giravolta: 0.5, tombino: 1.15, botte: 0.7, piccioni: 0.5 }, laundry: true, difesa: 0.65,
   },
   {
     id: 12, place: 'ponte', from: 338, to: 500, speed: 10.6, speedEnd: 11.3,
-    warn: 0.34, warnChance: 0.35, minGap: 0.8, gap: [0.82, 0.9], beat: [0.68, 0.56], free: 14, tail: 1.2,
+    warn: 0.34, warnChance: 0.35, minGap: 0.8, beat: [0.585, 0.48], free: 14, tail: 1.2,
     fill: 1, move: 0.96,
-    weights: { muro: 3.08, statua: 0.9, vetrine: 0.8, comitiva: 0.6, slalom: 1.76, trappola: 1.76, finta: 0.5, catena: 0.6, giravolta: 0.5, attraversa: 0.4, zigzag: 1.1 }, laundry: true, difesa: 0.7,
+    weights: { muro: 3.08, statua: 0.9, vetrine: 0.8, comitiva: 0.6, slalom: 1.76, trappola: 1.76, finta: 0.5, catena: 0.6, giravolta: 0.5, attraversa: 0.4, zigzag: 1.1, tombino: 1.3, botte: 0.9, bassotto: 0.6, piccioni: 0.5 }, laundry: true, difesa: 0.7,
   },
 ];
 
@@ -203,21 +207,21 @@ const PONTE: LevelDef[] = [
 const INFERNO: LevelDef[] = [
   {
     id: 13, place: 'gola', from: 0, to: 200, speed: 10.9, speedEnd: 11.5,
-    warn: 0.36, warnChance: 0.5, minGap: 0.8, gap: [0.82, 0.89], beat: [0.67, 0.54], free: 20, tail: 1.2,
+    warn: 0.36, warnChance: 0.5, minGap: 0.8, beat: [0.59, 0.48], free: 20, tail: 1.2,
     fill: 1, move: 0.96,
-    weights: { fiammata: 2.56, masso: 1.0, muro: 2.6, comitiva: 0.5, selfie: 0.6, slalom: 1.56, zigzag: 1.3, catena: 0.6, giravolta: 0.6, coppia: 0.35, finta: 0.4 }, laundry: true, difesa: 0.7,
+    weights: { fiammata: 2.56, masso: 1.0, muro: 2.6, comitiva: 0.5, selfie: 0.6, slalom: 1.56, zigzag: 1.3, catena: 0.6, giravolta: 0.6, coppia: 0.35, finta: 0.4, bassotto: 1, tombino: 0.9 }, laundry: true, difesa: 0.7,
   },
   {
     id: 14, place: 'dite', from: 200, to: 400, speed: 11.7, speedEnd: 12.4,
-    warn: 0, warnChance: 0, minGap: 0.8, gap: [0.82, 0.87], beat: [0.63, 0.52], free: 16, tail: 1.2,
+    warn: 0, warnChance: 0, minGap: 0.8, beat: [0.54, 0.45], free: 16, tail: 1.2,
     fill: 1, move: 0.96,
-    weights: { fiammata: 5.2, masso: 0.6, statua: 0.8, attraversa: 0.5, finta: 0.6, trappola: 2.88, muro: 4.8, slalom: 3.84, indietro: 0.6, zigzag: 2.88, giravolta: 0.5, coppia: 0.28 }, laundry: true, difesa: 0.8,
+    weights: { fiammata: 5.2, masso: 0.6, statua: 0.8, attraversa: 0.5, finta: 0.6, trappola: 2.88, muro: 4.8, slalom: 3.84, indietro: 0.6, zigzag: 2.88, giravolta: 0.5, coppia: 0.28, tombino: 2.1, bassotto: 1 }, laundry: true, difesa: 0.8,
   },
   {
     id: 15, place: 'cocito', from: 400, to: 600, speed: 12.8, speedEnd: 14,
-    warn: 0.32, warnChance: 0.3, minGap: 0.8, gap: [0.82, 0.87], beat: [0.61, 0.5], free: 14, tail: 1.0,
+    warn: 0.32, warnChance: 0.3, minGap: 0.8, beat: [0.52, 0.43], free: 14, tail: 1.0,
     fill: 1, move: 0.96,
-    weights: { fiammata: 4.68, masso: 0.8, muro: 6.4, comitiva: 0.8, slalom: 5.12, trappola: 2.88, statua: 0.6, catena: 0.4, giravolta: 0.5, attraversa: 0.4, zigzag: 3.2, coppia: 0.28 }, laundry: true, difesa: 0.85,
+    weights: { fiammata: 4.68, masso: 0.8, muro: 6.4, comitiva: 0.8, slalom: 5.12, trappola: 2.88, statua: 0.6, catena: 0.4, giravolta: 0.5, attraversa: 0.4, zigzag: 3.2, coppia: 0.28, bassotto: 1.6, tombino: 1.5 }, laundry: true, difesa: 0.85,
   },
 ];
 

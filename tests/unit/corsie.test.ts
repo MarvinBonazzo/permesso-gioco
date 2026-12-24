@@ -1,24 +1,43 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { generateCourse, usaPercorso } from '../../src/game/course';
+import { generateCourse, touristBoxes, touristX, usaPercorso, type Box } from '../../src/game/course';
 import { leggiCorsie, nuoveCorsie } from '../../src/game/corsie';
-import { CORSIE, GUIDA, LANE_HALF, PERCORSI } from '../../src/game/levels';
+import { CORSIE, GUIDA, PERCORSI, PLAYER } from '../../src/game/levels';
 import { Sim } from '../../src/game/sim';
 
 describe.each(PERCORSI.map((p) => [p.id] as const))('corsie a terra, percorso %s', (id) => {
   beforeAll(() => usaPercorso(id));
   afterAll(() => usaPercorso('duomo'));
 
-  it('ogni varco si apre in mezzo a una corsia, e i fiorini ci stanno al centro', () => {
+  it('all’incontro ognuno sta in mezzo alla sua corsia, anche chi si è appena spostato', () => {
     for (let seed = 1; seed <= 40; seed++) {
       const c = generateCourse(seed * 7919 + 31);
       for (const w of c.waves) {
-        // nelle corsie di bordo un varco grande si appoggia al muro: al più si scosta di quel tanto
-        const scarto = Math.min(...CORSIE.map((x) => Math.abs(x - w.golden)));
-        expect(scarto, `seme ${seed}, ${w.pattern} a ${w.sc.toFixed(0)} m`).toBeLessThanOrEqual(Math.max(0, CORSIE[4] - (LANE_HALF - w.gap / 2)) + 1e-6);
+        expect(CORSIE).toContain(w.golden);
+        for (const t of w.tourists) for (const tau of [6, 0.1, 0, -0.1]) {
+          // prima di spostarsi sta in mezzo a un'altra corsia, o alla vetrina sul marciapiede
+          const x = touristX(t, tau), fuori = Math.min(...CORSIE.map((q) => Math.abs(q - x)));
+          if (tau === 6 && (t.vetrina || t.onda)) continue;
+          expect(fuori, `seme ${seed}, ${w.pattern} a ${w.sc.toFixed(0)} m, ${tau} s prima`).toBeLessThan(1e-6);
+        }
       }
-      for (const f of c.fiorini) expect(CORSIE).toContain(Math.abs(f.x) === 0 ? 0 : f.x);
+      for (const f of c.fiorini) expect(CORSIE).toContain(f.x);
+      for (const l of c.laundry) expect(CORSIE).toContain(l.x);
     }
-  });
+  }, 30_000);
+
+  it('chi corre in mezzo a una corsia libera non tocca chi sta in quelle accanto', () => {
+    const scatole: Box[] = [];
+    for (let seed = 1; seed <= 40; seed++) for (const w of generateCourse(seed * 7919 + 31).waves) for (const t of w.tourists) {
+      // il bastone da selfie si allunga apposta nella corsia accanto
+      const n = touristBoxes(t, 0, scatole);
+      for (let b = 0; b < (t.sweep ? 1 : n); b++) for (const x of CORSIE) {
+        const q = scatole[b], aria = Math.abs(q.x - x) - q.hw - PLAYER.halfFront;
+        // o ce l'ha proprio davanti, o fra i due resta aria che si vede
+        if (aria > 0) expect(aria, `seme ${seed}, ${w.pattern}, ${t.kind}`).toBeGreaterThan(0.2);
+        else expect(Math.abs(q.x - x)).toBeLessThan(0.4);
+      }
+    }
+  }, 30_000);
 
   it('la scia non inganna: chi segue solo quella arriva in fondo, quasi sempre senza urti', () => {
     const N = 24;

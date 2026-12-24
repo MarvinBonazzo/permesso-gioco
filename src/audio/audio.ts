@@ -392,6 +392,14 @@ export class GameAudio {
     if (ghiaccio) { this.fx('tin', 0.3, 0.42 + Math.random() * 0.1, 0, lato); this.fx('tin', 0.2, 0.63, 0.04, lato); this.fx('botta', 0.35, 1.5, 0, lato); }
     else { this.fx('stoffa', 0.8, 0.4 + Math.random() * 0.08, 0, lato); this.fx('botto', 0.22, 0.55 + Math.random() * 0.1, 0, lato); }
   }
+  /** piccioni che s'alzano, cani che tirano, coperchi che saltano */
+  ostacolo(o: string, lato: number): void {
+    if (o === 'piccioni') { this.fx('stoffa', 0.5, 1.7, 0, lato); this.fx('stoffa', 0.35, 2.1, 0.07, -lato); }
+    else if (o === 'bassotto') this.fx('bau', 0.4, 1 + Math.random() * 0.2, 0, lato);
+    else if (o === 'cerbero') [0.62, 0.55, 0.7].forEach((r, i) => this.fx('bau', 0.34, r, i * 0.09, lato));
+    else if (o === 'tombino') { this.fx('campana', 0.16, 2.6, 0, lato); this.fx('sproing', 0.3, 1.2, 0.02, lato); }
+    else if (o === 'arca') { this.fx('botta', 0.4, 0.6, 0, lato); this.fx('trombone', 0.16, 0.6, 0.03, lato); }
+  }
   flash(): void { this.fx('scatto', 0.35, 0.9 + Math.random() * 0.3, 0, Math.random() * 1.4 - 0.7); }
 
   // ---------------------------------------------------------------- finali

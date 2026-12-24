@@ -340,6 +340,19 @@ export function scatto(): Onda {
   }
   return chiudi(o, 0.7);
 }
+/** Bassotto che ha visto qualcosa: "bau bau!". */
+export function bau(): Onda {
+  const o = vuota(0.42), f = new Filtro(1100, 2.2);
+  let ph = 0;
+  for (let i = 0; i < o.length; i++) {
+    const t = i / FREQ, q = t < 0.2 ? t : t - 0.2, k = Math.min(1, q / 0.15), e = q < 0.15 ? Math.sin(Math.PI * k ** 0.55) : 0;
+    ph += (520 - 250 * k) / FREQ;
+    if (i % 32 === 0) f.metti(1500 - 700 * k, 2.2);
+    const dente = 2 * (ph % 1) - 1;
+    o[i] = f.passa(dente + rumore() * 0.35).banda * e;
+  }
+  return chiudi(o, 0.7, 0.02);
+}
 /** Piccione che osserva: "cu-cuuu". */
 export function piccione(): Onda {
   const o = vuota(1.1);
@@ -494,7 +507,7 @@ export const SUONI = {
   nudo0: () => passo(true, 0), nudo1: () => passo(true, 1), nudo2: () => passo(true, 2), bucato, scatto,
   riso0: () => risata(150, 'a', 9, 0.165, 1), riso1: () => risata(270, 'a', 11, 0.14, 1.17), riso2: () => risata(330, 'i', 12, 0.12, 1.2, 1),
   riso3: () => risata(112, 'o', 7, 0.2, 0.94), riso4: () => risata(235, 'e', 10, 0.15, 1.1, 0.5),
-  trombone: () => trombone(58, 0.42, 0.4), giu: () => coulisse(1250, 260, 0.75), campana: () => campana(233), piccione, fagotto: () => fagotto(55), timpano: () => timpano(45), piatto: () => piatto(),
+  trombone: () => trombone(58, 0.42, 0.4), giu: () => coulisse(1250, 260, 0.75), campana: () => campana(233), piccione, bau, fagotto: () => fagotto(55), timpano: () => timpano(45), piatto: () => piatto(),
   folla: () => folla(), applausi: () => applausi(), botto, fischio: () => coulisse(420, 1700, 0.55), fiume: () => fiume(),
 } satisfies Record<string, () => Onda>;
 export type Suono = keyof typeof SUONI;

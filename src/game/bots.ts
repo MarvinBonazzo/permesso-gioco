@@ -3,8 +3,8 @@
  * (perfetto) e regolare la difficoltà su persone vere (medio, bravo).
  * Girano sia nei test sia nel gioco vero, con ?bot=perfetto|medio|bravo.
  */
-import { FUOCO_HD, MASSO_AVANTI, NOMINAL_S, giroAmount, touristX, type Course } from './course';
-import { LANE_HALF, LEVELS, PLAYER } from './levels';
+import { CANE_HALF, FUOCO_HD, MASSO_AVANTI, NOMINAL_S, caneAmount, giroAmount, touristX, type Course } from './course';
+import { CORSIA, LANE_HALF, LEVELS, PLAYER } from './levels';
 import { Rng, clamp, lerp } from './rng';
 import { emptyInput, type Input, type Sim } from './sim';
 
@@ -148,6 +148,10 @@ export class HumanBot implements Bot {
       }
       list.push({ id: t.id, s: q.s, x: q.x, vx, w: stopped ? 0 : t.w, hw: t.hw + largo, hd: 0.2 + largo, dest });
       if (t.trolley) list.push({ id: t.id, s: q.s + 0.72, x: q.x, vx, w: stopped ? 0 : t.w, hw: 0.22, hd: 0.2, dest });
+      if (t.cane) {
+        const c = t.cane, visto = (c.warn > 0 ? q.tau <= c.from + c.warn : q.tau <= c.from + 0.35 && this.canRead(t.id)) || q.tau < c.from - 0.12;
+        list.push({ id: t.id, s: q.s - 0.1, x: q.x + c.side * CORSIA * (visto ? 1 : caneAmount(c, q.tau)), vx: 0, w: t.w, hw: CANE_HALF, hd: 0.26, dest: null });
+      }
       if (t.sweep) {
         const sw = t.sweep;
         const on = (sw.warn > 0 ? q.tau <= sw.from + sw.warn : q.tau <= sw.from + 0.4 && this.canRead(q.def.id)) || q.tau < sw.from - 0.12;

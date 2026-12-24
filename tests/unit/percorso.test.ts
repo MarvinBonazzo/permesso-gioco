@@ -129,7 +129,7 @@ describe.each(PERCORSI.map((p) => [p.id, p] as const))('percorso %s', (id, def) 
       if (t.fuoco) continue; // le fiammate ci sono solo quando bruciano
       const n = touristBoxes(t, ownTau(t, w, 0.5), boxes);
       expect(n).toBeGreaterThan(0);
-      for (let i = 0; i < n; i++) expect(boxes[i].hw).toBeLessThan(t.giro ? 0.7 : t.masso ? 0.5 : 0.4);
+      for (let i = 0; i < n; i++) expect(boxes[i].hw).toBeLessThan(t.giro ? 0.7 : t.masso ? 0.5 : t.cosa ? 0.45 : 0.4);
     }
   });
 });

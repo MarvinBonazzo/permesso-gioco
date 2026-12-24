@@ -272,9 +272,9 @@ export class Sim {
   private pass(q: Tourist): void {
     q.passed = true;
     if (q.hit) return;
-    if (q.def.kind === 'calciante' && q.minClear < 0.9) this.premio('calciante', q.lato);
+    if (q.def.kind === 'calciante' && q.minClear < 0.5) this.premio('calciante', q.lato);
     // uno di qua e uno di là nello stesso momento: ci si è infilati in mezzo
-    if (q.minClear < 0.34) {
+    if (q.minClear < PLAYER.infilata) {
       if (this.t - this.accanto.t < 0.16 && this.accanto.lato === -q.lato) {
         this.premio('infilata', q.lato);
         this.accanto.t = -9;

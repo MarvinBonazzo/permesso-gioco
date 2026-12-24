@@ -51,7 +51,7 @@ export function assegna(corso: Course): Map<number, Aspetto> {
   const dai = (t: TouristDef, a: Aspetto): void => { ultimo.set(a, t.sc); out.set(t.id, a); };
   for (const w of corso.waves) {
     for (const t of w.tourists) {
-      if (t.fuoco) continue;
+      if (t.fuoco || t.cosa) continue;
       const r = new Rng(t.seed ^ 0x1265);
       if (t.kind === 'innamorata') {
         const lui = w.tourists.find((q) => q.kind === 'innamorato');
@@ -63,7 +63,7 @@ export function assegna(corso: Course): Map<number, Aspetto> {
       if (t.vetrina) continue;
       // in posa per la foto c'è spesso una statua vivente
       if (t.posa) { if (libero('statua', t.sc) && r.chance(0.65)) dai(t, 'statua'); continue; }
-      if (t.giro || t.spalle || t.masso || t.catena !== undefined) continue;
+      if (t.giro || t.spalle || t.masso || t.cane || t.catena !== undefined) continue;
       const l = (parti[t.kind] ?? []).filter((a) => libero(a, t.sc) && !(t.onda && a === 'corridore') && !(a === 'nonna' && !t.trolley));
       if (l.length && r.chance(giu ? 0.72 : SPESSO)) dai(t, r.pick(l));
     }

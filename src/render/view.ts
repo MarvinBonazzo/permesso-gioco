@@ -3,8 +3,8 @@
  * Legge lo stato della Sim e non lo modifica mai.
  */
 import * as THREE from 'three';
-import { GARMENTS, LANE_HALF, LEVELS, PLAYER, type Garment } from '../game/levels';
-import { KINDS, MASSO_AVANTI, giroAmount, sweepAmount, touristS, touristX, TROLLEY_BACK, VETRINA_X, TROLLEY_LAG, type Course, type Fuoco, type Kind, type TouristDef } from '../game/course';
+import { CORSIA, GARMENTS, LANE_HALF, LEVELS, PLAYER, type Garment } from '../game/levels';
+import { CANE_AVANTI, KINDS, MASSO_AVANTI, caneAmount, giroAmount, sweepAmount, touristS, touristX, TROLLEY_BACK, VETRINA_X, TROLLEY_LAG, type Course, type Fuoco, type Kind, type TouristDef } from '../game/course';
 import { Rng, clamp, lerp } from '../game/rng';
 import type { Premio, Sim, Tourist } from '../game/sim';
 import { BoneStore, CharMaterials, CharMesh, MAX_ROWS, PAL, SLOT, type Finezza } from './charMaterial';
@@ -19,6 +19,7 @@ import { FILO, type CastAssets, type PropId } from './assets';
 import type { City } from './cityApi';
 import { Fiorini } from './fiorini';
 import { Marks } from './marks';
+import { Ostacoli } from './ostacoli';
 import { DisegnoCorsie } from './corsie';
 import { Censor, FX, Particles } from './fx';
 import { scarto, type GameCamera } from './camera';
@@ -125,10 +126,14 @@ export class GameView {
   private folla: [CharMesh, CharMesh];
   /** chi è chi in questa partita: numero del turista -> personaggio speciale */
   private aspetti = new Map<number, Aspetto>();
+  /** chi è, a vederlo: il personaggio speciale di cui è vestito, o il suo tipo */
+  chi(d: TouristDef): Figura { return d.statua ? 'statua' : this.aspetti.get(d.id) ?? d.kind; }
   private heroBody: CharMesh;
   private heroPeli: CharMesh;
   private heroParts = {} as Record<Garment, CharMesh>;
   private props = {} as Record<PropId, CharMesh>;
+  /** piccioni, tombini, cani e botti */
+  readonly ostacoli: Ostacoli;
   private oste: CharMesh;
   private osteRest;
   private fly = {} as Record<Garment, CharMesh>;
@@ -212,6 +217,7 @@ export class GameView {
       this.props[id as PropId] = m;
       attori.add(m.group);
     }
+    this.ostacoli = new Ostacoli(this.store, this.mats, this.free, attori, (x, z) => this.city.sunAt(this.frame.world, x, z));
     this.oste = new CharMesh(cast.oste.geo, this.mats, 1);
     this.osteRest = cast.oste.rest;
     attori.add(this.oste.group);
@@ -242,6 +248,7 @@ export class GameView {
     this.resto.length = 0;
     this.free.length = 0;
     for (let r = MAX_ROWS - 1; r >= 14; r--) this.free.push(r);
+    this.ostacoli.reset();
     this.cloths = GARMENTS.map((g, i) => ({
       g, row: 1 + i, mode: i < GARMENTS.length - worn ? 'gone' : 'worn', t: 0,
       from: new THREE.Vector3(), owner: -1, spin: new THREE.Vector3(), pos: new THREE.Vector3(),
@@ -279,7 +286,7 @@ export class GameView {
   // ---------------------------------------------------------------- eventi
 
   onHit(q: Tourist, g: Garment, side: number): void {
-    const fuoco = !!q.def.fuoco, a = fuoco ? null : this.actor(q.def);
+    const cosa = !!q.def.cosa, fuoco = !!q.def.fuoco || cosa, a = fuoco ? null : this.actor(q.def);
     if (a) a.bump = 0;
     this.bump = 0;
     this.bumpSide = side;
@@ -287,11 +294,11 @@ export class GameView {
     c.mode = 'fly';
     c.t = 0;
     c.owner = fuoco ? -1 : q.def.id;
-    c.brucia = fuoco && q.s < 400;
+    c.brucia = fuoco && !cosa && q.s < 400;
     c.from.set(this.hero.x, PARTE[g], this.hero.z);
     c.spin.set(Math.random() * 6 + 5, Math.random() * 8 - 4, Math.random() * 6 - 3);
     this.fx.burst(FX.star, this.hero.x, 1.15, this.hero.z, 12, 3.4, [0xffd23f, 0xff8c42, 0xffffff, 0xff5964], { life: 0.55, s: 0.17, g: 5 });
-    this.fx.burst(FX.puff, this.hero.x, 0.8, this.hero.z, fuoco ? 12 : 6, 1.6, c.brucia ? [0x2a2220, 0x4a3a34] : [0xffffff], { life: fuoco ? 0.8 : 0.5, s: 0.25, ds: 0.6 });
+    this.fx.burst(FX.puff, this.hero.x, 0.8, this.hero.z, fuoco ? 12 : 6, 1.6, c.brucia ? [0x2a2220, 0x4a3a34] : q.def.cosa === 'piccioni' ? [0xffffff, 0x9aa3b2, 0xd9d9d6] : [0xffffff], { life: fuoco ? 0.8 : 0.5, s: 0.25, ds: 0.6 });
   }
 
   onLaundry(g: Garment | null, x: number, y: number, z: number): void {
@@ -320,7 +327,7 @@ export class GameView {
   private gather(sim: Sim, laugh: boolean): void {
     const rng = new Rng(Math.floor(sim.s * 100) + 3);
     const near = sim.tourists
-      .filter((q) => !q.def.fuoco && Math.abs(q.s - sim.s) < 40)
+      .filter((q) => !q.def.fuoco && !q.def.cosa && Math.abs(q.s - sim.s) < 40)
       .sort((a, b) => Math.abs(a.s - sim.s) - Math.abs(b.s - sim.s));
     const want = laugh ? Math.max(11, Math.min(this.crowdMax, 20)) : PLATEA.length;
     const list: { kind: Kind; chi?: Aspetto; seed: number; x: number; z: number; garment: Garment | null; row: number; size: number; sun?: number }[] = [];
@@ -466,13 +473,17 @@ export class GameView {
     for (const g of GARMENTS) { this.heroParts[g].begin(); this.fly[g].begin(); }
     for (const id in this.props) this.props[id as PropId].begin();
     this.oste.begin();
+    this.ostacoli.begin();
     this.marks.begin(time);
     this.fiorini.begin(time);
     const fiamme = this.city.fiamme(f.world);
     fiamme?.inizio();
     this.infernali = 0;
 
-    if (this.mode === 'lost' || this.mode === 'won') this.drawExtras(dt, time, this.mode === 'lost', cam);
+    if (this.mode === 'lost' || this.mode === 'won') {
+      this.drawExtras(dt, time, this.mode === 'lost', cam);
+      this.ostacoli.fermi(this.hero.x, this.hero.z, this.mode === 'lost' ? 4.2 : 9, dt);
+    }
     else this.drawTourists(sim, dt, lag, s, f.world);
     this.drawHero(sim, dt, x, f, time);
     this.drawCloths(sim, dt, time, f.world);
@@ -489,6 +500,8 @@ export class GameView {
     for (const g of GARMENTS) { this.heroParts[g].end(this.shadows); this.fly[g].end(this.shadows); }
     for (const id in this.props) this.props[id as PropId].end(this.shadows);
     this.oste.end(this.shadows && this.mode === 'won');
+    this.ostacoli.end(this.shadows);
+    if (this.ostacoli.tinta) { this.palDirty = true; this.ostacoli.tinta = false; }
     this.marks.end();
     fiamme?.fine();
     this.corsie.update(sim, s, dt, time, this.preavviso, this.mode === 'run');
@@ -644,6 +657,8 @@ export class GameView {
   private drawTourists(sim: Sim, dt: number, lag: number, s: number, world: WorldId): void {
     const p = this.pose;
     const f: Frame = { world, x: 0, z: 0, yaw: 0 };
+    this.passoT = dt;
+    this.passoS = s;
     for (const q of sim.tourists) {
       const d = q.def;
       const tau = q.tau - lag;
@@ -653,7 +668,6 @@ export class GameView {
       frameAt(qs, f);
       if (f.world !== world) continue;
       const qx = touristX(d, tau);
-      if (d.fuoco) { this.drawFuoco(d, d.fuoco, tau, f); continue; }
       // sul Lungarno andata e ritorno si sfiorano: chi aspetta dopo il dietrofront non si vede prima, chi è già passato se ne va appena esce dall'inquadratura
       if (world === 'lungarno') {
         if ((d.sc > 462 && s < 458.5) || this.passati.has(d.id)) continue;
@@ -662,6 +676,8 @@ export class GameView {
           if (s > 470 || !this.inVista(q.x, q.z)) { this.passati.add(d.id); continue; }
         }
       }
+      if (d.cosa) { this.drawCosa(d, tau, f, qx, ds, dt, q.hit); continue; }
+      if (d.fuoco) { this.drawFuoco(d, d.fuoco, tau, f); continue; }
       const a = this.actor(d);
       if (!a) continue;
       if (!a.fatto && a.cresce < 1) { const q = toWorld(f, qx); if (!this.inVista(q.x, q.z)) a.cresce = 1; }
@@ -717,7 +733,7 @@ export class GameView {
       if (!this.ferma) {
         touristPose(p, this.rests[d.kind].rest, {
           kind: d.kind, chi, ph: a.ph, t: a.t, still: a.still, gawk: d.posa || d.statua || bottega ? 0 : a.gawk, eyes: eyes * verso, shoulders: sh * verso, feet: ft * verso, vx: bottega ? 0 : a.vx * verso,
-          sweep: sa, sweepSide: sw?.side ?? 1, bump: a.bump, seed: d.seed, giro, catena: d.catena, posa: d.posa, spinge: !!d.masso, vetrina: bottega ? ease((m0.from + 0.75 - tau) / 0.3) : undefined,
+          sweep: sa, sweepSide: sw?.side ?? 1, bump: a.bump, seed: d.seed, giro, catena: d.catena, mano: d.group === 1 ? (d.kind === 'innamorata' ? 1 : -1) : undefined, posa: d.posa, spinge: !!d.masso, tira: d.cane ? d.cane.side * (0.15 + 0.85 * caneAmount(d.cane, tau)) : undefined, vetrina: bottega ? ease((m0.from + 0.75 - tau) / 0.3) : undefined,
         });
         solve(p, this.rests[d.kind].rest, pt.x, su, pt.z, yaw, a.size * ease(a.cresce), this.store.data, this.store.rowOffset(a.row));
         a.fatto = true;
@@ -739,9 +755,38 @@ export class GameView {
     }
   }
 
+  /** durata del fotogramma e punto in cui si è, per chi disegna gli oggetti */
+  private passoT = 0;
+  private passoS = 0;
+  /** Piccioni e tombini: si vedono da lontano, e un segno a terra dice quando sta per succedere qualcosa. */
+  private drawCosa(d: TouristDef, tau: number, f: Frame, qx: number, ds: number, dt: number, preso: boolean): void {
+    if (ds > 66) return;
+    const subito = this.modeT < 0.2, p = toWorld(f, qx);
+    if (d.cosa === 'piccioni') {
+      const m = d.moves[0], salto = m ? clamp((m.from - tau) / (m.from - m.to), 0, 1) : 0;
+      // quando gli si passa accanto scappano tutti; se gli si va addosso, anche prima
+      this.ostacoli.piccioni(d.id, d.seed, f, qx, m ? salto : 0, m ? Math.sign(m.x1 - m.x0) : 0, preso ? Math.max(0.12, 0.2 - tau) : 0.02 - tau, dt, ds, subito || (ds < 60 && !this.inVista(p.x, p.z)));
+      this.drawMarks(d, tau, f);
+      return;
+    }
+    const u = d.fuoco!, da = u.from + u.warn * this.preavviso, trema = clamp((da - tau) / (da - u.from), 0, 1);
+    const fuori = tau >= u.from ? 0 : clamp((u.from - tau) / 0.13, 0, 1), R = d.hw * 2 + 0.34;
+    if (tau < da && tau > -0.1) this.marks.add(2, p.x, p.z, f.yaw, R, R, trema, Math.min(1, (da - tau) / 0.09));
+    this.ostacoli.tombino(d.id, d.seed, f, qx, trema > 0 ? 0.35 + 0.65 * trema : 0, fuori, f.world === 'inferno', f.world === 'inferno' && d.sc > 400, dt, ds, subito || !this.inVista(p.x, p.z));
+  }
+
   private drawHeld(d: TouristDef, a: Actor, tau: number, qs: number, qx: number, f: Frame, sun: number, sa: number): void {
     this.propSlot = 0;
-    if (d.masso) {
+    if (d.cane) {
+      const a1 = caneAmount(d.cane, tau), sinistra = d.cane.side > 0;
+      let mano: { x: number; y: number; z: number } | null = null;
+      if (!this.ferma) { lastBonePos(sinistra ? B.handL : B.handR, p3); mano = p3; }
+      this.ostacoli.cane(d.id, d.seed, f, qx + d.cane.side * CORSIA * a1, lerp(CANE_AVANTI, 0.1, a1), d.cane.side, a1, a1, f.world === 'inferno', mano, this.passoT, qs - this.passoS, a.cresce >= 1);
+    }
+    if (d.botte) {
+      const w = toWorld(f, qx), k = MASSO_AVANTI;
+      this.ostacoli.botte(d.id, d.seed, w.x + Math.sin(f.yaw) * k, w.z + Math.cos(f.yaw) * k, f.yaw + clamp(a.vx * 0.35, -0.7, 0.7), d.masso!, d.sc - qs + Math.abs(qx - d.x) * 0.8, this.passoT, qs - this.passoS, a.cresce >= 1);
+    } else if (d.masso) {
       // il masso rotola davanti: gira quanto la strada che ha fatto, in avanti e di lato
       const k = MASSO_AVANTI, r = d.masso * 1.06, w = toWorld(f, qx), prima = this.ferma, slot = this.propSlot;
       e3.set(0, f.yaw, 0);
@@ -843,6 +888,13 @@ export class GameView {
     if (g && g.warn > 0 && tau < g.from + g.warn * P && tau > -0.1) {
       const R = (d.hw + g.largo) * 2 + 0.14, c = at(d.sc, d.x);
       this.marks.add(2, c.x, c.z, yaw, R, R, clamp(1 - (tau - g.from * 0.5) / (g.from * 0.5 + g.warn * P), 0, 1), Math.min(1, (g.from + g.warn * P - tau) / 0.09));
+    }
+    const cn = d.cane;
+    if (cn && cn.warn > 0 && tau < cn.from + cn.warn * P && tau > -0.1) {
+      const da = cn.from + cn.warn * P, k = clamp(1 - (tau - cn.to) / (da - cn.to), 0, 1), show = Math.min(1, (da - tau) / 0.09);
+      const c = at(d.sc, d.x + cn.side * CORSIA), mid = at(d.sc, d.x + (cn.side * CORSIA) / 2);
+      this.marks.add(0, c.x, c.z, yaw, 0.86, 2.5, k, show);
+      this.marks.add(1, mid.x, mid.z, yaw + (cn.side < 0 ? Math.PI : 0), 0.7, 0.86, k, show);
     }
     for (const m of d.moves) {
       if (m.warn <= 0 || tau > m.from + m.warn * P || tau < m.to - 0.12) continue;

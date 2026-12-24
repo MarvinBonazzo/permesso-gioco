@@ -92,8 +92,10 @@ const ANDATURA: Partial<Record<Aspetto, Gait>> = {
 const RIALZO: Partial<Record<Aspetto, number>> = { monopattino: 0.12, statua: 0.2, fantasma: 0.1 };
 
 export interface TouristPoseInput {
-  /** spinge un masso */
+  /** spinge un masso, o una botte */
   spinge?: boolean;
+  /** ha un cane che lo tira: di quanto e da che lato, -1..1 */
+  tira?: number;
   kind: Kind;
   /** personaggio speciale: stessi movimenti, altre braccia */
   chi?: Aspetto;
@@ -123,6 +125,8 @@ export interface TouristPoseInput {
   catena?: number;
   /** in posa per la foto */
   posa?: boolean;
+  /** dà la mano a chi ha accanto: 1 = braccio sinistro, -1 = destro */
+  mano?: -1 | 1;
   /** 0..1: guarda la vetrina, poi alza il telefono e s'inarca all'indietro per farla entrare tutta */
   vetrina?: number;
 }
@@ -138,11 +142,22 @@ export function touristPose(p: Pose, rest: Rest, i: TouristPoseInput): void {
   }
   armsFor(p, i);
   if (i.catena !== undefined) {
-    // a braccetto: gomiti in fuori, teste che ciondolano a tempo e bocche che cantano
-    if (i.catena >= 0) p.rot(B.armL, -0.3, 0, 0.72).rot(B.foreL, -1.2, -0.55, 0);
-    if (i.catena <= 0) p.rot(B.armR, -0.3, 0, -0.72).rot(B.foreR, -1.2, 0.55, 0);
+    // per mano, uno per corsia: braccia larghe che dondolano, teste che ciondolano a tempo e bocche che cantano
+    const su = 1.12 + sin(i.t * 4.2) * 0.2;
+    if (i.catena >= 0) p.rot(B.armL, -0.12, 0, su).rot(B.foreL, 0, 0, 0.12);
+    if (i.catena <= 0) p.rot(B.armR, -0.12, 0, -su).rot(B.foreR, 0, 0, -0.12);
     p.rot(B.head, -0.12, 0, sin(i.t * 4.2 + i.catena) * 0.2);
     p.scale(B.mouth, 1.15, 1.6 + max(0, sin(i.t * 8.4)) * 2.6, 1);
+  }
+  // la coppia cammina una corsia per uno: si tengono per mano, o ci provano
+  if (i.mano === 1) p.rot(B.armL, -0.1, 0, 0.98).rot(B.foreL, 0, 0, 0.1);
+  if (i.mano === -1) p.rot(B.armR, -0.1, 0, -0.98).rot(B.foreR, 0, 0, -0.1);
+  if (i.tira !== undefined) {
+    // il braccio va dove va il cane, lui si pianta dall'altra parte
+    const s = i.tira > 0 ? 1 : -1, k = Math.abs(i.tira), [arm, fore] = s > 0 ? [B.armL, B.foreL] : [B.armR, B.foreR];
+    p.rot(arm, -1.05 + 0.85 * k, 0, s * (0.12 + 1.15 * k)).rot(fore, -0.35 * (1 - k), 0, 0);
+    p.add(B.spine, -0.1, 0, s * 0.2 * k).add(B.head, 0.06, s * 0.35 * k, s * -0.1 * k);
+    p.scale(B.mouth, 1.2, 1.4 + k * 1.6, 1);
   }
   if (i.spinge) {
     // mani sul masso, testa bassa e gambe che spingono

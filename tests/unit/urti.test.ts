@@ -6,8 +6,8 @@ import { Sim } from '../../src/game/sim';
 
 /** Un turista solo, fermo in mezzo alla strada; `dove(ds)` dice di quanto stargli di lato quando mancano ds metri. */
 function passa(dove: (ds: number, contatto: number) => number, grazia?: number): Sim {
-  const c = generateCourse(3), w = c.waves[0], t: TouristDef = { ...w.tourists[0], x: 0, moves: [], w: 0, stop: 60, sc: w.sc };
-  for (const k of ['sweep', 'giro', 'onda', 'trolley', 'masso', 'fuoco'] as const) delete t[k];
+  const c = generateCourse(3), w = c.waves[0], t: TouristDef = { ...w.tourists[0], x: 0, hw: 0.35, moves: [], w: 0, stop: 60, sc: w.sc };
+  for (const k of ['sweep', 'giro', 'onda', 'trolley', 'masso', 'fuoco', 'cosa', 'cane'] as const) delete t[k];
   c.waves = [{ ...w, tourists: [t] }];
   c.laundry = [];
   const sim = new Sim(c, grazia === undefined ? {} : { grazia });

@@ -49,8 +49,8 @@ export interface Sweep {
   warn: number;
 }
 
-/** Zig-zag di chi cammina guardando il telefono: ondeggia attorno alla sua strada, e all'incontro è in `x`. */
-export interface Onda { amp: number; per: number; fase: number; warn: number }
+/** Zig-zag di chi cammina guardando il telefono: passa nella corsia accanto (`passo` metri) e torna, ogni `per` secondi; da `fine` in poi sta in `x`. */
+export interface Onda { passo: number; per: number; fine: number; warn: number }
 /** Giravolta con lo zaino: fra `from` e `to` occupa `largo` metri in più tutt'intorno. */
 export interface Giro { from: number; to: number; largo: number; warn: number }
 
@@ -58,6 +58,13 @@ export interface Giro { from: number; to: number; largo: number; warn: number }
 export interface Fuoco { from: number; to: number; warn: number }
 /** mezza profondità di una fiammata, e quanto davanti a chi lo spinge sta il centro del masso (m) */
 export const FUOCO_HD = 0.26, MASSO_AVANTI = 0.7;
+
+/** Quello che per la strada c'è e non è una persona: uno stormo che becca, o un tombino da cui sbuca qualcuno (l'orologio è quello delle fiammate). */
+export type Cosa = 'piccioni' | 'tombino';
+/** Il cane al guinzaglio: trotterella davanti al padrone, poi fra `from` e `to` tira nella corsia accanto e la chiude. */
+export interface Cane { side: number; from: number; to: number; warn: number }
+/** mezza larghezza del cane, e quanto sta davanti al padrone prima di tirare (m) */
+export const CANE_HALF = 0.28, CANE_AVANTI = 0.85;
 
 export interface TouristDef {
   id: number;
@@ -93,8 +100,12 @@ export interface TouristDef {
   statua?: boolean;
   /** non è una persona: è l'Inferno che si apre */
   fuoco?: Fuoco;
+  cosa?: Cosa;
+  cane?: Cane;
   /** spinge un masso di questo raggio (m) */
   masso?: number;
+  /** quello che spinge è una botte */
+  botte?: boolean;
   /** a braccetto: 1 con chi ha a destra, -1 a sinistra, 0 da tutt'e due le parti (visto da chi corre) */
   catena?: -1 | 0 | 1;
   group?: number;
@@ -111,8 +122,8 @@ export interface WaveDef {
   /** durata nominale dall'attivazione all'incontro (s) */
   T: number;
   v: number;
+  /** il centro della corsia buona (m) */
   golden: number;
-  gap: number;
   tourists: TouristDef[];
 }
 
@@ -166,7 +177,7 @@ export function touristX(t: TouristDef, tau: number): number {
     x = m.x1;
   }
   const o = t.onda;
-  if (o) x += o.amp * (Math.sin((tau / o.per) * Math.PI * 2 + o.fase) - Math.sin(o.fase));
+  if (o && tau > o.fine) x += o.passo * smooth(0.5 - 0.5 * clamp(Math.cos(((tau - o.fine) / o.per) * Math.PI * 2) * 1.25, -1, 1));
   return x;
 }
 
@@ -174,6 +185,11 @@ export function touristX(t: TouristDef, tau: number): number {
 export function giroAmount(g: Giro, tau: number): number {
   if (tau >= g.from || tau <= g.to) return 0;
   return smooth(clamp((g.from - tau) / 0.16, 0, 1)) * smooth(clamp((tau - g.to) / 0.16, 0, 1));
+}
+
+/** 0 = il cane è davanti al padrone, 1 = nella corsia accanto */
+export function caneAmount(c: Cane, tau: number): number {
+  return tau >= c.from ? 0 : tau <= c.to ? 1 : smooth((c.from - tau) / (c.from - c.to));
 }
 
 /** 0 = bastone puntato in avanti, 1 = tutto di lato */
@@ -207,6 +223,10 @@ export function touristBoxes(t: TouristDef, tau: number, out: Box[]): number {
   if (t.masso) put(s - MASSO_AVANTI, x, t.masso, t.masso * 0.8);
   const g = t.giro ? giroAmount(t.giro, tau) * t.giro.largo : 0;
   put(s, x, t.hw + g, BODY_HALF_DEPTH + g);
+  if (t.cane) {
+    const a = caneAmount(t.cane, tau);
+    put(s - lerp(CANE_AVANTI, 0.1, a), x + t.cane.side * CORSIA * a, CANE_HALF, 0.26);
+  }
   if (t.trolley) {
     put(s + TROLLEY_BACK, touristX(t, tau + TROLLEY_LAG), TROLLEY_HALF, TROLLEY_HALF_DEPTH);
   }
@@ -320,6 +340,10 @@ export function passaggio(ts: readonly TouristDef[], sc: number, tau: number): n
     const x = touristX(t, tau);
     const r = Math.max(t.hw, t.masso ?? 0) + (t.giro ? giroAmount(t.giro, tau) * t.giro.largo : 0);
     pieni.push([x - r, x + r]);
+    if (t.cane) {
+      const l = x + t.cane.side * CORSIA * caneAmount(t.cane, tau);
+      pieni.push([l - CANE_HALF, l + CANE_HALF]);
+    }
     if (t.sweep) {
       const l = Math.sin((sweepAmount(t.sweep, tau) * Math.PI) / 2) * (t.sweep.len + STICK_HALF) * t.sweep.side;
       pieni.push(l > 0 ? [x, x + l] : [x + l, x]);
@@ -394,6 +418,7 @@ interface Ctx {
   lv: LevelDef;
   sc: number;
   v: number;
+  /** la corsia da cui arriva chi corre */
   prev: number;
   dt: number;
   prog: number;
@@ -402,14 +427,19 @@ interface Ctx {
   final: boolean;
 }
 
-/** fin dove può stare di fianco chi poi si sposta (m) */
-const BORDO = LANE_HALF - 0.36;
+/**
+ * Le corsie si contano da 0 (tutta a sinistra) a 4. Ognuno sta in mezzo alla sua, e chi si sposta va dal mezzo di una al mezzo di un'altra:
+ * così, se la corsia dove si corre è libera, non c'è spalla o zaino che ci si possa sporgere.
+ */
+const ULTIMA = CORSIE.length - 1;
+const dentro = (i: number): boolean => i >= 0 && i <= ULTIMA;
+const corsiaVicina = (x: number): number => clamp(Math.round(x / CORSIA) + 2, 0, ULTIMA);
+const TUTTE = CORSIE.map((_, i) => i);
 const WALKERS: Kind[] = ['mappa', 'gelato', 'cappellone', 'fotografo', 'zaino', 'telefono', 'calzini', 'buste', 'bastoncini'];
 
-function mk(c: Ctx, kind: Kind, x: number, o: Partial<TouristDef> = {}): TouristDef {
-  const hw = KIND_HALF[kind];
+function mk(c: Ctx, kind: Kind, corsia: number, o: Partial<TouristDef> = {}): TouristDef {
   return {
-    id: c.nextId(), wave: c.wave, kind, sc: c.sc, w: 1.15, x: clamp(x, -LANE_HALF + hw * 0.6, LANE_HALF - hw * 0.6), hw,
+    id: c.nextId(), wave: c.wave, kind, sc: c.sc, w: 1.15, x: CORSIE[corsia], hw: KIND_HALF[kind],
     moves: [], seed: Math.floor(c.rng.next() * 1e9), ...o,
   };
 }
@@ -418,46 +448,26 @@ function warnFor(c: Ctx): number {
   return c.lv.warn > 0 && c.rng.chance(c.lv.warnChance) ? c.lv.warn : 0;
 }
 
-/** Aggiunge un cambio di traiettoria che finisce in t.x. */
-function addMove(c: Ctx, t: TouristDef, from: number, endTau?: number, dur?: number): void {
+/** Arriva nella sua corsia partendo dalla corsia `da`. */
+function addMove(c: Ctx, t: TouristDef, da: number, endTau?: number, dur?: number): void {
   const to = endTau ?? c.rng.range(0.32, 0.55);
-  const d = dur ?? clamp(Math.abs(from - t.x) * 0.55, 0.38, 0.75);
-  t.moves.push({ from: to + d, to, x0: from, x1: t.x, warn: warnFor(c) });
+  const d = dur ?? clamp(Math.abs(CORSIE[da] - t.x) * 0.55, 0.38, 0.75);
+  t.moves.push({ from: to + d, to, x0: CORSIE[da], x1: t.x, warn: warnFor(c) });
 }
 
-/** Il centro della corsia più vicina a x che può ospitare un varco largo `gap`; nelle corsie di bordo il varco grande si appoggia al muro. */
-function inCorsia(x: number, gap: number): number {
-  const lim = LANE_HALF - gap / 2;
-  return clamp(CORSIE.reduce((a, b) => (Math.abs(b - x) < Math.abs(a - x) ? b : a)), -lim, lim);
-}
-
-/** Sceglie la corsia del prossimo varco: raggiungibile, ma di solito diversa dalla precedente. */
-function pickGolden(c: Ctx, gap: number): number {
-  const reach = COMFORT * 0.8 * Math.max(0.25, c.dt - 0.18);
-  const posti = CORSIE.map((x) => inCorsia(x, gap)).filter((x) => Math.abs(x - c.prev) <= reach);
-  const altrove = posti.filter((x) => Math.abs(x - c.prev) > 0.6);
+/** Sceglie la corsia libera della prossima fila: raggiungibile, ma di solito diversa dalla precedente. */
+function pickGolden(c: Ctx): number {
+  // per passare basta arrivare al bordo buono della corsia, non per forza al centro
+  const reach = COMFORT * 0.8 * Math.max(0.25, c.dt - 0.18) + 0.45;
+  const posti = TUTTE.filter((i) => Math.abs(i - c.prev) * CORSIA <= reach), altrove = posti.filter((i) => i !== c.prev);
   // dove le file sono fittissime cambiare corsia ogni volta sarebbe disumano: ogni tanto si resta dov'è
-  if (altrove.length && !c.rng.chance(reach < 1.65 ? 0.32 : 0.06)) return c.rng.pick(altrove);
-  return posti.length ? c.rng.pick(posti) : inCorsia(c.prev, gap);
+  if (altrove.length && !c.rng.chance(reach < 2 ? 0.2 : 0.06)) return c.rng.pick(altrove);
+  return c.prev;
 }
 
-/** Posizioni occupate ai due lati del varco. */
-function fillSides(c: Ctx, xg: number, gap: number, fill: number, hw = 0.31, tight = 0.32): number[] {
-  const xs: number[] = [];
-  const pitch = hw * 2 + tight;
-  const put = (edge: number, dir: number, end: number): void => {
-    let x = edge + dir * hw;
-    let first = true;
-    while (dir > 0 ? x <= end - hw * 0.55 : x >= end + hw * 0.55) {
-      const covers = Math.abs(x - c.prev) < 0.5;
-      if (first || covers || c.rng.chance(fill)) xs.push(x);
-      first = false;
-      x += dir * (pitch + c.rng.range(0, 0.16));
-    }
-  };
-  put(xg + gap / 2, 1, LANE_HALF);
-  put(xg - gap / 2, -1, -LANE_HALF);
-  return xs;
+/** Le corsie occupate di una fila che lascia libera la `g`: sempre quelle ai suoi lati e quella di chi arriva, le altre a caso. */
+function riempi(c: Ctx, g: number, fill: number, salta: readonly number[] = []): number[] {
+  return TUTTE.filter((i) => i !== g && !salta.includes(i) && (Math.abs(i - g) === 1 || i === c.prev || c.rng.chance(fill)));
 }
 
 function clashes(ts: TouristDef[], cand: TouristDef): boolean {
@@ -470,7 +480,8 @@ function clashes(ts: TouristDef[], cand: TouristDef): boolean {
   return false;
 }
 
-function buildWave(c: Ctx, pattern: Pattern, gap: number, xg: number): TouristDef[] {
+/** Compone una fila (o più d'una) che lascia libera la corsia `g`. */
+function buildWave(c: Ctx, pattern: Pattern, g: number): TouristDef[] {
   const { rng, lv } = c;
   const ts: TouristDef[] = [];
   const add = (t: TouristDef): boolean => {
@@ -480,40 +491,32 @@ function buildWave(c: Ctx, pattern: Pattern, gap: number, xg: number): TouristDe
   };
   const w = rng.range(1.0, 1.35);
   const walker = (): Kind => rng.pick(WALKERS);
-  /** punto fuori dal varco, preferibilmente dove si trova adesso il protagonista */
-  const blockX = (hw: number): number => {
-    const need = gap / 2 + hw;
-    if (Math.abs(c.prev - xg) >= need) return c.prev + rng.range(-0.15, 0.15);
-    const side = c.prev >= xg ? 1 : -1;
-    const a = xg + side * need;
-    if (Math.abs(a) < LANE_HALF - hw * 0.5) return a;
-    return xg - side * need;
+  /** gli altri della fila, ognuno nella sua corsia */
+  const altri = (fill: number, salta: readonly number[], da: number, a: number, passo = w): void => {
+    for (const i of riempi(c, g, fill, salta)) add(mk(c, walker(), i, { w: passo, sc: c.sc + rng.range(da, a) }));
   };
+  /** da che parte sta chi arriva, rispetto alla corsia buona; se lì c'è il muro, dall'altra */
+  const verso = c.prev === g ? rng.sign() : Math.sign(c.prev - g);
+  const lato = (posti = 1): number => (dentro(g + verso * posti) ? verso : -verso);
+  /** la corsia da tappare: quella dove si trova adesso il protagonista, o una accanto alla buona */
+  const blocco = c.prev === g ? g + lato() : c.prev;
 
   switch (pattern) {
     case 'singolo': {
-      const k = walker();
-      const t = mk(c, k, blockX(KIND_HALF[k]), { w });
-      if (rng.chance(lv.move)) {
-        const from = clamp(t.x + rng.sign() * rng.range(0.9, 1.6), -BORDO, BORDO);
-        if (Math.abs(from - t.x) > 0.5) addMove(c, t, from);
-      }
+      const t = mk(c, walker(), blocco, { w });
+      if (rng.chance(lv.move)) addMove(c, t, rng.pick([blocco - 1, blocco + 1].filter(dentro)));
       add(t);
-      if (rng.chance(lv.fill)) {
-        const k2 = walker();
-        const side = t.x > xg ? -1 : 1;
-        add(mk(c, k2, xg + side * (gap / 2 + KIND_HALF[k2] + rng.range(0, 0.5)), { w: w * 0.95, sc: c.sc + rng.range(-0.6, 0.6) }));
-      }
+      const altro = g - Math.sign(blocco - g);
+      if (dentro(altro) && rng.chance(lv.fill)) add(mk(c, walker(), altro, { w: w * 0.95, sc: c.sc + rng.range(-0.6, 0.6) }));
       break;
     }
     case 'fila': {
-      for (const x of fillSides(c, xg, gap, lv.fill)) {
-        const t = mk(c, walker(), x, { w, sc: c.sc + rng.range(-0.35, 0.35) });
+      for (const i of riempi(c, g, lv.fill)) {
+        const t = mk(c, walker(), i, { w, sc: c.sc + rng.range(-0.35, 0.35) });
         if (rng.chance(lv.move * 0.7)) {
           // prima dello spostamento sta dove poi si aprirà il varco, o più in fuori
-          const dir = Math.sign(xg - x) || 1;
-          const from = rng.chance(0.7) ? x + dir * rng.range(0.6, 1.2) : x - dir * rng.range(0.6, 1.1);
-          if (Math.abs(from) < BORDO + 0.1) addMove(c, t, from);
+          const da = i + (rng.chance(0.7) ? 1 : -1) * Math.sign(g - i);
+          if (dentro(da)) addMove(c, t, da);
         }
         if (!add(t) && t.moves.length) {
           t.moves = [];
@@ -524,116 +527,65 @@ function buildWave(c: Ctx, pattern: Pattern, gap: number, xg: number): TouristDe
     }
     case 'fermo': {
       // guardano la Cupola e si piantano: la fila si sfalsa all'improvviso
-      const xs = fillSides(c, xg, gap, lv.fill);
-      const stopper = rng.int(0, Math.max(0, xs.length - 1));
-      xs.forEach((x, i) => {
-        const t = mk(c, i === stopper ? rng.pick(['fotografo', 'cappellone', 'gelato', 'mappa'] as Kind[]) : walker(), x, {
+      const file = riempi(c, g, lv.fill), stopper = rng.pick(file);
+      for (const i of file) {
+        const t = mk(c, i === stopper ? rng.pick(['fotografo', 'cappellone', 'gelato', 'mappa'] as Kind[]) : walker(), i, {
           w: w * 1.1, sc: c.sc + (i === stopper ? 0 : rng.range(-0.9, 0.9)),
         });
         if (i === stopper || rng.chance(0.3)) {
           t.stop = rng.range(1.0, 1.7);
-          t.stopWarn = lv.warn > 0 && rng.chance(lv.warnChance) ? lv.warn : 0;
+          t.stopWarn = warnFor(c);
         }
         add(t);
-      });
+      }
       break;
     }
     case 'trolley': {
-      const x1 = blockX(0.3);
-      const t = mk(c, 'trolley', x1, { w: w * 1.08, trolley: true });
-      const dir = x1 > xg ? 1 : -1;
-      const from = clamp(x1 + dir * rng.range(0.7, 1.4), -BORDO, BORDO);
-      if (Math.abs(from - x1) > 0.45) addMove(c, t, from, rng.range(0.4, 0.65), rng.range(0.6, 0.85));
+      const t = mk(c, 'trolley', blocco, { w: w * 1.08, trolley: true });
+      const da = blocco + (blocco > g ? 1 : -1);
+      addMove(c, t, dentro(da) ? da : 2 * blocco - da, rng.range(0.4, 0.65), rng.range(0.6, 0.85));
       add(t);
-      for (const x of fillSides(c, xg, gap, lv.fill * 0.8)) {
-        if (Math.abs(x - x1) < 0.75) continue;
+      for (const i of riempi(c, g, lv.fill * 0.8, [blocco])) {
         const twin = rng.chance(0.25);
-        add(mk(c, twin ? 'trolley' : walker(), x, { w, trolley: twin, sc: c.sc + rng.range(-0.3, 0.5) }));
+        add(mk(c, twin ? 'trolley' : walker(), i, { w, trolley: twin, sc: c.sc + rng.range(-0.3, 0.5) }));
       }
       break;
     }
     case 'selfie': {
-      // il bastone chiude un lato: il varco sta dall'altra parte
-      const side = c.prev >= xg ? -1 : 1;
-      const len = rng.range(0.95, 1.2);
-      let x = xg - side * (gap / 2 + 0.29);
-      let sweepSide = -side;
-      if (Math.abs(x) > LANE_HALF - 0.2) {
-        x = xg + side * (gap / 2 + 0.29);
-        sweepSide = side;
-      }
-      const to = rng.range(0.3, 0.5);
-      add(mk(c, 'selfie', x, {
+      // il bastone chiude anche la corsia accanto: quella buona sta dall'altra parte
+      const side = lato(2), to = rng.range(0.3, 0.5);
+      add(mk(c, 'selfie', g + side, {
         w: w * 0.8,
-        sweep: { side: sweepSide, len, from: to + rng.range(0.4, 0.6), to, warn: warnFor(c) },
+        sweep: { side, len: rng.range(0.98, 1.12), from: to + rng.range(0.4, 0.6), to, warn: warnFor(c) },
       }));
-      for (const fx of fillSides(c, xg, gap, lv.fill * 0.7)) {
-        const inStick = sweepSide > 0 ? fx > x - 0.5 && fx < x + len + 0.45 : fx < x + 0.5 && fx > x - len - 0.45;
-        if (inStick) continue;
-        add(mk(c, walker(), fx, { w, sc: c.sc + rng.range(-0.3, 0.3) }));
-      }
+      altri(lv.fill * 0.7, [g + side, g + side * 2], -0.3, 0.3);
       break;
     }
     case 'coppia': {
-      const splits = rng.chance(0.6);
-      const g2 = gap / 2;
-      if (splits) {
-        // camminano a braccetto, poi si aprono e si passa in mezzo
-        const a = mk(c, 'innamorata', xg - g2 - 0.28, { w, group: 1 });
-        const b = mk(c, 'innamorato', xg + g2 + 0.29, { w, group: 1 });
-        const to = rng.range(0.38, 0.6);
-        const d = rng.range(0.4, 0.55);
-        const warn = warnFor(c);
-        a.moves.push({ from: to + d, to, x0: xg - 0.3, x1: a.x, warn });
-        b.moves.push({ from: to + d, to, x0: xg + 0.31, x1: b.x, warn });
-        add(a);
-        add(b);
-        // la coppia sta in mezzo: ai lati si lascia aria, perché un passaggio si veda anche prima
-        for (const x of fillSides(c, xg, gap + 1.35, Math.min(0.45, lv.fill))) add(mk(c, walker(), x, { w, sc: c.sc + rng.range(-0.3, 0.3) }));
-      } else {
-        // sono separati e si riuniscono: il varco in mezzo sparisce
-        const side = c.prev >= xg ? 1 : -1;
-        let mid = xg + side * (g2 + 0.6);
-        if (Math.abs(mid) > LANE_HALF - 0.55) mid = xg - side * (g2 + 0.6);
-        const a = mk(c, 'innamorata', mid - 0.3, { w, group: 1 });
-        const b = mk(c, 'innamorato', mid + 0.31, { w, group: 1 });
-        const to = rng.range(0.35, 0.55);
-        const warn = warnFor(c);
-        a.moves.push({ from: to + 0.5, to, x0: Math.max(-BORDO, mid - rng.range(0.8, 1.1)), x1: a.x, warn });
-        b.moves.push({ from: to + 0.5, to, x0: Math.min(BORDO, mid + rng.range(0.8, 1.1)), x1: b.x, warn });
-        add(a);
-        add(b);
-        for (const x of fillSides(c, xg, gap, lv.fill * 0.8)) {
-          if (Math.abs(x - mid) < 1.0) continue;
-          add(mk(c, walker(), x, { w, sc: c.sc + rng.range(-0.3, 0.3) }));
-        }
-      }
+      const to = rng.range(0.38, 0.58), d = rng.range(0.42, 0.55), warn = warnFor(c);
+      const spezza = rng.chance(0.6) && dentro(g - 1) && dentro(g + 1);
+      // o si aprono, e si passa in mezzo; o erano separati e si riuniscono, e il varco in mezzo sparisce
+      const side = spezza ? rng.sign() : lato(2), i = g + side, j = spezza ? g - side : g + side * 2;
+      const coppia = [mk(c, 'innamorata', Math.min(i, j), { w, group: 1 }), mk(c, 'innamorato', Math.max(i, j), { w, group: 1 })];
+      const si = coppia.find((t) => t.x === CORSIE[i])!;
+      si.moves.push({ from: to + d, to, x0: CORSIE[g], x1: si.x, warn });
+      coppia.forEach(add);
+      altri(spezza ? Math.min(0.45, lv.fill) : lv.fill * 0.8, [i, j], -0.3, 0.3);
       break;
     }
     case 'comitiva': {
-      // la guida con l'ombrello davanti, tre file dietro; il varco scorre di lato
-      const rows = lv.id >= 6 ? 3 : rng.int(2, 3);
-      const drift = clamp(rng.sign() * rng.range(0.7, 1.3), -LANE_HALF + gap / 2 - xg, LANE_HALF - gap / 2 - xg);
-      const to = rng.range(0.35, 0.55);
-      const d = rng.range(0.6, 0.85);
-      const warn = warnFor(c);
-      const rowGap = 0.95;
-      const step = rng.range(-0.05, 0.05); // il corridoio resta dentro la sua corsia
+      // la guida con l'ombrello davanti, tre file dietro; il varco scorre di una corsia
+      const rows = lv.id >= 6 ? 3 : rng.int(2, 3), s0 = rng.sign(), drift = dentro(g + s0) ? s0 : -s0;
+      const to = rng.range(0.35, 0.55), d = rng.range(0.6, 0.85), warn = warnFor(c);
       for (let r = 0; r < rows; r++) {
-        const sc = c.sc + r * rowGap;
-        const gx = clamp(xg + step * r, -LANE_HALF + gap / 2, LANE_HALF - gap / 2);
-        const xs = fillSides(c, gx, gap, lv.fill, 0.31, 0.26);
-        for (const x of xs) {
-          const nearest = Math.abs(Math.abs(x - gx) - gap / 2 - 0.31) < 0.05;
-          const leader = r === 0 && nearest && !ts.some((q) => q.kind === 'guida');
-          const t = mk(c, leader ? 'guida' : rng.pick(WALKERS), x, { w: 1.1, sc, group: 2, leader });
-          const from = t.x + drift;
-          if (Math.abs(from) < LANE_HALF - 0.12) t.moves.push({ from: to + d + r * 0.1, to: to + r * 0.02, x0: from, x1: t.x, warn: r === 0 ? warn : 0 });
-          if (!clashes(ts, t)) ts.push(t);
-          else if (t.moves.length) {
-            t.moves = [];
-            add(t);
-          }
+        for (const i of riempi(c, g, lv.fill)) {
+          const leader = r === 0 && Math.abs(i - g) === 1 && !ts.some((q) => q.kind === 'guida');
+          // chi partirebbe da oltre il bordo della strada aspetta in coda dietro all'ultimo
+          const fuori = !dentro(i + drift);
+          if (fuori && r) continue;
+          const t = mk(c, leader ? 'guida' : walker(), i, { w: 1.1, sc: c.sc + r * 0.95 + (fuori ? 0.8 : 0), group: 2, leader });
+          if (!fuori) t.moves.push({ from: to + d + r * 0.1, to: to + r * 0.02, x0: CORSIE[i + drift], x1: t.x, warn: r === 0 ? warn : 0 });
+          add(t);
         }
       }
       break;
@@ -641,199 +593,178 @@ function buildWave(c: Ctx, pattern: Pattern, gap: number, xg: number): TouristDe
     case 'attraversa': {
       // taglia la strada in diagonale: bisogna passargli dietro (o davanti)
       const n = lv.id >= 6 ? 2 : rng.int(1, 2);
-      for (let i = 0; i < n; i++) {
-        const dir = i === 0 ? (c.prev >= xg ? 1 : -1) : -1;
-        const x1 = i === 0 ? blockX(0.3) : xg - (c.prev >= xg ? 1 : -1) * (gap / 2 + 0.33);
-        if (Math.abs(x1) > LANE_HALF - 0.15) continue;
-        const from = clamp(x1 - dir * rng.range(1.5, 2.6), -BORDO - 0.15, BORDO + 0.15);
-        const t = mk(c, walker(), x1, { w: 0.8, sc: c.sc + i * 0.8 });
-        const d = clamp(Math.abs(from - x1) / 1.7, 0.6, 1.5);
-        t.moves.push({ from: 0.12 + d, to: 0.12, x0: from, x1, warn: warnFor(c) });
+      for (let k = 0; k < n; k++) {
+        const i = k === 0 ? blocco : g - Math.sign(blocco - g);
+        if (!dentro(i)) continue;
+        const dir = Math.sign(g - i) || 1, salto = rng.int(2, 3);
+        const da = clamp(i + dir * salto, 0, ULTIMA);
+        const t = mk(c, walker(), i, { w: 0.8, sc: c.sc + k * 0.8 });
+        addMove(c, t, da, 0.2, clamp((Math.abs(da - i) * CORSIA) / 1.9, 0.6, 1.5));
         add(t);
       }
-      for (const x of fillSides(c, xg, gap, lv.fill * 0.55)) add(mk(c, walker(), x, { w, sc: c.sc + rng.range(-0.2, 0.6) }));
+      altri(lv.fill * 0.55, [], -0.2, 0.6);
       break;
     }
     case 'slalom': {
       // due file ravvicinate con i varchi sfalsati di una corsia
-      const verso = rng.sign(), shift = inCorsia(xg + (Math.abs(xg + verso * CORSIA) > 2.1 * CORSIA ? -verso : verso) * CORSIA, gap) - xg;
-      const back = c.v * Math.max(STRETTOIA.dietro + 0.06, 0.5 + Math.abs(shift) / COMFORT);
-      for (const x of fillSides(c, xg, gap, lv.fill)) add(mk(c, walker(), x, { w, sc: c.sc }));
-      for (const x of fillSides({ ...c, prev: xg }, xg + shift, gap, lv.fill)) {
-        add(mk(c, walker(), x, { w, sc: c.sc + back }));
-      }
+      const s0 = rng.sign(), g2 = dentro(g + s0) ? g + s0 : g - s0;
+      const back = c.v * Math.max(STRETTOIA.dietro + 0.06, 0.4 + CORSIA / COMFORT);
+      for (const i of riempi(c, g, lv.fill)) add(mk(c, walker(), i, { w }));
+      for (const i of riempi({ ...c, prev: g }, g2, lv.fill)) add(mk(c, walker(), i, { w, sc: c.sc + back }));
       break;
     }
     case 'muro': {
-      // tutti gomito a gomito tranne in un punto. La porta è sempre aperta, ma spesso la fila intera
+      // tutti in fila tranne in una corsia. La porta è sempre aperta, ma spesso la fila intera
       // fa due passi di lato, come i granchi: bisogna starle dietro
-      const rows = c.final ? 1 : rng.int(1, 2);
-      const scorre = !c.final && rng.chance(MURO.scorre);
-      const drift = scorre ? clamp(rng.sign() * rng.range(0.65, 1.15), -LANE_HALF + gap / 2 - xg, LANE_HALF - gap / 2 - xg) : 0;
+      const rows = c.final ? 1 : rng.int(1, 2), s0 = rng.sign();
+      const drift = !c.final && rng.chance(MURO.scorre) ? (dentro(g + s0) ? s0 : -s0) : 0;
       const to = rng.range(0.4, 0.6), d = rng.range(0.5, 0.7), warn = warnFor(c);
-      for (let r = 0; r < rows; r++) {
-        const fila = fillSides(c, xg, gap, 1, 0.31, 0.1).sort((a, b) => (drift < 0 ? b - a : a - b));
-        // da dove partono: chi finirebbe oltre il bordo della strada aspetta in coda dietro all'ultimo
-        let ultimo = Infinity, coda = 0;
-        for (const x of fila) {
-          const da = clamp(x + drift, -LANE_HALF + 0.2, LANE_HALF - 0.2);
-          if (Math.abs(da - ultimo) < 0.5) coda++;
-          else ultimo = da;
-          if (coda && r) break;
-          const t = mk(c, walker(), x, { w: c.final ? 0.9 : 1.0, sc: c.sc + r * 0.85 + coda * 0.5, group: scorre ? 3 : undefined });
-          if (Math.abs(drift) > 0.4) t.moves.push({ from: to + d, to, x0: da, x1: t.x, warn: r === 0 ? warn : 0 });
-          ts.push(t);
-        }
+      for (let r = 0; r < rows; r++) for (const i of riempi(c, g, 1)) {
+        const fuori = !dentro(i + drift);
+        if (fuori && r) continue;
+        const t = mk(c, walker(), i, { w: c.final ? 0.9 : 1.0, sc: c.sc + r * 0.85 + (fuori ? 0.6 : 0), group: drift ? 3 : undefined });
+        if (drift && !fuori) t.moves.push({ from: to + d, to, x0: CORSIE[i + drift], x1: t.x, warn: r === 0 ? warn : 0 });
+        ts.push(t);
       }
       break;
     }
     case 'finta': {
-      // fa per andare di là, ci ripensa e torna: gli occhi mentono, il segno a terra dice la verità
-      const n = lv.id >= 5 && rng.chance(0.5) ? 2 : 1;
-      const s0 = c.prev >= xg ? 1 : -1;
-      for (let i = 0; i < n; i++) {
-        const side = i ? -s0 : s0;
-        const k = walker(), hw = KIND_HALF[k];
-        const t = mk(c, k, xg + side * (gap / 2 + hw + rng.range(0, 0.08)), { w, sc: c.sc + i * 0.15 });
-        if (Math.abs(t.x - (xg + side * (gap / 2 + hw))) > 0.2) continue;
-        const to = rng.range(0.34, 0.48), d = rng.range(0.34, 0.46), pausa = rng.range(0.08, 0.2), d0 = rng.range(0.36, 0.48);
-        const falso = t.x - side * rng.range(0.7, 1.05);
-        t.moves.push({ from: to + d + pausa + d0, to: to + d + pausa, x0: clamp(t.x + side * rng.range(0, 0.35), -BORDO, BORDO), x1: falso, warn: 0 });
-        t.moves.push({ from: to + d, to, x0: falso, x1: t.x, warn: warnFor(c) });
-        add(t);
-      }
-      for (const x of fillSides(c, xg, gap, lv.fill * 0.75)) add(mk(c, walker(), x, { w, sc: c.sc + rng.range(-0.25, 0.4) }));
+      // fa per andare nella corsia buona, ci ripensa e torna: gli occhi mentono, il segno a terra dice la verità
+      const side = lato(), t = mk(c, walker(), g + side, { w });
+      const to = rng.range(0.34, 0.48), d = rng.range(0.36, 0.48), pausa = rng.range(0.08, 0.2), d0 = rng.range(0.38, 0.5);
+      t.moves.push({ from: to + d + pausa + d0, to: to + d + pausa, x0: t.x, x1: CORSIE[g], warn: 0 });
+      t.moves.push({ from: to + d, to, x0: CORSIE[g], x1: t.x, warn: warnFor(c) });
+      add(t);
+      altri(lv.fill * 0.75, [g + side], -0.25, 0.4);
       break;
     }
     case 'zigzag': {
-      // il naso sul telefono e i piedi dove capita
-      const n = lv.id >= 4 && rng.chance(0.55) ? 2 : 1;
-      const per = rng.range(1.35, 1.9), amp = lv.id < 4 ? rng.range(0.32, 0.5) : rng.range(0.42, 0.72), fase = rng.range(0, Math.PI * 2);
-      const x1 = blockX(0.28);
-      add(mk(c, 'telefono', x1, { w: w * 0.95, onda: { amp, per, fase, warn: warnFor(c) } }));
-      if (n === 2) add(mk(c, 'telefono', xg + (x1 > xg ? -1 : 1) * (gap / 2 + 0.3), { w: w * 0.95, sc: c.sc + 0.5, onda: { amp: amp * 0.9, per, fase: fase + Math.PI, warn: warnFor(c) } }));
-      for (const x of fillSides(c, xg, gap, lv.fill * 0.6)) add(mk(c, walker(), x, { w: w * 0.95, sc: c.sc + rng.range(-0.2, 0.5) }));
+      // il naso sul telefono e i piedi dove capita: passa da una corsia all'altra e torna
+      const per = rng.range(1.3, 1.8), i = blocco, dir = dentro(i + 1) && dentro(i - 1) ? (rng.chance(0.7) ? Math.sign(g - i) : rng.sign()) : dentro(i + 1) ? 1 : -1;
+      add(mk(c, 'telefono', i, { w: w * 0.95, onda: { passo: dir * CORSIA, per, fine: rng.range(0.32, 0.46), warn: warnFor(c) } }));
+      const j = g - Math.sign(i - g);
+      if (lv.id >= 4 && dentro(j) && rng.chance(0.55)) {
+        const v = dentro(2 * j - g) ? 2 * j - g : g;
+        add(mk(c, 'telefono', j, { w: w * 0.95, sc: c.sc + 0.8, onda: { passo: CORSIE[v] - CORSIE[j], per, fine: rng.range(0.32, 0.46), warn: warnFor(c) } }));
+      }
+      altri(lv.fill * 0.6, [i, i + dir], -0.2, 0.5, w * 0.95);
       break;
     }
     case 'indietro': {
       // indietreggia per farci stare tutta la Cupola, e non guarda chi ha dietro
-      const x1 = blockX(0.33);
-      const t = mk(c, 'fotografo', x1, { w: 0.7, spalle: true });
-      const from = clamp(x1 + (rng.chance(0.65) ? Math.sign(xg - x1) || 1 : rng.sign()) * rng.range(0.7, 1.15), -BORDO, BORDO);
-      if (Math.abs(from - x1) > 0.45) addMove(c, t, from, rng.range(0.3, 0.45), rng.range(0.4, 0.6));
+      const t = mk(c, 'fotografo', blocco, { w: 0.7, spalle: true });
+      const da = blocco + (rng.chance(0.65) ? Math.sign(g - blocco) : -Math.sign(g - blocco));
+      if (dentro(da)) addMove(c, t, da, rng.range(0.3, 0.45), rng.range(0.4, 0.6));
       add(t);
       // chi si fa fotografare sta in posa qualche passo più in là
-      add(mk(c, rng.pick(['cappellone', 'calzini', 'buste', 'gelato'] as Kind[]), x1 + rng.range(-0.3, 0.3), { w: 0, stop: 60, sc: c.sc + rng.range(2.2, 2.8), posa: true }));
-      for (const x of fillSides(c, xg, gap, lv.fill * 0.75)) add(mk(c, walker(), x, { w, sc: c.sc + rng.range(-0.3, 0.4) }));
+      add(mk(c, rng.pick(['cappellone', 'calzini', 'buste', 'gelato'] as Kind[]), blocco, { w: 0, stop: 60, sc: c.sc + rng.range(2.2, 2.8), posa: true }));
+      altri(lv.fill * 0.75, [blocco], -0.3, 0.4);
       break;
     }
     case 'catena': {
-      // amici a braccetto che cantano: ondeggiano tutti insieme da una parte all'altra, come un cancello
-      const n = lv.id >= 5 && rng.chance(0.5) ? 4 : 3;
-      const passo = 0.61, largo = n * passo;
-      let side = c.prev >= xg ? 1 : -1;
-      const sta = (q: number): boolean => Math.abs(xg + q * (gap / 2 + largo)) < LANE_HALF + 0.22;
-      if (!sta(side)) side = -side;
-      if (!sta(side)) return [];
-      const mid = xg + side * (gap / 2 + largo / 2);
-      const giu = clamp(mid - side * rng.range(0.85, 1.35), -LANE_HALF + largo / 2 - 0.1, LANE_HALF - largo / 2 + 0.1);
+      // amici per mano che cantano, uno per corsia: vanno tutti insieme da una parte e poi tornano, come un cancello
+      const side = lato(2), posti = side > 0 ? ULTIMA - g : g, n = posti >= 3 && lv.id >= 5 && rng.chance(0.5) ? 3 : 2;
       const to = rng.range(0.36, 0.5), d = rng.range(0.5, 0.65), warn = warnFor(c), pausa = rng.range(0.05, 0.2);
-      for (let i = 0; i < n; i++) {
-        const o = (i - (n - 1) / 2) * passo;
-        const t = mk(c, rng.pick(['calzini', 'zaino', 'cappellone', 'bastoncini', 'gelato'] as Kind[]), mid + o, { w: 1.05, group: 4, catena: i === 0 ? 1 : i === n - 1 ? -1 : 0, hw: 0.3 });
-        t.x = mid + o;
-        if (Math.abs(giu - mid) > 0.4) {
-          t.moves.push({ from: to + d * 2 + pausa, to: to + d + pausa, x0: mid + o, x1: giu + o, warn: 0 });
-          t.moves.push({ from: to + d, to, x0: giu + o, x1: mid + o, warn });
-        }
+      const primo = side > 0 ? g + 1 : g - n;
+      for (let k = 0; k < n; k++) {
+        const t = mk(c, rng.pick(['calzini', 'zaino', 'cappellone', 'bastoncini', 'gelato'] as Kind[]), primo + k, { w: 1.05, group: 4, catena: k === 0 ? 1 : k === n - 1 ? -1 : 0 });
+        const giu = CORSIE[primo + k - side];
+        t.moves.push({ from: to + d * 2 + pausa, to: to + d + pausa, x0: t.x, x1: giu, warn: 0 });
+        t.moves.push({ from: to + d, to, x0: giu, x1: t.x, warn });
         ts.push(t);
       }
-      for (const x of fillSides(c, xg, gap, lv.fill * 0.5)) add(mk(c, walker(), x, { w: 1.05, sc: c.sc + rng.range(0, 0.4) }));
+      altri(lv.fill * 0.5, TUTTE.filter((i) => i >= primo && i < primo + n), 0, 0.4, 1.05);
       break;
     }
     case 'giravolta': {
-      // si gira a guardare indietro e lo zaino fa piazza pulita: bisogna lasciargli spazio
-      const largo = 0.3, need = gap / 2 + KIND_HALF.zaino + largo;
-      let side = c.prev >= xg ? 1 : -1;
-      if (Math.abs(xg + side * need) > LANE_HALF - 0.15) side = -side;
-      const t = mk(c, 'zaino', xg + side * need, { w: w * 0.9, giro: { from: rng.range(0.42, 0.56), to: rng.range(-0.42, -0.3), largo, warn: warnFor(c) } });
-      if (Math.abs(t.x - (xg + side * need)) > 0.05) return [];
-      add(t);
-      for (const x of fillSides(c, xg, gap, lv.fill * 0.8)) if (Math.abs(x - t.x) > 0.95) add(mk(c, walker(), x, { w, sc: c.sc + rng.range(-0.25, 0.4) }));
+      // si gira a guardare indietro e lo zaino fa piazza pulita: riempie la sua corsia da un bordo all'altro
+      const side = lato();
+      add(mk(c, 'zaino', g + side, { w: w * 0.9, giro: { from: rng.range(0.42, 0.56), to: rng.range(-0.42, -0.3), largo: 0.22, warn: warnFor(c) } }));
+      altri(lv.fill * 0.8, [g + side], -0.25, 0.4);
       break;
     }
     case 'vetrine': {
       // col naso alla vetrina; poi un passo indietro per vederla meglio, in mezzo alla strada e senza guardare
-      const n = rng.chance(0.7) ? 2 : 1, s0 = c.prev >= xg ? 1 : -1;
-      for (let i = 0; i < 2 && ts.length < n; i++) {
-        const side = (i ? -s0 : s0) as -1 | 1, k = rng.pick(['telefono', 'buste', 'cappellone', 'fotografo', 'gelato'] as Kind[]);
-        const x1 = xg + side * (gap / 2 + KIND_HALF[k] + rng.range(0, 0.1));
-        if (Math.abs(x1) > LANE_HALF - 0.45) continue;
-        const t = mk(c, k, x1, { w: 0, stop: 60, sc: c.sc + ts.length * rng.range(0.1, 0.7), vetrina: side });
-        const to = rng.range(0.32, 0.46), d = clamp((VETRINA_X - Math.abs(x1)) / 3, 0.45, 0.9);
+      const n = rng.chance(0.7) ? 2 : 1, s0 = lato();
+      for (let k = 0; k < 2 && ts.length < n; k++) {
+        const side = (k ? -s0 : s0) as -1 | 1;
+        if (!dentro(g + side)) continue;
+        const t = mk(c, rng.pick(['telefono', 'buste', 'cappellone', 'fotografo', 'gelato'] as Kind[]), g + side, { w: 0, stop: 60, sc: c.sc + ts.length * rng.range(0.1, 0.7), vetrina: side });
+        const to = rng.range(0.32, 0.46), d = clamp(Math.abs(side * VETRINA_X - t.x) / 3, 0.45, 0.9);
         t.moves.push({ from: to + d, to, x0: side * VETRINA_X, x1: t.x, warn: warnFor(c) });
         add(t);
       }
-      if (!ts.length) return [];
-      for (const x of fillSides(c, xg, gap, lv.fill * 0.8)) add(mk(c, walker(), x, { w, sc: c.sc + rng.range(-0.25, 0.4) }));
+      altri(lv.fill * 0.8, [], -0.25, 0.4);
       break;
     }
     case 'statua': {
-      // sta immobile dov'è il varco buono e sembra un monumento: all'ultimo salta di lato, piedistallo e tutto
-      const x1 = blockX(KIND_HALF.zaino);
-      const t = mk(c, 'zaino', x1, { w: 0, stop: 60, statua: true });
-      if (Math.abs(t.x - x1) > 0.05) return [];
-      const verso = Math.sign(xg - x1) || 1, from = clamp(xg + verso * rng.range(-0.15, 0.2), -BORDO, BORDO), to = rng.range(0.32, 0.44);
-      t.moves.push({ from: to + rng.range(0.3, 0.4), to, x0: from, x1, warn: Math.max(0.42, warnFor(c)) });
+      // sta immobile nella corsia buona e sembra un monumento: all'ultimo salta in quella accanto, piedistallo e tutto
+      const side = lato(), t = mk(c, 'zaino', g + side, { w: 0, stop: 60, statua: true }), to = rng.range(0.32, 0.44);
+      t.moves.push({ from: to + rng.range(0.3, 0.4), to, x0: CORSIE[g], x1: t.x, warn: Math.max(0.42, warnFor(c)) });
       add(t);
-      for (const x of fillSides(c, xg, gap, lv.fill * 0.8)) add(mk(c, walker(), x, { w, sc: c.sc + rng.range(-0.25, 0.45) }));
+      altri(lv.fill * 0.8, [g + side], -0.25, 0.45);
       break;
     }
     case 'fiammata': {
-      const fuoco = (x: number, sc: number, hw = 0.4): void => {
+      const fuoco = (i: number): void => {
         const from = rng.range(0.3, 0.44);
-        ts.push(mk(c, 'zaino', x, { x, hw, w: 0, stop: 60, sc, fuoco: { from, to: -0.4, warn: rng.range(0.62, 0.8) } }));
+        ts.push(mk(c, 'zaino', i, { hw: 0.44, w: 0, stop: 60, fuoco: { from, to: -0.4, warn: rng.range(0.62, 0.8) } }));
       };
-      const altre = CORSIE.map((x) => inCorsia(x, gap)).filter((x) => Math.abs(x - xg) > gap + 0.05);
-      if (altre.length && rng.chance(0.62)) {
+      const altre = TUTTE.filter((i) => Math.abs(i - g) > 1);
+      if (rng.chance(0.62)) {
         // due porte, e in una si apre la terra: di solito quella più comoda
         const falsa = altre.reduce((a, b) => (Math.abs(b - c.prev) < Math.abs(a - c.prev) ? b : a));
-        for (const x of fillSides(c, xg, gap, 1, 0.31, 0.1)) if (Math.abs(x - falsa) > gap / 2 + 0.27) ts.push(mk(c, walker(), x, { w: 1.0 }));
-        fuoco(falsa, c.sc, 0.44);
-      } else {
-        // brucia tutta la strada, meno una corsia
-        for (const x of fillSides(c, xg, gap, 1, 0.42, 0.06)) fuoco(clamp(x, -LANE_HALF + 0.3, LANE_HALF - 0.3), c.sc, 0.42);
+        for (const i of riempi(c, g, 1, [falsa])) ts.push(mk(c, walker(), i, { w: 1.0 }));
+        fuoco(falsa);
+      } else for (const i of riempi(c, g, 1)) fuoco(i); // brucia tutta la strada, meno una corsia
+      break;
+    }
+    case 'botte': // a Firenze si rotola il Chianti
+    case 'masso': {
+      // avari e prodighi: chi spinge il masso taglia la strada senza guardare
+      const side = lato(), i = g + side, da = clamp(i - side * rng.int(2, 3), 0, ULTIMA), to = rng.range(0.26, 0.36);
+      const t = mk(c, walker(), i, { w: 1.3, sc: c.sc + MASSO_AVANTI, masso: 0.46, botte: pattern === 'botte' });
+      t.moves.push({ from: to + clamp((Math.abs(da - i) * CORSIA) / 2.6, 0.45, 0.95), to, x0: CORSIE[da], x1: t.x, warn: Math.max(0.4, warnFor(c)) });
+      ts.push(t);
+      altri(lv.fill, [i], 0, 0.4);
+      break;
+    }
+    case 'piccioni': {
+      // beccano le briciole in mezzo a una corsia; all'ultimo s'alzano tutti insieme e vanno a posarsi in quella accanto
+      const file = riempi(c, g, lv.fill), due = lv.id >= 4 && rng.chance(0.4) ? g - Math.sign(blocco - g) : -1;
+      for (const i of file) {
+        if (i !== blocco && i !== due) { add(mk(c, walker(), i, { w, sc: c.sc + rng.range(-0.3, 0.4) })); continue; }
+        const t = mk(c, 'zaino', i, { hw: 0.42, w: 0, stop: 60, cosa: 'piccioni' });
+        const da = rng.chance(0.7) ? i + Math.sign(g - i) : i - Math.sign(g - i);
+        if (dentro(da) && rng.chance(lv.move)) addMove(c, t, da, rng.range(0.32, 0.48), rng.range(0.45, 0.6));
+        if (!add(t)) { t.moves = []; add(t); }
       }
       break;
     }
-    case 'masso': {
-      // avari e prodighi: chi spinge il masso taglia la strada senza guardare
-      const R = 0.46, need = gap / 2 + R + 0.03;
-      let side = c.prev >= xg ? 1 : -1;
-      if (Math.abs(xg + side * need) > LANE_HALF - 0.3) side = -side;
-      const x1 = xg + side * need, dir = -side;
-      if (Math.abs(x1) > LANE_HALF - 0.3) return [];
-      const from = clamp(x1 + dir * rng.range(1.5, 2.4), -BORDO + 0.1, BORDO - 0.1), to = rng.range(0.26, 0.36);
-      if (Math.abs(from - x1) < 0.9) return [];
-      const t = mk(c, walker(), x1, { x: x1, w: 1.3, sc: c.sc + MASSO_AVANTI, masso: R });
-      t.moves.push({ from: to + clamp(Math.abs(from - x1) / 2.6, 0.45, 0.95), to, x0: from, x1, warn: Math.max(0.4, warnFor(c)) });
-      ts.push(t);
-      for (const x of fillSides(c, xg, gap, lv.fill)) if (Math.abs(x - x1) > R + 0.42) add(mk(c, walker(), x, { w, sc: c.sc + rng.range(0, 0.4) }));
+    case 'tombino': {
+      // la corsia più comoda pare libera, ma c'è un tombino: il coperchio balla, e salta fuori chi ci lavora
+      const altre = TUTTE.filter((i) => Math.abs(i - g) > 1), from = rng.range(0.32, 0.46);
+      const falsa = altre.reduce((a, b) => (Math.abs(b - c.prev) < Math.abs(a - c.prev) ? b : a));
+      for (const i of riempi(c, g, lv.id < 4 ? lv.fill : 1, [falsa])) ts.push(mk(c, walker(), i, { w: 1.0 }));
+      ts.push(mk(c, 'zaino', falsa, { hw: 0.4, w: 0, stop: 60, cosa: 'tombino', fuoco: { from, to: -0.5, warn: rng.range(0.6, 0.78) } }));
+      break;
+    }
+    case 'bassotto': {
+      // il cane ha visto un piccione: tira il guinzaglio nella corsia accanto e in mezzo non si passa più
+      const side = lato(2), verso = rng.chance(0.5) ? side : -side, to = rng.range(0.32, 0.46);
+      add(mk(c, rng.pick(['gelato', 'calzini', 'cappellone', 'buste'] as Kind[]), g + side * (verso === side ? 1 : 2), {
+        w: w * 0.9, cane: { side: verso, from: to + rng.range(0.38, 0.52), to, warn: warnFor(c) },
+      }));
+      altri(lv.fill * 0.75, [g + side, g + side * 2], -0.3, 0.3);
       break;
     }
     case 'trappola': {
       // due porte, e dietro un calciante che all'ultimo corre a tapparne una: di solito la più comoda
-      const altre = CORSIE.map((x) => inCorsia(x, gap)).filter((x) => Math.abs(x - xg) > gap + 0.7);
-      if (!altre.length) return [];
+      const altre = TUTTE.filter((i) => Math.abs(i - g) > 1);
       const falsa = altre.reduce((a, b) => (Math.abs(b - c.prev) < Math.abs(a - c.prev) ? b : a));
-      for (const x of fillSides(c, xg, gap, 1, 0.31, 0.1)) {
-        if (Math.abs(x - falsa) < gap / 2 + 0.29) continue;
-        ts.push(mk(c, walker(), x, { w: 1.0 }));
-      }
-      const to = rng.range(0.3, 0.4);
-      const t = mk(c, 'calciante', falsa, { w: 0.35, sc: c.sc + rng.range(0.95, 1.2), chiude: true });
-      const da = clamp((xg + falsa) / 2, falsa - 1.25, falsa + 1.25);
-      t.moves.push({ from: to + rng.range(0.3, 0.38), to, x0: da, x1: t.x, warn: Math.max(0.5, lv.warn) });
+      for (const i of riempi(c, g, 1, [falsa])) ts.push(mk(c, walker(), i, { w: 1.0 }));
+      const to = rng.range(0.3, 0.4), t = mk(c, 'calciante', falsa, { w: 0.35, sc: c.sc + rng.range(0.95, 1.2), chiude: true });
+      t.moves.push({ from: to + rng.range(0.3, 0.38), to, x0: CORSIE[falsa + Math.sign(g - falsa)], x1: t.x, warn: Math.max(0.5, lv.warn) });
       ts.push(t);
       break;
     }
@@ -888,7 +819,7 @@ export function generateCourse(seed: number): Course {
 
   let done = 0;
   propagate(0, 0);
-  let prev = 0;
+  let prev = corsiaVicina(0);
   let prevT = 0;
   /** gli ultimi varchi unici: chi arriva dopo non ci si può piazzare dietro */
   let varchi: Strettoia[] = [];
@@ -909,24 +840,17 @@ export function generateCourse(seed: number): Course {
       for (let attempt = 0; attempt < 40 && !placed; attempt++) {
         ids = keepIds;
         const sub = new Rng((seed ^ (waveId * 7919 + attempt * 104729 + 13)) >>> 0);
-        const relax = attempt > 12 ? Math.min(0.5, (attempt - 12) * 0.03) : 0;
         const c: Ctx = {
           rng: sub, lv, sc, v, prev, dt: t - prevT, prog, nextId: () => ids++, wave: waveId, final,
         };
-        let gap = sub.range(lv.gap[0], lerp(lv.gap[1], lv.gap[0] + 0.12, prog * 0.6)) + relax;
-        let xg = pickGolden(c, gap);
+        const g = pickGolden(c);
         let pattern: Pattern = final ? 'muro' : sub.weighted(lv.weights);
         if (pattern === last && sub.chance(0.6)) pattern = sub.weighted(lv.weights);
         if (attempt > 24) pattern = 'singolo';
-        if (pattern === 'muro') {
-          const [a, b] = final ? MURO.finale : MURO.porta;
-          gap = sub.range(a, b) + relax;
-        }
-        xg = inCorsia(xg, gap);
-        const tourists = buildWave(c, pattern, gap, xg);
+        const tourists = buildWave(c, pattern, g);
         if (!tourists.length || !sempreAperta(tourists)) continue;
         const wave: WaveDef = {
-          id: waveId, level: lv.id, pattern, sc, sAct: sAtNominalTime(t - HORIZON), T: HORIZON, v, golden: xg, gap, tourists,
+          id: waveId, level: lv.id, pattern, sc, sAct: sAtNominalTime(t - HORIZON), T: HORIZON, v, golden: CORSIE[g], tourists,
         };
         if (lv.chiuso && waveEnd(wave) > lv.chiuso) continue;
         const nuovi = strettoie(wave), prima = waves.slice(-2);
@@ -934,7 +858,7 @@ export function generateCourse(seed: number): Course {
         const d = nuovi[nuovi.length - 1];
         // solo dietro all'ultima fila dell'ondata: in mezzo a due file sarebbe un tappo, non un difensore
         if (lv.difesa && d && attempt < 24 && d.t > nominalTimeAt(waveEnd(wave)) - 0.14 && sAtNominalTime(d.t + DIFESA[1]) < (lv.chiuso ?? COURSE_LEN - 2) && sub.chance(lv.difesa)) {
-          tourists.push(mk(c, 'calciante', d.x + sub.range(-0.1, 0.1), { sc: sAtNominalTime(d.t + sub.range(...DIFESA)), w: 0.4, difensore: true }));
+          tourists.push(mk(c, 'calciante', corsiaVicina(d.x), { sc: sAtNominalTime(d.t + sub.range(...DIFESA)), w: 0.4, difensore: true }));
         }
         waves.push(wave);
         // riparte da poco prima dell'ondata: le code delle ondate vicine possono sovrapporsi
@@ -947,11 +871,8 @@ export function generateCourse(seed: number): Course {
           placed = true;
           varchi = [...varchi, ...nuovi].slice(-3);
           last = pattern;
-          prev = xg;
-          if (pattern === 'slalom') {
-            const back = tourists[tourists.length - 1];
-            if (back.sc > sc + 0.5) prev = centerOf(sets[k1]);
-          }
+          // dopo uno slalom si esce dalla corsia della seconda fila
+          prev = pattern === 'slalom' ? TUTTE.find((i) => !tourists.some((q) => q.sc > sc + 0.5 && q.x === CORSIE[i])) ?? g : g;
         } else {
           waves.pop();
           retries++;
@@ -962,8 +883,8 @@ export function generateCourse(seed: number): Course {
       const end = placed ? nominalTimeAt(waveEnd(waves[waves.length - 1])) : t;
       if (placed && sc > laundryAt) {
         // i panni stanno in fuori rispetto al varco buono, un attimo prima dell'ondata successiva
-        const side = prev > 0 ? -1 : 1;
-        laundry.push({ level: lv.id, s: sAtNominalTime(end + 0.42), x: side * rng.range(1.35, 1.95) });
+        const side = prev > 2 ? -1 : 1;
+        laundry.push({ level: lv.id, s: sAtNominalTime(end + 0.42), x: side * rng.pick(CORSIE.slice(3)) });
         laundryAt = Infinity;
         t = end + 0.55;
         prevT = end;
@@ -1014,7 +935,7 @@ function semina(seed: number, sets: Uint8Array[], safe: Float32Array, laundry: L
         const PASSI = prova < 20 ? 4 : 3; // dove la gente è fitta si mettono un po' più vicini
         const s = lerp(da, a, (g + rng.range(0.15, 0.85)) / quanti), k = Math.round(nominalTimeAt(s) / PATH_DT);
         if (k + PASSI * 2 + 15 >= safe.length || laundry.some((l) => Math.abs(l.s - s) < 7)) continue;
-        const x = inCorsia(safe[k] + rng.sign() * rng.range(0.65, 1.7), 0), j = Math.round((x + LANE_HALF) / CELL);
+        const x = CORSIE[corsiaVicina(safe[k] + rng.sign() * rng.range(0.65, 1.7))], j = Math.round((x + LANE_HALF) / CELL);
         if (Math.abs(x - safe[k]) < 0.5 || Math.abs(x - safe[k + PASSI * 2 + 15]) > 1.5 * CORSIA) continue;
         if (![0, 1, 2].every((i) => sets[k + i * PASSI][j]) || !tornabile(sets, safe, k + PASSI * 2, j)) continue;
         for (let i = 0; i < 3; i++) out.push({ s: NOMINAL_S[k + i * PASSI], x, gruppo });
@@ -1054,10 +975,4 @@ function nearestSet(set: Uint8Array, i: number): number {
     if (set[i + d]) return i + d;
   }
   return i;
-}
-function centerOf(set: Uint8Array): number {
-  let a = 0;
-  let n = 0;
-  for (let i = 0; i < CELLS; i++) if (set[i]) { a += cellX(i); n++; }
-  return n ? a / n : 0;
 }
