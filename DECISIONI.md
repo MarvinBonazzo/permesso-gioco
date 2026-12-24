@@ -192,3 +192,4 @@ Scelte fatte senza chiedere, con il motivo in una riga.
 - **Vestiti e punti restano addosso** da un luogo all'altro. Quando si perde contano metri e punti, e si riparte da via dei Servi.
 - **Classifica apposta**: i punti di una corsa senza arrivo non si possono confrontare con quelli degli altri percorsi.
 - **Si apre insieme agli altri percorsi**, dopo aver finito il primo. L'Inferno ci si trova dentro anche chi non ha ancora scoperto la botola: è una sorpresa, e il suo percorso resta segreto.
+- **Le scene finali vanno a tempo d'orologio**: su un telefono lento la festa rallentava insieme ai fotogrammi e i bottoni arrivavano tardi. Ora i passi persi si recuperano; mentre si corre invece no, perché lì recuperare vorrebbe dire saltare addosso a qualcuno.

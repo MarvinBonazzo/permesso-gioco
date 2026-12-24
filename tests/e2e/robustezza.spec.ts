@@ -1,4 +1,4 @@
-import { apri, expect, stato, test } from './base';
+import { apri, expect, stato, test, vinci } from './base';
 
 /** media e varietà dei colori sullo schermo: se il disegno si rompe, diventa tutto uguale */
 const immagine = (page: any): Promise<{ media: number; varieta: number }> => page.evaluate(() => {
@@ -88,4 +88,22 @@ for (const percorso of ['duomo', 'signoria', 'ponte', 'inferno'] as const) test(
   console.log(info.project.name, percorso, `per cominciare ${inizio.toFixed(1)} MB, in tutto ${tutto.toFixed(1)} MB`);
   expect(inizio).toBeLessThan(12);
   expect(tutto).toBeLessThan(35);
+});
+
+test('la scheda finale arriva puntuale anche se il telefono fa cinque fotogrammi al secondo', async ({ page }) => {
+  await apri(page);
+  await vinci(page, 23, { secondi: 0, continua: false });
+  const attese = await page.evaluate(() => {
+    const g = window.permesso;
+    g.renderer.setAnimationLoop(null);
+    return [60, 5].map((fps) => {
+      g.endT = 0;
+      g.contato = g.festeggiato = g.brindato = false;
+      let t = 0;
+      for (g.last = 0; !g.contato && t < 30_000; ) g.frame((t += 1000 / fps));
+      return t / 1000;
+    });
+  });
+  expect(attese[0]).toBeLessThan(7);
+  expect(Math.abs(attese[1] - attese[0]), `${attese}`).toBeLessThan(0.4);
 });

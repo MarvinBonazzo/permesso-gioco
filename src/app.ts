@@ -754,10 +754,14 @@ export class App {
   private frame(now: number): void {
     // schermi a 120 Hz: sul telefono bastano 60, il doppio lo scalda e poi rallenta
     if (this.dito && now - this.last < 10.5) return;
-    const vero = (now - this.last) / 1000, real = Math.min(0.05, Math.max(0, vero));
+    const vero = (now - this.last) / 1000;
+    // un telefono lento, mentre si corre, rallenta la partita; nelle scene finali invece i passi si recuperano, sennò i bottoni arrivano tardi
+    const passi = this.state === 'won' || this.state === 'lost' ? Math.min(5, Math.max(1, Math.ceil(vero / 0.05))) : 1;
+    const real = Math.min(0.05, Math.max(0, vero / passi));
     this.last = now;
     if (this.contextLost) return;
     const t0 = performance.now();
+    for (let i = 1; i < passi; i++) this.tick(real, false);
     this.tick(real);
     this.quality.frame(vero, performance.now() - t0, this.state === 'run' && !this.attesa);
   }
