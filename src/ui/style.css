@@ -195,7 +195,7 @@ button:focus-visible { outline: 3px solid var(--ocra); outline-offset: 3px; }
 /* appena arrivato: scritta, vestiti rimasti e, per chi è arrivato bene, i raggi */
 .festa { justify-content: flex-start; overflow: hidden; }
 .festa .su { position: relative; margin-top: 7vh; display: grid; justify-items: center; }
-.festa h1 { font-size: min(calc(var(--u) * 5.4), 15vw, 142vw / var(--n)); text-transform: uppercase; animation: schianto .5s cubic-bezier(.2,1.3,.4,1) both; }
+.festa h1 { font-size: min(calc(var(--u) * 5.4), 15vw, 130vw / var(--n)); text-transform: uppercase; animation: schianto .5s cubic-bezier(.2,1.3,.4,1) both; }
 .festa .vestiti { gap: calc(var(--u) * .3); margin: calc(var(--u) * .7) 0; }
 .festa .vestiti i { width: calc(var(--u) * 2.7); height: calc(var(--u) * 2.7); animation: spunta .4s calc(.3s + var(--i) * .11s) cubic-bezier(.2,1.7,.4,1) both; }
 @keyframes spunta { from { transform: scale(0) rotate(-40deg); } }
@@ -206,7 +206,7 @@ button:focus-visible { outline: 3px solid var(--ocra); outline-offset: 3px; }
 @keyframes gira { from { transform: scale(2) rotate(0); } to { transform: scale(2) rotate(1turn); } }
 .f6 .raggi, .f5 .raggi { display: block; }
 .f5 .raggi { opacity: .5; }
-.f6 h1 { color: var(--ocra); font-size: min(calc(var(--u) * 6.6), 17.5vw, 142vw / var(--n)); }
+.f6 h1 { color: var(--ocra); font-size: min(calc(var(--u) * 6.6), 17.5vw, 130vw / var(--n)); }
 .f6 .vestiti i { width: calc(var(--u) * 3.1); height: calc(var(--u) * 3.1); }
 .f5 h1 { color: var(--ocra); }
 .f3 h1 { font-size: min(calc(var(--u) * 4.6), 13vw); }
