@@ -151,6 +151,41 @@ export function trombone(midi: number, sec: number, cala = 0): Onda {
   }
   return chiudi(o, 0.85, 0.02);
 }
+/** Fagotto: ancia doppia, nasale, con le armoniche ammucchiate attorno ai 500 Hz. */
+export function fagotto(midi: number, sec = 0.7): Onda {
+  const o = vuota(sec), f = hz(midi), a = new Filtro(480, 2.6), b = new Filtro(1150, 3);
+  let ph = 0;
+  for (let i = 0; i < o.length; i++) {
+    const t = i / FREQ;
+    ph = (ph + (f * (1 + 0.004 * Math.min(1, t * 4) * Math.sin(TAU * 5 * t))) / FREQ) % 1;
+    const x = (ph < 0.22 ? 1 : -0.28) + 0.02 * rumore();
+    o[i] = Math.min(1, t / 0.014) * (0.35 * x + a.passa(x).banda * 0.9 + b.passa(x).banda * 0.45) * (0.75 + 0.25 * Math.exp(-t * 12));
+  }
+  return chiudi(o, 0.85, 0.06);
+}
+/** Timpano: la pelle dà una nota, più qualche armonica storta che muore subito. */
+export function timpano(midi: number, sec = 0.9): Onda {
+  const o = vuota(sec), f = hz(midi), lp = new Filtro(900, 0.8);
+  const modi: [number, number, number][] = [[1, 1, 4.2], [1.5, 0.6, 6], [1.98, 0.42, 8], [2.44, 0.26, 11], [3.1, 0.16, 16]], ph = modi.map(() => 0);
+  for (let i = 0; i < o.length; i++) {
+    const t = i / FREQ, giu = 1 + 0.035 * Math.exp(-t * 26);
+    let x = 0;
+    modi.forEach(([r, v, cala], j) => { ph[j] += (f * r * giu) / FREQ; x += v * Math.sin(TAU * ph[j]) * Math.exp(-t * cala); });
+    o[i] = Math.min(1, t / 0.002) * x + lp.passa(rumore()).basso * 1.1 * Math.exp(-t * 70);
+  }
+  return chiudi(o, 0.95, 0.1);
+}
+/** Piatti: rumore di metallo, tante parziali che non stanno insieme. */
+export function piatto(sec = 1.5): Onda {
+  const o = vuota(sec), a = new Filtro(5200, 0.7), b = new Filtro(8600, 2.4), parti = [2.0, 3.01, 4.17, 5.43, 6.79, 8.21].map((r) => r * 547);
+  for (let i = 0; i < o.length; i++) {
+    const t = i / FREQ, x = rumore();
+    let m = 0;
+    for (const f of parti) m += Math.sin(TAU * f * t) > 0 ? 1 : -1;
+    o[i] = (a.passa(x + m * 0.16).alto * 0.75 + b.passa(x).banda * 0.6) * (Math.exp(-t * 3.2) + 1.2 * Math.exp(-t * 32)) * Math.min(1, t / 0.0015);
+  }
+  return chiudi(o, 0.8, 0.2);
+}
 export function sonagli(): Onda {
   const o = vuota(0.16), a = new Filtro(6800, 0.9), b = new Filtro(9800, 6);
   for (let i = 0; i < o.length; i++) {
@@ -459,7 +494,7 @@ export const SUONI = {
   nudo0: () => passo(true, 0), nudo1: () => passo(true, 1), nudo2: () => passo(true, 2), bucato, scatto,
   riso0: () => risata(150, 'a', 9, 0.165, 1), riso1: () => risata(270, 'a', 11, 0.14, 1.17), riso2: () => risata(330, 'i', 12, 0.12, 1.2, 1),
   riso3: () => risata(112, 'o', 7, 0.2, 0.94), riso4: () => risata(235, 'e', 10, 0.15, 1.1, 0.5),
-  trombone: () => trombone(58, 0.42, 0.4), giu: () => coulisse(1250, 260, 0.75), campana: () => campana(233), piccione,
+  trombone: () => trombone(58, 0.42, 0.4), giu: () => coulisse(1250, 260, 0.75), campana: () => campana(233), piccione, fagotto: () => fagotto(55), timpano: () => timpano(45), piatto: () => piatto(),
   folla: () => folla(), applausi: () => applausi(), botto, fischio: () => coulisse(420, 1700, 0.55), fiume: () => fiume(),
 } satisfies Record<string, () => Onda>;
 export type Suono = keyof typeof SUONI;

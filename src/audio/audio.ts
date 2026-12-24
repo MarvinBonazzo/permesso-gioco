@@ -200,6 +200,7 @@ export class GameAudio {
     if (n === 1) this.campane(3, 1.9);
     if (n === 4) this.campane(2, 1.6, 0.5);
     if (n >= 13) for (let i = 0; i < 2; i++) this.da('campana', this.fondo, 0.4, 0.5, this.c.currentTime + 0.1 + i * 1.3);
+    if (n > 13) this.fx('piatto', 0.5, 0.8);
   }
   start(level: number, avanti = 0): void {
     this.livello = level;
@@ -241,6 +242,7 @@ export class GameAudio {
   }
   /** suona un ottavo della corsa: gli strumenti si aggiungono uno alla volta, man mano che ci si avvicina */
   private ottavo(p: number, t: number, d: number): void {
+    if (this.corsa.brano.battuta === 8) return this.antro(p, t, d);
     const b = this.corsa.brano, k = this.avanti, e = p % 6, meta = Math.floor(p / 3);
     if (e === 0) this.tono = this.tonoDopo;
     const n = b.canto[p], tenuta = b.tenuta[p], tono = this.tono, forte = e === 0 ? 1 : e === 3 ? 0.88 : 0.72;
@@ -270,6 +272,40 @@ export class GameAudio {
     if (mani && e === 3) this.da('mani', this.musica, 0.34 * mani, 1, t);
     if (cassa && (e === 0 || e === 3 || e === 5)) this.da('cassa', this.musica, (e ? 0.3 : 0.55) * cassa, 1, t);
   }
+  /** L'Inferno: comincia in punta di piedi, fagotto e corde basse, e a ogni livello si aggiunge gente finché non viene giù la caverna */
+  private antro(p: number, t: number, d: number): void {
+    const b = this.corsa.brano, k = this.avanti, e = p % 8, giro = Math.floor(p / 8) % 4;
+    if (e === 0) this.tono = this.tonoDopo;
+    const n = b.canto[p], tono = this.tono, forte = e === 4 ? 1 : e === 0 ? 0.92 : e % 2 ? 0.66 : 0.78;
+    const [basso, quinta, voci] = b.accordi[Math.floor(p / 4)];
+    const alto = entra(k, 0.3, 0.05), pieno = entra(k, 0.62, 0.06), folle = entra(k, 0.82, 0.05);
+    const fagotto = (m: number, vol: number, dura: number): void => void this.da('fagotto', this.musica, vol, 2 ** ((m - 55) / 12), t, 0, dura);
+    if (n > 0) {
+      let lunga = 1;
+      while (lunga < 8 && b.canto[(p + lunga) % b.canto.length] === 0) lunga++;
+      const m = n + tono, dura = d * lunga;
+      fagotto(m - 12, (0.5 - 0.2 * pieno) * forte, Math.min(0.6, dura * 0.7));
+      this.corda(m - 12, t, (0.66 - 0.2 * alto) * forte, dura);
+      if (alto) {
+        this.corda(m, t, 0.52 * alto * forte, dura);
+        const [nome, base]: [Nome, number] = m > 72 ? ['clarino79', 79] : ['clarino67', 67];
+        this.da(nome, this.musica, 0.2 * alto * forte, 2 ** ((m - base) / 12), t, 0, Math.min(0.5, dura * 0.7));
+      }
+      if (pieno && m < 82) this.corda(m + 12, t, 0.3 * pieno * forte, dura);
+      if (lunga > 3) for (const v of voci) this.da('mantice', this.musica, 0.13, 2 ** ((v + tono - 71) / 12), t, 0, dura * 0.95);
+    } else if (!n) this.corda(b.tenuta[p] + tono - (alto ? 0 : 12), t, 0.3, d * 0.8); // le note tenute tremano
+    // basso che cammina: fondamentale, quinta, fondamentale, quinta
+    if (e % 2 === 0) this.da('tuba', this.musica, e % 4 ? 0.5 : 0.72, 2 ** (((e % 4 ? quinta : basso) + tono - 43) / 12), t, 0, d * 1.5);
+    else if (k > 0.16) for (const v of voci) this.da('ancia', this.musica, 0.06 + 0.08 * k, 2 ** ((v + tono - 64) / 12), t, 0, d * 0.4);
+    const timpano = (vol: number, quando = t): void => void this.da('timpano', this.musica, vol, 2 ** ((basso + tono - 45) / 12), quando);
+    if (giro === 3 && e >= 4 && k > 0.2) for (const mezzo of [0, 0.5]) timpano((0.16 + 0.08 * (e - 4) + 0.03 * mezzo) * (0.6 + 0.4 * k), t + mezzo * d); // il rullo che porta alla frase dopo
+    else if (e === 0 || (e === 4 && alto)) timpano((e ? 0.34 : 0.5) * (0.5 + 0.5 * k));
+    if (giro === 0 && e === 0 && alto) this.da('piatto', this.musica, 0.34 * alto, 1, t);
+    if (pieno && e === 4) this.da('piatto', this.musica, 0.2 * pieno, 1.18, t, 0, 0.3);
+    if (pieno && e % 2) this.da('sonagli', this.musica, 0.26 * pieno, 1, t);
+    if (folle && e % 2 === 0) this.da('cassa', this.musica, (e % 4 ? 0.3 : 0.5) * folle, 1, t);
+    if (folle && e === 4) this.da('mani', this.musica, 0.3 * folle, 1, t);
+  }
   /** Santa Lucia, piano piano: chitarra ad arpeggio, fisarmonica dolce e un mandolino che la segue da lontano */
   private barcarola(p: number, t: number, d: number): void {
     const b = SANTA_LUCIA, e = p % 6, n = b.canto[p], [basso, , voci] = b.accordi[Math.floor(p / 3)], g = this.salotto;
@@ -290,7 +326,7 @@ export class GameAudio {
       if (menu) this.salotto.gain.setTargetAtTime(0.42, c.currentTime + 0.5, 0.5);
     }
     while (this.prossima < c.currentTime + 0.18) {
-      const { da, a } = this.corsa, d = menu ? 0.33 : 60 / ((da + (a - da) * this.avanti) * 3);
+      const { da, a } = this.corsa, d = menu ? 0.33 : 60 / ((da + (a - da) * this.avanti) * (this.corsa.brano.battuta / 2));
       if (menu) this.barcarola(this.passo, this.prossima, d);
       else this.ottavo(this.passo, this.prossima, d);
       this.prossima += d;

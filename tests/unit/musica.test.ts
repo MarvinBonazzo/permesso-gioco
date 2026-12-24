@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { accordo, aria, CORSE, FUNICULI, leggi, QUADRIGLIA, SANTA_LUCIA, TARANTELLA } from '../../src/audio/musica';
+import { accordo, ANTRO, aria, CORSE, FUNICULI, leggi, QUADRIGLIA, SANTA_LUCIA, TARANTELLA } from '../../src/audio/musica';
 
 const N = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const scrivi = (c: number[]): string => c.map((n) => (n > 0 ? N[n % 12] + (Math.floor(n / 12) - 1) : n ? '.' : '-')).join(' ');
@@ -19,10 +19,16 @@ describe('musica', () => {
     expect(scrivi(TARANTELLA.canto.slice(0, 24))).toBe('E5 - E5 A5 - A5 E5 - E5 E5 - E5 F5 - F5 F5 G5 F5 F5 - E5 E5 F5 E5');
     expect(scrivi(SANTA_LUCIA.canto.slice(0, 12))).toBe('G4 - G4 - - C5 C5 B4 B4 - - -');
   });
+  it('l’Inferno ha una musica tutta sua: le note di Grieg, dallo spartito', () => {
+    expect(scrivi(ANTRO.canto.slice(0, 32))).toBe('A4 B4 C5 D5 E5 C5 E5 - D#5 B4 D#5 - D5 A#4 D5 - A4 B4 C5 D5 E5 C5 E5 A5 G5 E5 C5 E5 G5 - . .');
+    expect(CORSE.filter((c) => c.corsa.brano === ANTRO).map((c) => c.livelli)).toEqual([[13, 15]]);
+    expect(new Set(CORSE.map((c) => c.corsa.brano)).size).toBe(CORSE.length);
+  });
   it('ogni brano ha battute intere, un accordo ogni mezza battuta e sta nel registro degli strumenti', () => {
-    for (const b of [TARANTELLA, FUNICULI, QUADRIGLIA, SANTA_LUCIA]) {
-      expect(b.canto.length % 6).toBe(0);
-      expect(b.accordi).toHaveLength(b.canto.length / 3);
+    for (const b of [TARANTELLA, FUNICULI, QUADRIGLIA, SANTA_LUCIA, ANTRO]) {
+      expect(b.battuta).toBe(b === ANTRO ? 8 : 6);
+      expect(b.canto.length % b.battuta).toBe(0);
+      expect(b.accordi).toHaveLength(b.canto.length / (b.battuta / 2));
       for (const n of b.canto) if (n > 0) expect(n > 52 && n < 85, String(n)).toBe(true);
     }
   });

@@ -49,7 +49,7 @@ for (const [percorso, luoghi, metri] of [
   });
 }
 
-test('le corsie a terra si vedono solo nei primi metri', async ({ page }) => {
+test('le corsie restano per tutta la corsa, le istruzioni solo nei primi 60 metri', async ({ page }) => {
   await apri(page);
   const vede = (): Promise<boolean> => page.evaluate(() => window.permesso.view.corsie.mesh.visible);
   expect(await vede()).toBe(false);
@@ -66,13 +66,18 @@ test('le corsie a terra si vedono solo nei primi metri', async ({ page }) => {
       if (c.some((q: { x: number }) => q.x > 0.7)) verdi++;
       if (c.some((q: { y: number }) => q.y > 0.7)) rosse++;
     }
-    while (g.sim.s < 70) g.tick(1 / 60, false);
-    return { verdi, rosse, accese, dopo: g.view.corsie.mesh.visible };
+    const aiuto = () => document.querySelector('.aiuto')!.classList.contains('on'), presto = aiuto();
+    while (g.sim.s < 62) g.tick(1 / 60, false);
+    const dopo = aiuto(), fine = g.view.corsie.mesh.material.uniforms.uFine.value - g.sim.startS;
+    while (g.sim.s < 200) { g.tick(1 / 60, false); accese &&= g.view.corsie.mesh.visible; }
+    return { verdi, rosse, accese, presto, dopo, fine };
   });
   expect(visto.accese).toBe(true);
   expect(visto.verdi).toBeGreaterThan(60);
   expect(visto.rosse).toBeGreaterThan(60);
+  expect(visto.presto).toBe(true);
   expect(visto.dopo).toBe(false);
+  expect(visto.fine).toBe(60);
   await page.evaluate(() => window.permesso.home());
   await page.waitForTimeout(200);
   expect(await vede()).toBe(false);

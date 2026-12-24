@@ -93,6 +93,10 @@ button:focus-visible { outline: 3px solid var(--ocra); outline-offset: 3px; }
 .volante em { font: 700 .55em 'Barlow Condensed', sans-serif; -webkit-text-stroke: .2em var(--inchiostro); paint-order: stroke fill; color: var(--ocra); margin-left: .3em; }
 @keyframes vola { 0% { transform: translate(var(--x), var(--y)) translate(-50%, -20%) scale(.3) rotate(8deg); opacity: 0; } 18% { transform: translate(var(--x), var(--y)) translate(-50%, -60%) scale(1.14) rotate(-4deg); opacity: 1; } 70% { opacity: 1; } 100% { transform: translate(var(--x), var(--y)) translate(-50%, -150%) scale(1) rotate(-4deg); opacity: 0; } }
 
+/* come si gioca: una riga sola sopra alla vignetta, nei primi metri */
+.aiuto { position: absolute; left: 50%; bottom: calc(var(--sab) + 2.4vh + 5.6em); translate: -50% 0; width: max-content; max-width: 92vw; font-weight: 700; font-size: min(calc(var(--u) * 1.35), 5vw); line-height: 1.15; text-align: center; color: #fff; background: rgba(28,16,11,.5); border-radius: 99px; padding: .28em .9em .36em; opacity: 0; transition: opacity .35s; }
+.aiuto.on { opacity: 1; }
+@media (min-aspect-ratio: 1/1) { .aiuto { left: calc(var(--sal) + 14px); bottom: calc(var(--sab) + 2.4vh); translate: none; max-width: 34vw; } }
 /* le battute del protagonista: una vignetta in basso al centro, con la sua faccia */
 .vignetta { position: absolute; left: 50%; bottom: calc(var(--sab) + 2.4vh); translate: -50% 0; display: flex; align-items: center; gap: .5em; max-width: min(94vw, 30em); min-width: min(66vw, 15em); padding: .3em .95em .4em 4.5em; visibility: hidden; background: var(--carta); color: var(--inchiostro); border: 3px solid var(--inchiostro); border-radius: 14px; box-shadow: 0 4px 0 rgba(28,16,11,.7); font-weight: 700; font-size: calc(var(--u) * 1.3); line-height: 1.08; text-align: left; }
 .vignetta.on { visibility: visible; animation: vignetta .2s cubic-bezier(.2,1.5,.4,1) both; }
@@ -141,8 +145,6 @@ button:focus-visible { outline: 3px solid var(--ocra); outline-offset: 3px; }
 .percorsi button i { display: inline-flex; vertical-align: -.16em; margin-right: .35em; }
 .percorsi button svg { width: 1.15em; height: 1.15em; margin-right: -.18em; }
 .percorsi button[data-carica]::after { content: ''; position: absolute; left: 0; bottom: 0; height: 6px; width: calc(var(--k, 0) * 100%); background: var(--giglio, #d6281f); }
-.chiusi { display: flex; align-items: center; gap: .5em; padding: .4em .8em .5em; background: rgba(46,15,82,.82); border: 3px solid var(--inchiostro); font-weight: 700; font-size: calc(var(--u) * 1.12); line-height: 1.1; text-align: left; }
-.chiusi svg { width: 1.25em; height: 1.25em; flex: none; color: var(--ocra); }
 .comandi { display: flex; gap: 4px 18px; flex-wrap: wrap; justify-content: center; font-weight: 700; text-shadow: 0 0 4px var(--inchiostro), 0 1px 3px var(--inchiostro), 0 0 12px rgba(28,16,11,.8); max-width: 46em; }
 @media (min-aspect-ratio: 1/1) {
   /* schermo largo: scritte a sinistra, lui e la Cupola a destra */

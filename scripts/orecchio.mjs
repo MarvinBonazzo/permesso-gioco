@@ -10,7 +10,7 @@ mkdirSync('.cache/suoni', { recursive: true });
 const quali = process.argv[3]?.split(','), dist = process.argv[4] ?? 'dist', coda = process.argv[4] ? '_prima' : '';
 const { server, port } = await serve(dist, 0, '127.0.0.1');
 const browser = await motore.launch(nome === 'chromium' ? { channel: 'chromium', args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio', '--autoplay-policy=user-gesture-required'] } : {});
-const SCENE = { sconfitta: { level: 0, sec: 34, kamikaze: true }, vittoria: { level: 6, sec: 34 }, lungarno: { level: 4, sec: 18 }, menu: { menu: true, sec: 24 }, inizio: { level: 1, sec: 12 }, fine: { level: 6, sec: 12 }, funiculi: { level: 8, sec: 12 }, quadriglia: { level: 11, sec: 12 } };
+const SCENE = { sconfitta: { level: 0, sec: 34, kamikaze: true }, vittoria: { level: 6, sec: 34 }, lungarno: { level: 4, sec: 18 }, menu: { menu: true, sec: 24 }, inizio: { level: 1, sec: 12 }, inferno1: { level: 13, sec: 14 }, inferno2: { level: 14, sec: 14 }, inferno3: { level: 15, sec: 14 }, inferno: { level: 13, sec: 34 }, fine: { level: 6, sec: 12 }, funiculi: { level: 8, sec: 12 }, quadriglia: { level: 11, sec: 12 } };
 await Promise.all(Object.entries(SCENE).filter(([n]) => !quali || quali.includes(n)).map(async ([sc, o]) => {
   const ctx = await browser.newContext({ viewport: { width: 480, height: 270 } });
   const page = await ctx.newPage();

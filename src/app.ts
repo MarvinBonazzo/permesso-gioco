@@ -709,6 +709,7 @@ export class App {
     if (this.state === 'run' || this.state === 'lost') {
       this.ui.setMeters(COURSE_LEN - sim.s);
     }
+    this.ui.aiuto(this.state === 'run' ? sim.s - sim.startS : -1);
     this.ui.updateBubble(real);
     this.controls.scale = this.metersPerPixel();
 

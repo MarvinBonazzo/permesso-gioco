@@ -1,7 +1,7 @@
 /**
- * Le cinque corsie disegnate a terra, come in un gioco da sala: righe sottili, un velo di luce con le freccette
- * dove conviene passare e un velo rosso dove c'è qualcuno. Una sola draw call, e si deve notare appena.
- * Ci sono solo nei primi metri, per prendere la mano: poi la strada torna nuda.
+ * Le cinque corsie disegnate a terra, come in un gioco da sala: righe sottilissime, che si vedono appena appena, per tutta la corsa.
+ * Solo nei primi metri, per prendere la mano, ci sono anche le istruzioni: un velo di luce con le freccette dove conviene
+ * passare e un velo rosso dove c'è qualcuno. Una sola draw call.
  */
 import * as THREE from 'three';
 import { CORSIE, COURSE_LEN, GUIDA, LANE_HALF, PERCORSO } from '../game/levels';
@@ -20,17 +20,17 @@ varying vec3 vVia;
 void main(){ vVia = iVia; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }`;
 
 const FRAG = /* glsl */ `
-uniform float time, uS; uniform vec4 uCorsia[5];   // luce, rosso, dove finisce, freccette
+uniform float time, uS, uFine; uniform vec4 uCorsia[5];   // luce, rosso, dove finisce, freccette
 varying vec3 vVia;
 void main(){
   float x = vVia.x, s = vVia.y, d = s - uS;
   float lontano = vVia.z * smoothstep(${DAVANTI.toFixed(1)}, 14.0, d) * smoothstep(-${DIETRO.toFixed(1)}, -1.0, d);
   float ax = fwidth(x) + 0.004;
-  // le righe: tratteggiate fra una corsia e l'altra, intere ai due bordi
-  float r = abs(x + 0.5 - floor(x + 1.0)), bordo = step(2.0, abs(x));
-  float tratto = mix(smoothstep(0.0, 0.06, abs(fract(s * 0.5) - 0.5) - 0.17), 1.0, bordo);
-  float riga = smoothstep(0.022 + ax, 0.022, r) * tratto;
-  float ombra = smoothstep(0.075 + ax, 0.03, r) * tratto;
+  // le righe: un filo chiaro largo un paio di centimetri con un'ombra appena accennata; da lontano, sotto al punto, sbiadiscono e non luccicano
+  float r = abs(x + 0.5 - floor(x + 1.0)), sottile = min(1.0, 0.03 / ax);
+  float riga = smoothstep(0.010 + ax, 0.010, r) * sottile;
+  float ombra = smoothstep(0.045 + ax, 0.02, r) * sottile;
+  float guida = 1.0 - smoothstep(uFine - ${GUIDA.sfuma.toFixed(1)}, uFine, s);   // le istruzioni ci sono solo all'inizio
   // la corsia in cui cade questo punto
   int i = int(clamp(floor(x + 2.5), 0.0, 4.0));
   vec4 c = i == 0 ? uCorsia[0] : i == 1 ? uCorsia[1] : i == 2 ? uCorsia[2] : i == 3 ? uCorsia[3] : uCorsia[4];
@@ -42,9 +42,9 @@ void main(){
   float punta = c.w * via * smoothstep(0.30, 0.27, abs(m)) * smoothstep(0.0, 0.05, f) * smoothstep(0.24, 0.19, f);
   float rosso = c.y * dentro * smoothstep(0.4, 1.2, d) * step(0.0, manca) * smoothstep(4.2, 0.3, manca);
   float sbarra = c.y * smoothstep(0.42, 0.40, abs(m)) * smoothstep(0.075, 0.05, abs(manca - 0.42));
-  vec3 col = vec3(1.0, 0.97, 0.88); float a = riga * 0.36;
-  col = mix(vec3(0.05, 0.04, 0.08), col, step(0.001, riga)); a = max(a, ombra * 0.1);
-  float v = max(luce * 0.2, punta * 0.55), q = max(rosso * 0.2, sbarra * 0.5);
+  vec3 col = vec3(1.0, 0.97, 0.88); float a = riga * 0.2;
+  col = mix(vec3(0.05, 0.04, 0.08), col, step(0.001, riga)); a = max(a, ombra * 0.07);
+  float v = max(luce * 0.2, punta * 0.55) * guida, q = max(rosso * 0.2, sbarra * 0.5) * guida;
   float t = a + v + q + 1e-4;
   col = (col * a + vec3(0.42, 1.0, 0.72) * v + vec3(1.0, 0.24, 0.16) * q) / t;
   gl_FragColor = vec4(col, clamp(t, 0.0, 0.7) * lontano);
@@ -70,7 +70,7 @@ export class DisegnoCorsie {
     this.geo.setIndex(idx);
     this.mat = new THREE.ShaderMaterial({
       vertexShader: VERT, fragmentShader: FRAG,
-      uniforms: { time: { value: 0 }, uS: { value: 0 }, uCorsia: { value: this.corsia } },
+      uniforms: { time: { value: 0 }, uS: { value: 0 }, uFine: { value: 0 }, uCorsia: { value: this.corsia } },
       transparent: true, depthWrite: false, side: THREE.DoubleSide,
       polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
     });
@@ -87,7 +87,7 @@ export class DisegnoCorsie {
   }
 
   /** La strada da `base` in poi, un metro alla volta: si ricalcola solo quando si passa al metro dopo. */
-  private stendi(base: number, s: number, fine: number): void {
+  private stendi(base: number, s: number): void {
     const qui = frameAt(s, this.f).world, duomo = PERCORSO.id === 'duomo';
     for (let i = 0; i < RIGHE; i++) {
       const q = base - DIETRO + i, f = frameAt(q, this.f);
@@ -98,7 +98,7 @@ export class DisegnoCorsie {
         if (s < UTURN.at ? q > UTURN.at : q < UTURN_END) k = s < UTURN.at || s > UTURN.at + 1 ? 0 : k;
         if (s < SWAP_S !== q < SWAP_S) k = 0;
       }
-      k *= THREE.MathUtils.smoothstep(COURSE_LEN - q, -1, 3) * (1 - THREE.MathUtils.smoothstep(q, fine - GUIDA.sfuma, fine));
+      k *= THREE.MathUtils.smoothstep(COURSE_LEN - q, -1, 3);
       for (const l of [0, 1]) {
         const x = l ? LARGO : -LARGO, w = toWorld(f, x), j = (i * 2 + l) * 3;
         this.pos[j] = w.x; this.pos[j + 1] = 0.014; this.pos[j + 2] = w.z;
@@ -111,12 +111,14 @@ export class DisegnoCorsie {
 
   update(sim: Sim, s: number, dt: number, time: number, anticipo: number, acceso: boolean): void {
     const fine = sim.startS + GUIDA.metri + GUIDA.sfuma;
-    this.mesh.visible = acceso && s < fine + DIETRO;
+    this.mesh.visible = acceso;
     if (!this.mesh.visible) return;
     const base = Math.floor(s);
-    if (base !== this.base || this.per !== PERCORSO.id) { this.base = base; this.per = PERCORSO.id; this.stendi(base, s, fine); }
+    if (base !== this.base || this.per !== PERCORSO.id) { this.base = base; this.per = PERCORSO.id; this.stendi(base, s); }
     this.mat.uniforms.time.value = time;
     this.mat.uniforms.uS.value = s;
+    this.mat.uniforms.uFine.value = fine;
+    if (s > fine + DIETRO) return; // finite le istruzioni restano solo le righe
     const g = leggiCorsie(sim, this.stato), a = GUIDA.anticipo * anticipo;
     const quanto = THREE.MathUtils.smoothstep(a - g.fra, 0, 0.3), e = 1 - Math.exp(-dt * 16);
     CORSIE.forEach((_, i) => {

@@ -2,8 +2,10 @@ import { apri, expect, giaArrivato, test, vinci } from './base';
 
 test('all’inizio c’è un percorso solo: arrivando in fondo si aprono gli altri', async ({ page }) => {
   await apri(page);
-  const scelte = page.locator('.titolo .percorsi button:not(.segreto)'), segreto = page.locator('.titolo .percorsi button.segreto'), invito = page.getByText('s’apron altri due percorsi');
-  await expect(invito).toBeVisible();
+  const scelte = page.locator('.titolo .percorsi button:not(.segreto)'), segreto = page.locator('.titolo .percorsi button.segreto'), titolo = page.locator('.titolo'), sorpresa = /s’apron|sblocc|altri/i;
+  // che poi se ne aprano altri non lo dice nessuno: è una sorpresa
+  await expect(titolo).toBeVisible();
+  await expect(titolo).not.toContainText(sorpresa);
   for (const b of await scelte.all()) await expect(b).toBeHidden();
   // neanche allenamento e classifica parlano degli altri
   await page.getByRole('button', { name: 'Allenamento' }).first().click();
@@ -13,7 +15,7 @@ test('all’inizio c’è un percorso solo: arrivando in fondo si aprono gli alt
   await page.evaluate(() => { const g = window.permesso; localStorage.setItem('permesso.v1', JSON.stringify({ ...g.save, percorso: 'ponte' })); });
   await apri(page);
   expect(await page.evaluate(() => window.permesso.percorso)).toBe('duomo');
-  await expect(invito).toBeVisible();
+  await expect(titolo).not.toContainText(sorpresa);
 
   // finita la festa, una schermata apposta fa vedere quali livelli si sono aperti
   await vinci(page, 11, { continua: false });
@@ -30,7 +32,6 @@ test('all’inizio c’è un percorso solo: arrivando in fondo si aprono gli alt
   await expect(notizia).toBeHidden();
   await expect(page.locator('.vinto .scheda')).toBeVisible();
   await page.evaluate(() => window.permesso.home());
-  await expect(invito).toBeHidden();
   for (const b of await scelte.all()) await expect(b).toBeVisible();
   await expect(page.locator('.percorsi .etichetta')).toHaveCount(2); // "Nuovo!" finché non si provano
   await expect(segreto).toBeHidden();

@@ -26,7 +26,6 @@ export const TESTI = {
     inferno: { nome: 'L’Inferno', nota: 'Quasi impossibile' },
   } as Record<PercorsoId, { nome: string; nota: string }>,
   /** sul titolo, finché non si è finito il primo percorso */
-  chiusi: 'Arriva in fondo e s’apron altri due percorsi',
   /** la prima volta che si arriva in fondo al primo percorso */
   apertura: { titolo: 'Livelli sbloccati!', sotto: 'Si son aperti altri due percorsi', continua: 'Continua', livelli: (da: number, a: number): string => `Livelli ${da}-${a}` },
   /** la prima volta che si batte Ponte Vecchio: prima, di questo percorso non si parla da nessuna parte */
@@ -181,6 +180,7 @@ export const TESTI = {
   allenamentoFatto: 'Pezzo passato!',
   chiuso: 'Ci devi prima arrivare',
 
+  /** come si gioca: compaiono in corsa, uno alla volta, nei primi metri */
   comandiPc: ['Trascina col mouse, oppure frecce o A / D', 'Segui la scia verde, finché la c’è!'],
   comandiTel: ['Tieni giù il dito e trascinalo di lato', 'Segui la scia verde, finché la c’è!'],
 

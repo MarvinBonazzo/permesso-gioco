@@ -146,7 +146,7 @@ Da Wikimedia Commons, usate per le texture della città o come riferimento. Sono
 ## Musica e suoni
 
 - Tutto sintetizzato dal codice del gioco: nessuna registrazione, nessun campione. Gli arrangiamenti sono originali.
-- Melodie, tutte di pubblico dominio: *Tarantella napoletana* e *Quadriglia napoletana* (tradizionali), *Funiculì funiculà* (Luigi Denza, 1880), *Santa Lucia* (aria napoletana pubblicata da Teodoro Cottrau, 1849), *Dies irae* (sequenza gregoriana del Duecento).
+- Melodie, tutte di pubblico dominio: *Tarantella napoletana* e *Quadriglia napoletana* (tradizionali), *Funiculì funiculà* (Luigi Denza, 1880), *Santa Lucia* (aria napoletana pubblicata da Teodoro Cottrau, 1849), *Nell'antro del re della montagna* (Edvard Grieg, 1875), *Dies irae* (sequenza gregoriana del Duecento).
 - I versi antichi che capita di leggere in giro sono di Dante Alighieri, pubblico dominio.
 - Note controllate sulle trascrizioni raccolte da [abcnotation.com](https://abcnotation.com) e [The Session](https://thesession.org).
 

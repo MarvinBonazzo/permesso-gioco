@@ -1,6 +1,6 @@
 /** Interfaccia: pochissima roba, grande e leggibile al sole. */
 import './style.css';
-import { COURSE_LEN, GARMENTS, PERCORSI, type Garment, type PercorsoId } from '../game/levels';
+import { COURSE_LEN, GARMENTS, GUIDA, PERCORSI, type Garment, type PercorsoId } from '../game/levels';
 import { TESTI } from '../text/testi';
 import { cieloStellato } from './stelle';
 import { ICONS, LUCCHETTO, PAUSE, FIAMMA, PEPERONE, RITRATTO, SOUND_OFF, SOUND_ON } from './icons';
@@ -23,6 +23,7 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, html = '
   parent?.append(e);
   return e;
 }
+const touch = (): boolean => matchMedia('(pointer: coarse)').matches;
 /** le sei icone dei vestiti, piene quelle che ha addosso */
 const vestiti = (addosso: number): string =>
   `<div class="vestiti">${GARMENTS.map((g, i) => `<i class="${i < GARMENTS.length - addosso ? 'via' : ''}" style="--c:${COLORS[g]};--i:${i}">${ICONS[g]}</i>`).join('')}</div>`;
@@ -54,7 +55,6 @@ export class Ui {
   private meters: HTMLElement;
   private meterBox: HTMLElement;
   private rotte!: HTMLElement;
-  private chiusi!: HTMLElement;
   /** "Avanti" al percorso dopo: sulla scheda dell'arrivo e sotto la classifica */
   private avanti: HTMLButtonElement[] = [];
   /** i bottoni sotto alla classifica, secondo da dove ci si arriva */
@@ -68,6 +68,7 @@ export class Ui {
   private card = el('div', 'cartello', '', this.root);
   private plate = el('div', 'targa', '', this.root);
   private flashEl = el('div', 'lampo', '', this.root);
+  private istruzioni = el('p', 'aiuto', '', this.root);
   private bubble = el('div', 'vignetta', `<i>${RITRATTO}</i><div><b>${TESTI.nome}</b><p></p></div>`, this.root);
   private waitEl = el('div', 'attesa', TESTI.attesa, this.root);
   private screens = new Map<string, HTMLElement>();
@@ -136,14 +137,10 @@ export class Ui {
       b.querySelector('i')!.innerHTML = p.segreto ? FIAMMA.repeat(3) : PEPERONE.repeat(PERCORSI.indexOf(p) + 1);
       if (p.segreto) b.classList.add('segreto');
     }
-    this.chiusi = el('p', 'chiusi', LUCCHETTO + TESTI.chiusi, g);
     this.btn(g, TESTI.gioca, 'bottone', () => this.on.play?.(), 'gioca');
-    const touch = matchMedia('(pointer: coarse)').matches;
-    const righe: string[] = [...(touch ? TESTI.comandiTel : TESTI.comandiPc)];
     // su iPhone lo schermo intero si ottiene solo mettendo il gioco fra le app
     const mela = /iPhone|iPod/.test(navigator.userAgent) && !(navigator as { standalone?: boolean }).standalone;
-    if (mela) righe.push(TESTI.schermoIntero);
-    el('div', 'comandi', righe.map((c) => `<span>${c}</span>`).join(''), g);
+    if (mela) el('div', 'comandi', `<span>${TESTI.schermoIntero}</span>`, g);
     const r = el('div', 'fila', '', g);
     this.btn(r, TESTI.classifica.titolo, 'bottone due', () => this.on.board?.(), 'classifica');
     this.btn(r, TESTI.allenamento, 'bottone due', () => this.on.training?.(), 'allenamento');
@@ -164,7 +161,7 @@ export class Ui {
     const nessuno: Esito = { ok: false, testo: TESTI.classifica.errori.rete };
     // mentre si scrive, sul telefono la tastiera copre mezzo schermo: la scheda sale in cima e resta solo il campo
     this.soprannome = new Soprannome(w.querySelector('.scheda')!, async (nome) => (await this.on.nick?.(nome)) ?? nessuno, (si) => {
-      w.classList.toggle('scrive', si && touch);
+      w.classList.toggle('scrive', si && touch());
       if (!si) scrollTo(0, 0);
     });
     wf.before(this.soprannome.box);
@@ -330,7 +327,17 @@ export class Ui {
     this.plate.textContent = l.luogo;
     retrigger(this.plate);
   }
+  /** Come si gioca, in piccolo sotto ai piedi: una riga alla volta e solo nei primi metri. `fatti` = metri dalla partenza, -1 = via. */
+  aiuto(fatti: number): void {
+    const n: number = fatti < 0 || fatti > GUIDA.metri + GUIDA.sfuma / 2 ? -1 : fatti < 26 ? 0 : fatti < 30 ? -1 : 1;
+    if (n === this.quale) return;
+    this.quale = n;
+    if (n >= 0) this.istruzioni.textContent = (touch() ? TESTI.comandiTel : TESTI.comandiPc)[n]!;
+    this.istruzioni.classList.toggle('on', n >= 0);
+  }
+  private quale = -1;
   hideCards(): void {
+    this.aiuto(-1);
     this.card.classList.remove('on');
     this.plate.classList.remove('on');
     this.bubble.classList.remove('on');
@@ -403,10 +410,9 @@ export class Ui {
     }
   }
 
-  /** Finché non si è arrivati in fondo una volta il percorso è uno solo: niente da scegliere, e si dice come aprire gli altri. */
+  /** Finché non si è arrivati in fondo una volta il percorso è uno solo: niente da scegliere. Che se ne aprono altri è una sorpresa. */
   setAperti(ids: readonly PercorsoId[], nuovi: readonly PercorsoId[]): void {
     this.rotte.hidden = ids.length < 2;
-    this.chiusi.hidden = !this.rotte.hidden;
     for (const p of PERCORSI) this.rotte.querySelector<HTMLElement>(`[data-id=percorso-${p.id}]`)!.hidden = !ids.includes(p.id);
     for (const b of this.rotte.querySelectorAll('.etichetta')) b.remove();
     for (const id of nuovi) el('em', 'etichetta', TESTI.nuovo, this.rotte.querySelector(`[data-id=percorso-${id}]`)!);

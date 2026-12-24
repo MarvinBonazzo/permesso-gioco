@@ -1,5 +1,6 @@
 /**
  * La musica: arie italiane di pubblico dominio, riarrangiate per mandolino, fisarmonica, tuba, clarinetto e tamburello.
+ * Solo all'Inferno cambia tutto: Grieg, con fagotto, timpani e piatti.
  * Le melodie sono scritte in notazione ABC (https://abcnotation.com), come girano fra i suonatori. Chi suona è audio.ts.
  */
 const GRADI: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
@@ -12,7 +13,9 @@ export function accordo(nome: string): Accordo {
 }
 
 export interface Brano {
-  /** una casella per ottavo, sei per battuta: la nota, 0 se continua quella di prima, -1 se è pausa */
+  /** quanti ottavi per battuta: sei nelle arie, otto all'Inferno */
+  battuta: number;
+  /** una casella per ottavo: la nota, 0 se continua quella di prima, -1 se è pausa */
   canto: number[];
   /** la nota che sta suonando in quella casella, anche quando è tenuta */
   tenuta: number[];
@@ -20,12 +23,12 @@ export interface Brano {
   accordi: Accordo[];
 }
 /** Legge il poco di ABC che serve: note con durata in ottavi, alterazioni, legature, accordi fra virgolette. `diesis` = note alterate in chiave. */
-export function leggi(abc: string, diesis = ''): Brano {
+export function leggi(abc: string, diesis = '', battuta = 6): Brano {
   const canto: number[] = [], tenuta: number[] = [], sigle: string[] = [];
   let ora = 'C', legata = 0, fuori: Record<string, number> = {};
   for (const m of abc.matchAll(/"([^"]+)"|\||([\^_=]?)([A-Ga-gz])([,']*)(\d*)(-?)/g)) {
     if (m[0] === '|') {
-      if (canto.length % 6) throw new Error(`battuta storta: ${canto.length} ottavi`);
+      if (canto.length % battuta) throw new Error(`battuta storta: ${canto.length} ottavi`);
       fuori = {};
       continue;
     }
@@ -41,8 +44,8 @@ export function leggi(abc: string, diesis = ''): Brano {
     legata = m[6] ? n : 0;
   }
   const accordi: Accordo[] = [];
-  for (let i = 0; i < canto.length; i += 3) accordi.push(accordo(sigle[i]));
-  return { canto, tenuta, accordi };
+  for (let i = 0; i < canto.length; i += battuta / 2) accordi.push(accordo(sigle[i]));
+  return { battuta, canto, tenuta, accordi };
 }
 /** Unisce i pezzi: ogni pezzo finisce con mezza battuta vuota "@", dove va la rincorsa di quello che viene dopo. */
 function cuci(pezzi: [corpo: string, rincorsa: string][]): string {
@@ -80,20 +83,19 @@ const S1 = '"C"G2 G3 c | "G7"cB B4 | "F"F2 F3 A | "C"AG G4 | "A7"E2 A2 G2 | "Dm"
 const S2 = (coda: string): string => `"C"e2 d2 c2 | "G7"BA d4 | "F"d2 c2 A2 | "C"^FG c4 | "C"ec cG GE | "Dm"Fd d4 | ${coda} |`;
 export const SANTA_LUCIA = leggi(`${S1} ${S1} ${S2('"G7"d2 A3 B | "G7"d2 "C"c4')} ${S2('"G7"d2 e3 d | "G7"d2 "C"c4')} "C"z6`);
 
-// ------------------------------------------------------------------ Tarantella dell'Inferno: il «Dies irae» gregoriano (sec. XIII, attribuito a Tommaso da Celano) che piglia il ritmo della tarantella
+// ------------------------------------------------------------------ Inferno: «Nell'antro del re della montagna» (Edvard Grieg, 1875), in quattro quarti; in mezzo passa il «Dies irae» gregoriano (sec. XIII)
 
-const D1: [string, string] = ['"Am"c3 "E7"B3 | "Am"c3 A3 | "E7"B3 ^G3 | "Am"A6 | "Am"c2c "Dm"d2c | "E7"B2A ^G2B | "Am"c2B A2B | "Am"A2z @', 'e2e'];
-const D2: [string, string] = ['"Am"cec "E7"BeB | "Am"cec AcA | "E7"BeB ^GB^G | "Am"Ace a2z | "Am"c2c "Dm"dcd | "E7"B2A ^GAB | "Am"cBA "E7"^GAB | "Am"A2z @', 'ABc'];
-const D3: [string, string] = ['"Dm"dfd "A7"^cg^c | "Dm"dfd ada | "Am"cec AcA | "E7"BeB ^GB^G | "Dm"fef dfd | "Am"ede cec | "E7"BcB ^GAB | "Am"A2z @', 'a2^g'];
-const D4: [string, string] = ['"Am"a2e a2e | "F"a2f c2f | "Dm"d2f a2f | "E7"^g2e B2e | "Am"aba ^gag | "Dm"fgf ede | "E7"dcB ^GAB | "Am"A2z @', 'A2B'];
-export const DIES_IRAE = leggi(cuci([D1, D2, D2, D3, D4, T1, D1, D2, D3, D4, T2, T2]));
+const A1 = '"Am"ABcd ece2 | "B7"^dB^d2 "A#"=d_Bd2 | "Am"ABcd ecea | "C"gece g2z2 |';
+const A2 = '"E"e^f^ga b^gb2 | "Am"c\'^gc\'2 "E"b^gb2 | "E"e^f^ga b^gb2 | "Am"c\'^gc\'2 "E"b2z2 |';
+const GIUDIZIO = '"Am"c4 "E7"B4 | "Am"c4 A4 | "E7"B4 ^G4 | "Am"A8 | "Am"c2c2 "Dm"d2c2 | "E7"B2A2 ^G2B2 | "Am"c2B2 "E7"A2B2 | "Am"A6 z2 |';
+export const ANTRO = leggi([A1, A1, A2, A2, A1, A1, GIUDIZIO].join(' '), '', 8);
 
 // ------------------------------------------------------------------ chi suona cosa
 
 /** Un percorso, un'aria: parte tranquilla e accelera di continuo fino al traguardo; a ogni livello sale di tono. */
 export interface Corsa {
   brano: Brano;
-  /** battiti (ottavi puntati) al minuto alla partenza e all'arrivo */
+  /** battiti (mezze battute) al minuto alla partenza e all'arrivo */
   da: number;
   a: number;
   /** semitoni in più, livello per livello: si comincia bassi */
@@ -103,7 +105,7 @@ export const CORSE: { livelli: [number, number]; corsa: Corsa }[] = [
   { livelli: [1, 6], corsa: { brano: TARANTELLA, da: 94, a: 178, toni: [-7, -6, -5, -4, -3, -2] } },
   { livelli: [7, 9], corsa: { brano: FUNICULI, da: 106, a: 186, toni: [-6, -4, -2] } },
   { livelli: [10, 12], corsa: { brano: QUADRIGLIA, da: 116, a: 196, toni: [-3, -1, 1] } },
-  { livelli: [13, 15], corsa: { brano: DIES_IRAE, da: 128, a: 216, toni: [-7, -5, -3] } },
+  { livelli: [13, 15], corsa: { brano: ANTRO, da: 74, a: 150, toni: [-2, 0, 1] } },
 ];
 /** l'aria e il tono di un livello */
 export function aria(livello: number): { corsa: Corsa; tono: number } {
