@@ -31,4 +31,5 @@ for lato in 'ds': mm['log' + lato] = pezzo('log' + lato, LV['log' + lato], ZR); 
 scrivi_glb(OUT + '/modelli.glb', mm)
 json.dump(dict(scala=SC, S=D['S'], campate=dict(n=D['NC'], z0=Z0, passo=D['PASSO']), tipi={k: dict(img=('lungarno' if k == 'uff' else 'uffizi') + '/f_' + D['tex'].get(k, k), muro=FAC[D['tex'].get(k, k)]['muro']) for k in usati},
      facciate=[dict(k=p['k'], O=[round(x, 3) for x in p['O']], U=p['U'], N=p['N'], s=[p['sx'], p['sy']], lm=[round(x, 6) for x in p['lm']], t=p['tinta']) for p in D['facciate']], sole=s1, sole2=s2), open(OUT + '/dati.json', 'w'), separators=(',', ':'))
-print({k: len(v['tri']) for k, v in mm.items()}, os.path.getsize(OUT + '/modelli.glb') // 1024, 'KB', os.path.getsize(OUT + '/dati.json') // 1024, 'KB'); cv2.imwrite('shots/sole_uff.png', np.vstack([cv2.resize(cv2.rotate(q1, cv2.ROTATE_90_CLOCKWISE), None, fx=.6, fy=2), np.pad(cv2.resize(q2, None, fx=2, fy=2), ((0, 0), (0, int(len(q1) * .6) - 360)))]))
+print({k: len(v['tri']) for k, v in mm.items()}, os.path.getsize(OUT + '/modelli.glb') // 1024, 'KB', os.path.getsize(OUT + '/dati.json') // 1024, 'KB')
+cv2.imwrite('shots/sole_uff.png', cv2.rotate(q1, cv2.ROTATE_90_CLOCKWISE)); cv2.imwrite('shots/sole_uff2.png', cv2.resize(q2, None, fx=2, fy=2))
