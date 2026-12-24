@@ -1,5 +1,6 @@
 /** Piazzale degli Uffizi e piazza della Signoria: due ali di campate uguali, poi Loggia dei Lanzi, Palazzo Vecchio e la piazza. */
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { matKit, matTerra, type TintaTerra } from './cityMat';
 import { MappaSole, type Magazzino } from './cityLoad';
 import { creaFacciate, fisso, type DatiFacciata, type Luogo } from './facciate';
@@ -24,6 +25,8 @@ const STATUE: readonly [number, number, number][] = [[1.9, -315.2, 1.7], [0.3, -
 
 /** campate disegnate con tutti i dettagli: una alle spalle, le altre davanti */
 const DIETRO = 1, VICINE = 14;
+/** appena oltre il muro di fondo dei portici (m dalla mezzeria) */
+const DIETRO_PORTICO = 12.75;
 /** base della torre: da lontano si ingrandisce, così domina il piazzale come dal vero */
 const TORRE = new THREE.Vector3(5.18, 41.9, -327.5), TORRE_LONTANA = 1.55;
 
@@ -95,8 +98,20 @@ export async function creaUffizi(m: Magazzino, luce: LightRig): Promise<Luogo> {
   const torre = new THREE.Mesh(geo.torre, mk);
   torre.frustumCulled = false;
   g.add(torre);
-  // terra oltre la piazza, dove finiscono le strade laterali
-  fisso(g, new THREE.Mesh(new THREE.PlaneGeometry(420, 420).rotateX(-Math.PI / 2).translate(0, -0.06, -420), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.3, 0.28, 0.25) })));
+  // terra oltre la piazza, dove finiscono le strade laterali, e in fondo ai due portici un muro: ci si vedeva il cielo
+  const oltre = new THREE.PlaneGeometry(420, 420).rotateX(-Math.PI / 2).translate(0, -0.06, -420);
+  const fondi = [-1, 1].map((l) => new THREE.PlaneGeometry(9, 9).rotateY(Math.PI).translate(l * 11.6, 4.4, z0 + 0.1));
+  // e sotto alle gradinate, dove una campata scalina sull'altra, pietra scura
+  const sotto = [-1, 1].map((l) => new THREE.PlaneGeometry(10.5, n * passo).rotateX(-Math.PI / 2).translate(l * 9.25, -0.03, z0 - (n * passo) / 2));
+  // e una scatola attorno alle volte: dalle loro giunture passava qualche puntino di cielo
+  const lungo = n * passo, meta = z0 - lungo / 2;
+  const scatola = [-1, 1].flatMap((l) => [
+    new THREE.PlaneGeometry(lungo, 7.1).rotateY((-l * Math.PI) / 2).translate(l * DIETRO_PORTICO, 3.45, meta),
+    new THREE.PlaneGeometry(DIETRO_PORTICO - 7.35, lungo).rotateX(Math.PI / 2).translate((l * (DIETRO_PORTICO + 7.35)) / 2, 6.95, meta),
+  ]);
+  const tinte = [[oltre, [0.3, 0.28, 0.25]] as const, ...[...fondi, ...sotto, ...scatola].map((f) => [f, [0.1, 0.09, 0.075]] as const)];
+  for (const [q, c] of tinte) q.setAttribute('color', new THREE.Float32BufferAttribute([...c, ...c, ...c, ...c], 3));
+  fisso(g, new THREE.Mesh(mergeGeometries(tinte.map(([q]) => q)), new THREE.MeshBasicMaterial({ vertexColors: true })));
 
   const s1 = new MappaSole(d.sole), s2 = new MappaSole(d.sole2);
   const sole = (x: number, z: number): number => (z > -297.2 ? s1 : s2).at(x, z);

@@ -128,6 +128,20 @@ export function matKit(map: THREE.Texture, scala: number, doppio = true): THREE.
   });
 }
 
+/** Tinta unita con la foschia: fodere e fondali che si vedono solo da una fessura. */
+export function matPieno(tinta: THREE.Color): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: { ...COMUNI, uTinta: { value: tinta } },
+    vertexShader: /* glsl */ `
+      varying vec3 vW; varying vec2 vUv;
+      void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vUv = vec2(0.0); gl_Position = projectionMatrix * viewMatrix * w; }`,
+    fragmentShader: /* glsl */ `
+      ${TESTA}
+      uniform vec3 uTinta;
+      void main(){ vec3 c = uTinta; ${FINE} }`,
+  });
+}
+
 /** Oggetti con luce cotta nella texture (seconda serie di coordinate). */
 export function matCotto(map: THREE.Texture, luce: THREE.Texture, scala: number): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({

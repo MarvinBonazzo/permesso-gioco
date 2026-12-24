@@ -1,6 +1,6 @@
 /**
  * Cerca i buchi nella città: posti sotto l'orizzonte dove si vede il cielo invece di un muro o del lastricato.
- *   [FOTO=cartella] [QUANTI=14] node scripts/buchi.mjs [percorso,percorso] [pc,tel] [passo in metri]
+ *   [FOTO=cartella] [QUANTI=14] node scripts/buchi.mjs [percorso,percorso] [pc,tel,telo,tavola] [passo in metri]
  * Percorre la strada con le inquadrature vere della corsa e della sconfitta, col cielo dipinto di fucsia.
  */
 import { chromium } from '@playwright/test';
@@ -11,10 +11,11 @@ if (FOTO) mkdirSync(FOTO, { recursive: true });
 const [quali = 'duomo,signoria,ponte', viste = 'pc,tel', passo = '2'] = process.argv.slice(2);
 const { server, port } = await serve(process.env.DIST ?? 'dist', 0, '127.0.0.1');
 const browser = await chromium.launch({ channel: 'chromium', args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'] });
+const VISTE = { pc: [800, 450], tel: [270, 600], telo: [800, 369], tavola: [450, 600] };
 const MONDI = { duomo: ['servi', 'lungarno'], signoria: ['uffizi'], ponte: ['ponte'] };
 let male = 0;
 await Promise.all(quali.split(',').flatMap((p) => viste.split(',').map(async (v) => {
-  const page = await browser.newPage(v === 'tel' ? { viewport: { width: 270, height: 585 } } : { viewport: { width: 800, height: 450 } });
+  const page = await browser.newPage({ viewport: { width: VISTE[v][0], height: VISTE[v][1] } });
   await page.goto(`http://127.0.0.1:${port}/?mute=1&q=alta&percorso=${p}`);
   await page.waitForFunction((w) => window.permesso?.state === 'title' && w.every((x) => window.permesso.city.ready(x)), MONDI[p], { timeout: 60000 });
   const r = await page.evaluate((passo) => {

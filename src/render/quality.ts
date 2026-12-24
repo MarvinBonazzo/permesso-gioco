@@ -28,7 +28,8 @@ export interface Cura {
   lontano: number;
 }
 const CURE: Cura[] = [
-  { shadows: true, extras: 1, reflect: true, vicino: 16, lontano: 46 },
+  // i turisti spuntano a 60-80 m: a piena cura sono già rifiniti, così nessuno cambia aspetto avvicinandosi
+  { shadows: true, extras: 1, reflect: true, vicino: 22, lontano: 78 },
   { shadows: true, extras: 0.8, reflect: true, vicino: 12, lontano: 36 },
   { shadows: true, extras: 0.55, reflect: true, vicino: 8, lontano: 26 },
   { shadows: true, extras: 0.3, reflect: false, vicino: 6, lontano: 18 },

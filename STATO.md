@@ -50,6 +50,7 @@ node scripts/foto.mjs shots/prova titolo,s60,s350,s520,perso3@350,vinto3 pc,tel
 python scripts/crediti.py      # riscrive CREDITS.md dalle fonti
 node scripts/buchi.mjs         # percorre le strade col cielo fucsia e dice dove manca un pezzo di città
 node scripts/sfarfalla.mjs dist duomo tel 4-590/2 0.4 -   # muri che si contendono lo stesso punto
+node scripts/puntini.mjs duomo tel 6                      # pixel di cielo fra un pezzo e l'altro, che luccicano
 node scripts/lampi.mjs dist duomo tel 4-590               # pezzi di città accesi o spenti in vista
 node scripts/scatti.mjs dist duomo tel 4-60               # cambi improvvisi, a passi di 2 cm (50 m per volta)
 node scripts/comparsi.mjs dist duomo tel                  # persone che spuntano dal nulla

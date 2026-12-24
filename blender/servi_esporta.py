@@ -48,12 +48,13 @@ mm['kit'] = dict(pos=kp, nor=kn, uv=ku * [1, -1] + [0, 1], col=np.sqrt(np.clip(k
 du = json.load(open(TEX + '/duomo.json'))
 from triangola import ritaglio
 for k, r in du.items(): p, uv, t = ritaglio(np.array(r['p']), np.array(r['uv'])); mm['d_' + k] = dict(pos=np.concatenate([p, np.zeros((len(p), 1))], 1), uv=uv * [1, -1] + [0, 1], tri=t)
-# ali della tribuna: i marmi delle cappelle continuano ai due lati, dietro i tetti
+# ali della tribuna: i marmi delle cappelle continuano ai due lati, dietro i tetti; cominciano un metro sotto al suo bordo, che è ritagliato
+# da una foto e non è dritto: se no in mezzo resta una riga di cielo alta quanto la chiesa
 r = du['tribuna']; P, V = np.array(r['p']), np.array(r['uv']); kx = (V[:, 0].max() - V[:, 0].min()) / (P[:, 0].max() - P[:, 0].min()); ky = (V[:, 1].max() - V[:, 1].min()) / (P[:, 1].max() - P[:, 1].min()); um, y0 = V[:, 0].min() + kx * .9, V[:, 1].min()
 qa, w, t = [], [], []
 for s in (-1, 1):
     for i in range(4):
-        x0, x1 = 7.9 + i * 6.2, 7.9 + (i + 1) * 6.2; a, b = (um, um + kx * 6.2) if i % 2 else (um + kx * 6.2, um)
+        x0, x1 = 6.9 + i * 6.2, 6.9 + (i + 1) * 6.2; a, b = (um, um + kx * 6.2) if i % 2 else (um + kx * 6.2, um)
         for v0, v1, z0, z1 in ((0, 24.5, 0, 24.5), (24.5, 38.5, 24.5, 34.0)):
             k = len(qa); qa += [(s * x0, v0, 0), (s * x1, v0, 0), (s * x1, v1, 0), (s * x0, v1, 0)]; w += [(a, y0 + ky * z0), (b, y0 + ky * z0), (b, y0 + ky * z1), (a, y0 + ky * z1)]; t += [(k, k + 1, k + 2), (k, k + 2, k + 3)]
 mm['d_ala'] = dict(pos=np.array(qa, float), uv=np.array(w) * [1, -1] + [0, 1], tri=np.array(t))

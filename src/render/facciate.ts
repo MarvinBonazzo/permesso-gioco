@@ -1,6 +1,6 @@
 /** Facciate vere ripetute con istanze: un tipo = una foto raddrizzata e il suo rilievo. */
 import * as THREE from 'three';
-import { matFacciata, type OpzFacciata } from './cityMat';
+import { matFacciata, matPieno, type OpzFacciata } from './cityMat';
 
 export interface DatiFacciata { k: string; O: number[]; U: number[]; N: number[]; s: [number, number]; lm: number[]; t: number[] }
 
@@ -40,7 +40,27 @@ export function creaFacciate(k: string, base: THREE.BufferGeometry, foto: THREE.
   return mesh;
 }
 
-/** Aggiunge un oggetto fermo: la matrice si calcola una volta sola. */
+/**
+ * Fodera: un muro cieco dietro a ogni facciata, più in dentro della finestra più profonda. Dove due case si toccano
+ * resta sempre scoperto qualche pixel, e col cielo dietro luccicava mentre si corre.
+ */
+export function fodera(elenco: DatiFacciata[], base: (k: string) => THREE.BufferGeometry): THREE.Mesh {
+  const p: number[] = [];
+  for (const f of elenco) {
+    const g = base(f.k);
+    if (!g.boundingBox) g.computeBoundingBox();
+    const { min, max } = g.boundingBox!, dentro = min.z - 0.04;
+    const v = (x: number, y: number): number[] => [0, 1, 2].map((i) => f.O[i] + f.U[i] * f.s[0] * x + (i === 1 ? f.s[1] * y : 0) + f.N[i] * dentro);
+    const a = v(min.x, min.y - 0.05), b = v(max.x, min.y - 0.05), c = v(max.x, max.y - 0.15), d = v(min.x, max.y - 0.15);
+    // si vede solo da davanti, come la facciata: da dietro coprirebbe quello che c'è oltre
+    const dritta = f.N[0] * -f.U[2] + f.N[2] * f.U[0] > 0;
+    p.push(...a, ...(dritta ? [...b, ...c] : [...c, ...b]), ...a, ...(dritta ? [...c, ...d] : [...d, ...c]));
+  }
+  const m = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(p, 3)), matPieno(new THREE.Color(0.2, 0.17, 0.13)));
+  m.renderOrder = 1; // dopo le facciate: quello che è coperto non costa niente
+  return m;
+}
+
 /**
  * Riordina i triangoli mettendo per primi quelli scelti, e dice quanti indici occupano: con `setDrawRange` si può poi
  * disegnare solo quella parte, senza un oggetto in più.
@@ -59,6 +79,7 @@ export function primaQuesti(g: THREE.BufferGeometry, scelto: (tre: THREE.Vector3
   return n;
 }
 
+/** Aggiunge un oggetto fermo: la matrice si calcola una volta sola. */
 export function fisso(g: THREE.Group, o: THREE.Object3D): void {
   o.matrixAutoUpdate = false;
   o.updateMatrix();

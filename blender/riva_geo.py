@@ -40,7 +40,8 @@ def riva():
             if b - a < .02: continue
             ta2 = np.interp(a + 1e-3, uu, P[:, 1]); tb2 = np.interp(b - 1e-3, uu, P[:, 1]); y = lambda t: c['v1'] - t / PM - .3; xa, za = pos(a); xb, zb = pos(b); g = lambda q, t: zu('case', q * PM / wz, 1 - t / hz, .5)
             m.quad([(xa, y(hz), za), (xb, y(hz), zb), (xb, y(tb2), zb), (xa, y(ta2), za)], [g(a, hz), g(b, hz), g(b, tb2), g(a, ta2)], forza)
-    casa(lambda u: (-12 - u, 111.5), 0, W); casa(lambda u: (-12 - W - (W - u), 111.5), W, W - 17.8); casa(lambda u: (-75., 111.5 - (W - 17.8 - u)), W - 17.8, W - 17.8 - 13.5, .92)
+    # la seconda metà, a specchio, comincia 4 cm dentro alla prima: solo accostate lasciavano una fila di puntini di cielo
+    casa(lambda u: (-12 - u, 111.5), 0, W); casa(lambda u: (-11.96 - W - (W - u) * (17.86 / 17.8), 111.51), W, W - 17.8); casa(lambda u: (-75., 111.5 - (W - 17.8 - u)), W - 17.8, W - 17.8 - 13.5, .92)
     casa(lambda u: (-12., 124. - (u - 3.4)), 3.4, 15.9, .8)      # il fianco che si vede arrivando da est, e le case dietro
     m.quad([(-12.02, 0, 144.5), (-12.02, 0, 124), (-12.02, 15.4, 124), (-12.02, 15.4, 144.5)], ret('timpani'), .85); m.quad([(-12.02, 0, 163), (-12.02, 0, 144.5), (-12.02, 19, 144.5), (-12.02, 19, 163)], ret('angolo'), .85)
     m.quad([(-1., 0, 143), (-17., 0, 143), (-17., 19, 143), (-1., 19, 143)], ret('vicolo'), 1.25)
@@ -60,7 +61,10 @@ def riva():
     pt = lambda i, r: (lambda a: O + (R * np.cos(a), R * np.tan(np.radians(pn['q1'] - r / pn['gq'])), R * np.sin(a)))(np.radians(pn['az0'] + i / pn['gx']))
     for j, (z, a) in enumerate(zip(('pan0', 'pan1'), pn['tagli'])):
         b = pn['tagli'][j + 1] if j + 1 < len(pn['tagli']) else n; s = (col >= a) & (col <= b); q = np.stack([col[s], top[s]], 1); q = np.concatenate([[[a, np.interp(a, col, top)]], q, [[b, np.interp(b, col, top)]]]); q = q[np.concatenate([[True], np.diff(q[:, 0]) > 0])]; r = rdp(q, 1.3); extra = np.arange(a, b, 90.); xs = np.unique(np.concatenate([r[:, 0], extra])); ys = np.interp(xs, r[:, 0], r[:, 1]); zx, zy = D['zone'][z][:2]; g = lambda i, r_: ((zx + i - a) / L, (zy + r_) / L)
-        for i0, i1, t0, t1 in zip(xs, xs[1:], ys, ys[1:]): m.quad([pt(i0, H), pt(i1, H), pt(i1, t1), pt(i0, t0)], [g(i0, H - 1), g(i1, H - 1), g(i1, t1), g(i0, t0)], 1., .05)
+        for i0, i1, t0, t1 in zip(xs, xs[1:], ys, ys[1:]):
+            m.quad([pt(i0, H), pt(i1, H), pt(i1, t1), pt(i0, t0)], [g(i0, H - 1), g(i1, H - 1), g(i1, t1), g(i0, t0)], 1., .05)
+            # fin sotto al pelo dell'acqua, a specchio: se no fra il fiume e le colline resta un filo di cielo
+            m.quad([pt(i0, H + 20), pt(i1, H + 20), pt(i1, H), pt(i0, H)], [g(i0, H - 21), g(i1, H - 21), g(i1, H - 1), g(i0, H - 1)], 1., .05)
     print('riva', len(m.p), 'vertici', len(m.f), 'triangoli'); return dict(pos=np.array(m.p), uv=np.array(m.u), uv1=np.clip(np.array(m.w) * [1, .5], 0, 1), tri=np.array(m.f))
 
 def ponte():

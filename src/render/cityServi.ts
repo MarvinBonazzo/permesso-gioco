@@ -1,7 +1,7 @@
 /** Via dei Servi con la Cupola in fondo. */
 import * as THREE from 'three';
 import { matFoto, matKit, matTerra, type TintaTerra } from './cityMat';
-import { creaFacciate, fisso, primaQuesti, type DatiFacciata, type Luogo } from './facciate';
+import { creaFacciate, fisso, fodera, primaQuesti, type DatiFacciata, type Luogo } from './facciate';
 import { MappaSole, type Magazzino } from './cityLoad';
 
 interface Dati {
@@ -35,8 +35,10 @@ export async function creaServi(m: Magazzino): Promise<Luogo> {
   ]);
   const g = new THREE.Group();
   const S = new THREE.Vector3(...d.S);
-  const palazzi = tipi.map((k, i) => creaFacciate(k, geo[`f_${k}`], facce[i], luceF, d.scala, S, d.muri[k], [...d.facciate, ...chiudi(d.facciate)]));
-  for (const p of palazzi) fisso(g, p);
+  const case_ = [...d.facciate, ...chiudi(d.facciate)];
+  const palazzi = tipi.map((k, i) => creaFacciate(k, geo[`f_${k}`], facce[i], luceF, d.scala, S, d.muri[k], case_));
+  const dietro = fodera(case_.filter((f) => f.k !== 'volta'), (k) => geo[`f_${k}`]);
+  for (const p of [...palazzi, dietro]) fisso(g, p);
   fisso(g, new THREE.Mesh(geo.strada, matTerra(strada, luceS, d.scala, S, d.terra)));
   fisso(g, new THREE.Mesh(geo.kit, matKit(kit, d.scala)));
   // il sottopasso (blender/servi.py, `botte`): dal Lungarno si vede solo quello, il resto della via coprirebbe le case
@@ -62,7 +64,7 @@ export async function creaServi(m: Magazzino): Promise<Luogo> {
     passaggio(solo) {
       // dal sottopasso si vedono solo volta, pavimento e facciata con l'arco
       palazzi.forEach((p, i) => { p.visible = !solo || tipi[i] === 'volta'; });
-      cattedrale.visible = fondo.visible = !solo;
+      cattedrale.visible = fondo.visible = dietro.visible = !solo;
       geo.kit.setDrawRange(0, solo ? volta : Infinity);
     },
     update(_dt, _t, s, cam) {
