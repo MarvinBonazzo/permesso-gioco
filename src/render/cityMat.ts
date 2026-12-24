@@ -104,7 +104,13 @@ export function matKit(map: THREE.Texture, scala: number, doppio = true): THREE.
     side: doppio ? THREE.DoubleSide : THREE.FrontSide,
     vertexShader: /* glsl */ `
       attribute vec4 color; varying vec3 vW; varying vec2 vUv; varying vec3 vL;
-      void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vUv = uv; vL = color.rgb; gl_Position = projectionMatrix * viewMatrix * w; }`,
+      void main(){
+        vec4 w = vec4(position, 1.0);
+        #ifdef USE_INSTANCING
+          w = instanceMatrix * w;
+        #endif
+        w = modelMatrix * w; vW = w.xyz; vUv = uv; vL = color.rgb; gl_Position = projectionMatrix * viewMatrix * w;
+      }`,
     fragmentShader: /* glsl */ `
       ${TESTA}
       uniform sampler2D map; uniform float uScala; varying vec3 vL;

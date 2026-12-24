@@ -31,6 +31,13 @@ export const LISTE = {
     ['luce_f', ['.cache/uscita/lungarno/luce_f.png', 'e', 200]],
     ['luce_s', ['.cache/uscita/lungarno/luce_s.png', 'e', 230]],
   ]),
+  uffizi: Object.fromEntries([
+    ...['uffizi', 'pv', 'gen', 'case', 'nord', 'lan'].map((k) => [`f_${k}`, [`${T}f_${k}.png`, 'e', 205]]),
+    ['strada', [`${T}strada_uff.png`, 'e', 220]],
+    ['pezzi', [`${T}pezzi.png`, 'e', 235]],
+    ['luce_f', ['.cache/uscita/uffizi/luce_f.png', 'e', 200]],
+    ['luce_s', ['.cache/uscita/uffizi/luce_s.png', 'e', 230]],
+  ]),
 };
 
 async function texture(src, dst, modo, q, scala) {

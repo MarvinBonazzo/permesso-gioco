@@ -1,0 +1,102 @@
+/** Piazzale degli Uffizi e piazza della Signoria: due ali di campate uguali, poi Loggia dei Lanzi, Palazzo Vecchio e la piazza. */
+import * as THREE from 'three';
+import { matKit, matTerra } from './cityMat';
+import { MappaSole, type Magazzino } from './cityLoad';
+import { creaFacciate, fisso, type DatiFacciata, type Luogo } from './facciate';
+
+type Mappa = { x0: number; z0: number; passo: number; w: number; h: number; d: string };
+interface Dati {
+  scala: number;
+  S: [number, number, number];
+  campate: { n: number; z0: number; passo: number };
+  tipi: Record<string, { img: string; muro: number[] }>;
+  facciate: DatiFacciata[];
+  sole: Mappa;
+  sole2: Mappa;
+}
+
+/** campate disegnate con tutti i dettagli: una alle spalle, le altre davanti */
+const DIETRO = 1, VICINE = 6;
+/** base della torre: da lontano si ingrandisce, così domina il piazzale come dal vero */
+const TORRE = new THREE.Vector3(5.18, 41.9, -327.5), TORRE_LONTANA = 1.55;
+
+export async function creaUffizi(m: Magazzino): Promise<Luogo> {
+  const [d, geo] = await Promise.all([m.json<Dati>('uffizi/dati.json'), m.modelli('uffizi/modelli.glb')]);
+  const tipi = Object.keys(d.tipi);
+  const [luceF, luceS, strada, pezzi, ...foto] = await Promise.all([
+    m.tex('uffizi/luce_f'), m.tex('uffizi/luce_s'), m.tex('uffizi/strada', true), m.tex('uffizi/pezzi'),
+    ...tipi.map((k) => m.tex(d.tipi[k].img)),
+  ]);
+  const g = new THREE.Group();
+  const S = new THREE.Vector3(...d.S);
+  const { n, z0, passo } = d.campate;
+  const ali = d.facciate.filter((f) => f.k === 'uffizi');
+  const fai = (k: string, elenco: DatiFacciata[]): THREE.InstancedMesh => {
+    const i = tipi.indexOf(k);
+    const p = creaFacciate(k, geo[`f_${k}`], foto[i], luceF, d.scala, S, d.tipi[k].muro, elenco.map((f) => ({ ...f, k })));
+    fisso(g, p);
+    return p;
+  };
+  for (const k of tipi) if (k !== 'uffizi') fai(k, d.facciate.filter((f) => f.k === k));
+  // le ali: poche campate intere attorno a chi corre, tutte le altre semplici
+  const vicine = fai('uffizi', ali.slice(0, VICINE * 2)), lontane = fai('uffizi_s', ali);
+  const mk = matKit(pezzi, d.scala);
+  const logge = ['d', 's'].map((l) => ['log', 'lon'].map((t, j) => {
+    const p = new THREE.InstancedMesh(geo[t + l], mk, j ? n : VICINE);
+    p.frustumCulled = false;
+    fisso(g, p);
+    return p;
+  }));
+  const M = new THREE.Matrix4();
+  const scrivi = (p: THREE.InstancedMesh, elenco: DatiFacciata[]): void => {
+    elenco.forEach((f, j) => {
+      M.set(f.U[0] * f.s[0], 0, f.N[0], f.O[0], 0, f.s[1], 0, f.O[1], f.U[2] * f.s[0], 0, f.N[2], f.O[2], 0, 0, 0, 1);
+      p.setMatrixAt(j, M);
+      for (const [nome, v] of [['aLuce', f.lm], ['aTinta', f.t], ['aN', f.N]] as const) (p.geometry.getAttribute(nome) as THREE.InstancedBufferAttribute).set(v, j * v.length);
+    });
+    p.count = elenco.length;
+    p.instanceMatrix.needsUpdate = true;
+    for (const nome of ['aLuce', 'aTinta', 'aN']) (p.geometry.getAttribute(nome) as THREE.InstancedBufferAttribute).needsUpdate = true;
+  };
+  let prima = -99;
+  const campate = (z: number): void => {
+    const i0 = Math.max(0, Math.min(n - VICINE, Math.floor((z0 - z) / passo) - DIETRO));
+    if (i0 === prima) return;
+    prima = i0;
+    const qui = (i: number): boolean => i >= i0 && i < i0 + VICINE;
+    // nell'elenco le due ali si alternano: campata i, prima a sinistra e poi a destra
+    scrivi(vicine, ali.filter((_, j) => qui(j >> 1)));
+    scrivi(lontane, ali.filter((_, j) => !qui(j >> 1)));
+    for (const [piene, semplici] of logge) {
+      let a = 0, b = 0;
+      for (let i = 0; i < n; i++) {
+        M.makeTranslation(0, 0, z0 - passo * i);
+        if (qui(i)) piene.setMatrixAt(a++, M);
+        else semplici.setMatrixAt(b++, M);
+      }
+      piene.count = a;
+      semplici.count = b;
+      piene.instanceMatrix.needsUpdate = semplici.instanceMatrix.needsUpdate = true;
+    }
+  };
+  campate(108);
+  fisso(g, new THREE.Mesh(geo.strada, matTerra(strada, luceS, d.scala, S)));
+  fisso(g, new THREE.Mesh(geo.kit, mk));
+  const torre = new THREE.Mesh(geo.torre, mk);
+  torre.frustumCulled = false;
+  g.add(torre);
+  // terra oltre la piazza, dove finiscono le strade laterali
+  fisso(g, new THREE.Mesh(new THREE.PlaneGeometry(420, 420).rotateX(-Math.PI / 2).translate(0, -0.06, -420), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.3, 0.28, 0.25) })));
+
+  const s1 = new MappaSole(d.sole), s2 = new MappaSole(d.sole2);
+  const sole = (x: number, z: number): number => (z > -297.2 ? s1 : s2).at(x, z);
+  return {
+    group: g, S, sole,
+    update(_dt, _t, s, cam) {
+      campate(cam.position.z);
+      const k = THREE.MathUtils.lerp(TORRE_LONTANA, 1, THREE.MathUtils.smoothstep(s, 40, 372));
+      torre.scale.setScalar(k);
+      torre.position.copy(TORRE).multiplyScalar(1 - k);
+    },
+  };
+}
