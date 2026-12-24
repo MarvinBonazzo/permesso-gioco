@@ -7,12 +7,18 @@ Il gioco è online: https://marvinbonazzo.github.io/permesso-gioco/ . Ogni `git 
 Lavoro in corso, un pezzo alla volta, pubblicando ogni pezzo finito:
 
 1. [x] Gioco alleggerito per il telefono, protagonista nuovo (Gosto: uomo qualunque, giubbotto rosso e sciarpa viola), calciante dietro ai varchi, più difficile.
-2. [ ] Nuove mosse dei turisti (finta, retromarcia per la foto, zig-zag, giravolta con lo zaino...).
+2. [x] Nuove mosse dei turisti: finta, zig-zag, foto all'indietro, catena, giravolta, trappola (online).
 3. [ ] Percorso nuovo: piazzale degli Uffizi e piazza della Signoria.
 4. [ ] Percorso nuovo: sopra Ponte Vecchio fino in Oltrarno.
 5. [ ] Livelli sempre più difficili, ma sempre con un passaggio.
 6. [ ] Personaggi nuovi e leggeri (bozza non compilabile in `.cache/aspetti-bozza.ts`).
 7. [ ] Classifica pubblica col nome legato al telefono.
+
+## Percorso 2 (Uffizi e Signoria): progetto
+- Si corre verso nord: piazzale degli Uffizi con la torre di Palazzo Vecchio in asse, poi piega leggera a sinistra e piazza della Signoria. Arrivo in fondo alla piazza: la scena della vittoria guarda indietro verso Palazzo Vecchio e Loggia dei Lanzi.
+- Ora: pomeriggio (sole alle spalle a sinistra, elevazione circa 50 gradi): ala destra, torre e palazzo in sole, ala sinistra in ombra. Ponte Vecchio (percorso 3) sara' al tramonto.
+- Piante vere in `.cache/osm/{signoria,ponte}.json` (disegno con `.cache/osm/pianta.py`). Asse del piazzale a 18,9 gradi da nord; facciate a circa 13 m l'una dall'altra; lo spigolo di Palazzo Vecchio sporge fino all'asse.
+- Foto: `.cache/foto/Façana_de_les_porxades_dels_Uffizi_de_Florència.jpg` (campata intera, quasi frontale), `Uffizi_13398546573.jpg` (pilastri con le statue), `2016_Piazzale_degli_Uffizi.jpg` (inquadratura di riferimento). Liste in `.cache/commons`, fogli con `.cache/fogli.py`.
 
 ## Finito
 - Sei livelli in due luoghi: via dei Servi (1-3) e Lungarno davanti agli Uffizi, verso est (4-5) e verso Ponte Vecchio (6).
