@@ -57,6 +57,7 @@ export class GameCamera {
   /** All'uscita dal Verone la camera passa in mezzo all'arco, senza infilarsi nelle colonne. */
   verone(): void {
     const p = this.cam.position;
+    if (p.z >= 2.4) return; // è già fuori: di qui in poi segue la strada senza limiti, se no si ferma e poi salta avanti
     const lim = 1.95 + 9 * THREE.MathUtils.smoothstep(p.z, 0.35, 2.4);
     p.x = THREE.MathUtils.clamp(p.x, -lim, lim);
   }
