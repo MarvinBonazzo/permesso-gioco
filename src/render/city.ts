@@ -4,7 +4,7 @@ import type { City } from './cityApi';
 import type { LightRig } from './charMaterial';
 import { frameAt, SWAP_S, type WorldId } from './path';
 import { PERCORSO, scegliPercorso } from '../game/levels';
-import { creaCielo, COMUNI, matCotto, matFacciata, matFoto, matKit, matRiva, matTerra } from './cityMat';
+import { creaCielo, COMUNI, FOSCHIA_SERA, matCotto, matFacciata, matFoto, matKit, matRiva, matTerra } from './cityMat';
 import { matAcqua } from './acqua';
 import { matOmbraTransenne, matTransenne } from './transenne';
 import { Magazzino } from './cityLoad';
@@ -22,7 +22,7 @@ const LUCI: Record<WorldId, LightRig> = {
   ponte: { sunDir: new THREE.Vector3(0.923, 0.242, 0.3).normalize(), sunColor: new THREE.Color(3.7, 2.35, 1.35), sky: new THREE.Color(0.74, 0.62, 0.58), ground: new THREE.Color(0.78, 0.58, 0.4) },
 };
 /** foschia: azzurra di mattina, dorata la sera */
-const FOSCHIA = COMUNI.uFog.value.clone(), FOSCHIA_SERA = new THREE.Color(0.7, 0.47, 0.32), VELO = COMUNI.uFogK.value, VELO_SERA = 0.0008;
+const FOSCHIA = COMUNI.uFog.value.clone(), VELO = COMUNI.uFogK.value, VELO_SERA = 0.0008;
 /** giro del cielo: nei due luoghi il sole sta alle spalle o di lato, e davanti restano azzurro e nuvole basse */
 const GIRO: Record<WorldId, number> = { servi: 0.08, lungarno: 0.36, uffizi: 0.02, ponte: 0 };
 /** tratto in cui i due luoghi si vedono insieme, attraverso il sottopasso */
@@ -32,6 +32,7 @@ const VEDE_DA = 246, LASCIA = 296, CIELO_NUOVO = 270.5;
 const SOLO_FORMA = new THREE.MeshBasicMaterial(), SOLO_LISCIA = new THREE.MeshBasicMaterial();
 /** Restano vive: finché ci sono loro, i programmi già compilati si riusano. */
 const PROVINI: THREE.Material[] = [];
+const SGUARDO = new THREE.Vector3();
 /**
  * Compila subito, durante il caricamento, i programmi del secondo luogo e quelli dei riflessi, su quadratini finti.
  * Compilarli mentre si corre, su un telefono, vuol dire fermarsi per mezzo secondo.
@@ -196,7 +197,8 @@ export async function createCity(r: THREE.WebGLRenderer, progress: (k: number) =
       if (S) {
         S.group.visible = servi || insieme;
         metti(S.group, servi ? null : inversa);
-        S.passaggio?.(!servi);
+        // chi si volta verso il sottopasso (la camera della sconfitta) vede davvero via dei Servi
+        S.passaggio?.(!servi && cam.getWorldDirection(SGUARDO).z > -0.2);
       }
       if (L) {
         L.group.visible = ora === 'lungarno' || insieme;

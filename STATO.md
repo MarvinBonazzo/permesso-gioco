@@ -4,7 +4,7 @@
 
 ## Fase attuale
 Il gioco è online: https://marvinbonazzo.github.io/permesso-gioco/ . Ogni `git push` su `main` lo prova, lo ricostruisce e lo aggiorna.
-Lavoro in corso, un pezzo alla volta, pubblicando ogni pezzo finito:
+Tutto quello che è stato chiesto finora è fatto e pubblicato:
 
 1. [x] Gioco alleggerito per il telefono, protagonista nuovo (Gosto: uomo qualunque, giubbotto rosso e sciarpa viola), calciante dietro ai varchi, più difficile.
 2. [x] Nuove mosse dei turisti: finta, zig-zag, foto all'indietro, catena, giravolta, trappola.
@@ -42,6 +42,7 @@ npx vite build && npx playwright test
 SITO=https://marvinbonazzo.github.io/permesso-gioco/ npx playwright test partita sconfitta   # le stesse prove sul sito pubblico
 node scripts/foto.mjs shots/prova titolo,s60,s350,s520,perso3@350,vinto3 pc,tel
 python scripts/crediti.py      # riscrive CREDITS.md dalle fonti
+node scripts/buchi.mjs         # percorre le strade col cielo fucsia e dice dove manca un pezzo di città
 node scripts/sfilata.mjs <scaletta.mjs> shots/prova   # personaggi in passerella, da guardare
 npx rolldown scripts/triangoli.ts --file .cache/triangoli.mjs --platform node --format esm && node .cache/triangoli.mjs
 ```

@@ -24,6 +24,8 @@ Scelte fatte senza chiedere, con il motivo in una riga.
 - **Botteghe e case da fotografie vere**: quattordici botteghe diverse, il Corridoio, le case di Borgo San Jacopo e il Ponte Santa Trinita. I nomi veri sono coperti da tende e insegne inventate.
 - **Il ponte è più lungo del vero** (circa 460 m invece di 95): alla velocità di questi livelli quello vero durerebbe dieci secondi.
 - **A metà si apre sull'Arno**: arcate da una parte, terrazza col busto del Cellini dall'altra, e il sole basso che taglia la strada. Lì cambia il livello.
+- **Alla fine del ponte una piazzetta chiusa da case vere**, che non fanno ombra alla strada: si vede solo quando la camera si volta, ma lì il sole basso deve arrivare.
+- **I buchi li cerca un programma** (`scripts/buchi.mjs`): percorre le tre strade metro per metro col cielo dipinto di fucsia. Ne ha trovati anche nel primo percorso, dove a occhio non li avevo visti.
 - **Arrivo in Oltrarno, in uno slargo con le lampadine**: la terrazza degli Uffizi era già l'arrivo del primo percorso.
 - **Due mosse solo qui**: chi guarda una vetrina e fa un passo indietro in mezzo alla strada senza voltarsi, e la statua vivente che salta di lato col piedistallo. La statua ha sempre il segno a terra, anche nel livello senza segni, perché da lontano non si distingue da una vera.
 - **Il più difficile dei tre**: si arriva a 11 m/s. Il giocatore finto perfetto lo finisce sempre senza urti, quello bravo circa una volta su cento.

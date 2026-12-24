@@ -64,10 +64,10 @@ for b in BOT:
     metti(b['k'], O, U, (-b['lato'], 0, 0), sx=b['sx'], tinta=rnd.choice(TINTE))
 # Oltrarno: facciate vere di via dei Servi, dopo l'incrocio; e il fondo alle spalle della partenza
 wS = {k: R[k]['u'][1] - R[k]['u'][0] for k in R}; hS = {k: R[k]['h'] for k in R}; SERVI = []
-def servi(k, O, U, N, flip=False, sx=1., tinta=(1, 1, 1)):
+def servi(k, O, U, N, flip=False, sx=1., tinta=(1, 1, 1), ombra=True):
     O, U = vec(*O), vec(*U)
     if flip: O = O + U * wS[k] * sx; U = -U
-    p = metti('s' + k, O, U, N, sx=sx, tinta=tinta, ppm=7.5, w0=wS[k], h0=hS[k]); SERVI.append(p)
+    p = metti('s' + k, O, U, N, sx=sx, tinta=tinta, ppm=7.5, w0=wS[k], h0=hS[k]); p['ombra'] = ombra; SERVI.append(p)
 for lato, el, z in ((-1, ('47', '26', '34', '42', '37', '22', '26', '47'), INC[1]), (1, ('34', '42', '22'), INC[1]), (1, ('42', '37', '26'), PIA[1])):
     s = 1.
     for i, k in enumerate(el):
@@ -76,6 +76,10 @@ for lato, el, z in ((-1, ('47', '26', '34', '42', '37', '22', '26', '47'), INC[1
 # slargo dell'arrivo: il banchino sta qui, con le lampadine appese
 for k, O, U, N, f in (('47', (4.75, 0, PIA[0]), (1, 0, 0), (0, 0, -1), 0), ('26', (XP, 0, PIA[0] - 8.48), (0, 0, 1), (-1, 0, 0), 0), ('34', (XP, 0, PIA[1]), (0, 0, 1), (-1, 0, 0), 1), ('26', (4.75, 0, PIA[1]), (1, 0, 0), (0, 0, 1), 1)): servi(k, O, U, N, bool(f))
 for k, x, z, n, u in (('42', -4.75, INC[1], 1, -1), ('26', 4.75, INC[1], 1, 1), ('47', -10.65, ZB - 6, 1, 1), ('34', -1.5, ZB - 6, 1, 1), ('26', 7.52, ZB - 6, 1, 1), ('37', 13.3, ZA + 8, -1, -1), ('34', 5.83, ZA + 8, -1, -1), ('26', -3.19, ZA + 8, -1, -1)): servi(k, (x, 0, z), (u, 0, 0), (0, 0, n))
+
+# le case attorno all'incrocio si vedono quando la camera si volta: chiudono la vista ma non tolgono il sole alla strada
+for k, x, z, n, u, t in (('34', -17.88, INC[1], 1, -1, 1), ('47', 13.23, INC[1], 1, 1, 2), ('37', 22.38, INC[1], 1, 1, 0), ('26', -4.42, ZF - .6, -1, -1, 3), ('34', -12.9, ZF - .6, -1, -1, 0), ('22', -21.92, ZF - .6, -1, -1, 2), ('37', 4.42, ZF - .6, -1, 1, 4), ('42', 11.89, ZF - .6, -1, 1, 5)): servi(k, (x, 0, z), (u, 0, 0), (0, 0, n), tinta=TINTE[t], ombra=False)
+for x in (-25., 25.): servi('42', (x, 0, ZF - .6), (0, 0, -1), (-np.sign(x), 0, 0), x < 0, (ZF - .6 - INC[1]) / wS['42'], TINTE[2 if x < 0 else 5], ombra=False)
 
 # ---- muri: un'unica maglia con l'atlante muri.png ------------------------------------------------------------------------------------------------------
 MP, MT, MU0, ML, MN = [], [], [], [], []; CARTE = []
@@ -268,8 +272,6 @@ for p in SERVI:
 ZBA = json.load(open(TEX + '/banchino.json')); BN = np.load(TEX + '/banchino.npz'); KB = Kit(ZBA); TAV = vec(2.3, 0, -401.2); RB = np.array([[0, 0, 1], [0, 1, 0], [-1, 0, 0]], float)
 for i in range(0, len(BN['p']), 4): k = len(KB.p); KB.p += list(BN['p'][i:i + 4] @ RB.T + TAV); KB.n += list(BN['n'][i:i + 4] @ RB.T); KB.t += [tuple(x) for x in BN['t'][i:i + 4]]; KB.f += [(k, k + 1, k + 2), (k, k + 2, k + 3)]
 for x in (-4.2, -2.9, -1.6): a = RB @ vec(x, 2.42, 1.35) + TAV; ACCESE.append((a, RB @ vec(.5, 0, 0), RB @ vec(0, 0, .25), 26.))
-# teste delle botteghe dove finiscono: verso l'incrocio
-for lato in (-1, 1): a, b = sorted((XM * lato, 13. * lato)); KM.quad(vec(a, 0, ZF - .02), vec(b, 0, ZF - .02), vec(b, 8.2 if lato > 0 else HC, ZF - .02), vec(a, 7.5 if lato > 0 else HC, ZF - .02), 'muro', n=(0, 0, -1))
 print('kit botteghe', len(K.f), 'tri; kit muri', len(KM.f), 'tri; luci', len(ACCESE), round(time.time() - T0, 1), 's')
 
 # ---- terreno: carreggiata, cordoli, marciapiedi, terrazza, portico -----------------------------------------------------------------------------------------
@@ -295,6 +297,17 @@ def lastre(x0, x1, z0, z1, y, ox, oy, passo=5.6):
 lastre(M1, XT, ZN, ZS, ALT, 2, OT); lastre(XR, -M1, ZN, ZS, ALT, 2 + int((ZN - ZS) * PG) + 6, OT)
 lastre(STR, XP, *PIA, 0, 960, 4 * 176 + 8); nb = 0
 for lato in (-1, 1): x0, x1 = (M1 + .3, 26) if lato > 0 else (-26, -M1 - .3); q = [(x0, 0, INC[0]), (x1, 0, INC[0]), (x1, 0, INC[1]), (x0, 0, INC[1])]; ox = 1850; oy = OT + nb * 62; nb += 1; pezzo(q, [((c[2] - INC[1]) / 7. * UC, c[0] / PER) for c in q], [((ox + (c[0] - x0) * 8) / GW, (oy + (INC[0] - c[2]) * 8) / GH) for c in q])
+for i, (x0, x1) in enumerate(((M1, 26), (-26, -M1))):          # fra le ultime botteghe e l'incrocio
+    q = [(x0, 0, ZF + .3), (x1, 0, ZF + .3), (x1, 0, INC[0]), (x0, 0, INC[0])]; ox = 910 + i * 180; h = ZF + .3 - INC[0]; pezzo(q, [((c[2] - INC[0]) / h * (UC - .02) + .01, c[0] / PER + .37 + i * .21) for c in q], [((ox + (c[0] - x0) * 8) / GW, (961 + (ZF + .3 - c[2]) * 7.6) / GH) for c in q])
+def alzata(a, b, n):          # il fianco di un gradino di marciapiede, da a a b (x, z)
+    global nalz
+    L = math.hypot(b[0] - a[0], b[1] - a[1]); ox, oy = 1290 + (nalz % 4) * 130, 962 + nalz // 4 * 11; nalz += 1
+    pezzo([(a[0], 0, a[1]), (b[0], 0, b[1]), (b[0], ALT, b[1]), (a[0], ALT, a[1])], [(UC + .004, 0), (UC + .004, L / PER), (UM, L / PER), (UM, 0)], [(ox / GW, oy / GH), ((ox + L * PG) / GW, oy / GH), ((ox + L * PG) / GW, (oy + 4) / GH), (ox / GW, (oy + 4) / GH)])
+    p = np.array(g_p[-4:], float)
+    if np.cross(p[1] - p[0], p[2] - p[0]) @ vec(n[0], 0, n[1]) < 0: g_t[-2:] = [t[::-1] for t in g_t[-2:]]
+nalz = 0
+for l in (-1, 1): alzata((STR * l, INC[1]), ((M1 + .3) * l, INC[1]), (0, 1)); alzata((STR * l, INC[0]), (M1 * l, INC[0]), (0, -1)); alzata((M1 * l, ZF), (M1 * l, INC[0]), (l, 0))
+alzata((STR, PIA[1]), (M1 + .3, PIA[1]), (0, 1)); alzata((STR, PIA[0]), (M1 + .3, PIA[0]), (0, -1))
 print('strada', len(g_t), 'tri')
 
 # ---- carta della luce: sotto le botteghe e le facciate, sopra i muri -------------------------------------------------------------------------------------------
@@ -316,14 +329,14 @@ def tramonto(forza, k):
 tramonto(11.5, .95)
 def luce(nome, forza):
     m = materiale(nome, colore=(1.0, .74, .44), emetti=True); next(n for n in m.node_tree.nodes if n.type == 'EMISSION').inputs[1].default_value = forza; return m
-ks = list(dict.fromkeys(p['k'] for p in P)); mb = materiale('botteghe', TEX + '/botteghe.png'); mats = {k: mb if k in RL else materiale('f_' + k, f'{TEX}/f_{k[1:]}.png') for k in ks}; pos, tri, uv, uv2, idx = [], [], [], [], []; n = 0
+ks = list(dict.fromkeys(p['k'] for p in P)); chiare = []; mb = materiale('botteghe', TEX + '/botteghe.png'); mats = {k: mb if k in RL else materiale('f_' + k, f'{TEX}/f_{k[1:]}.png') for k in ks}; pos, tri, uv, uv2, idx = [], [], [], [], []; n = 0
 for p in P:
     k = p['k']; a, b, nn, t, fr, l0 = G[k]; bt = k in RL; ua = 0. if bt else R[k[1:]]['u'][0]; w0, h0 = (W[k], HB) if bt else (wS[k[1:]], hS[k[1:]])
     pos.append(p['O'] + np.outer((a[:, 0] - ua) * p['sx'], p['U']) + np.outer(a[:, 1] * p['sy'], Y) + np.outer(a[:, 2], p['N'])); q = np.stack([(b[:, 0] - ua) / w0, b[:, 1] / h0], 1)
     if bt: zx_, zy_, zw_, zh_ = BT['zone'][k]; q = np.stack([(zx_ + q[:, 0] * zw_) / LA, 1 - (zy_ + (1 - q[:, 1]) * zh_) / LA], 1)
     uv.append(q); lx, ly, lw, lh = p['lm']; l = np.stack([(lx + (b[:, 0] - ua) / w0 * lw) / LW, (ly + b[:, 1] / h0 * lh) / LH], 1); l[~fr] = -.5; uv2.append(l)
-    t = t if (np.cross(p['U'], Y) @ p['N'] > 0) else t[:, ::-1]; tri.append(t + n); idx += [ks.index(k)] * len(t); n += len(a)
-F = oggetto('facciate', np.concatenate(pos), np.concatenate(tri), np.concatenate(uv), np.concatenate(uv2), mats=[mats[k] for k in ks], idx=idx)
+    t = t if (np.cross(p['U'], Y) @ p['N'] > 0) else t[:, ::-1]; tri.append(t + n); chiare += [not p.get('ombra', True)] * len(t); idx += [ks.index(k)] * len(t); n += len(a)
+chiare = np.array(chiare); idx = np.array(idx); tri = np.concatenate(tri); F, F2 = (oggetto(nome, np.concatenate(pos), tri[q], np.concatenate(uv), np.concatenate(uv2), mats=[mats[k] for k in ks], idx=idx[q].tolist()) for nome, q in (('facciate', ~chiare), ('facciate senza ombra', chiare))); F2.visible_shadow = False
 mm = materiale('muri', TEX + '/muri.png'); MO = oggetto('muri', np.array(MP), np.array(MT), np.array(MU0), ML2, mats=[mm]); KO = oggetto('kit', np.array(K.p), np.array(K.f), np.array(K.t), mats=[mb]); KN = oggetto('kit muri', np.array(KM.p), np.array(KM.f), np.array(KM.t), mats=[mm]); BO = oggetto('banco', np.array(KB.p), np.array(KB.f), np.array(KB.t), mats=[materiale('banchino', TEX + '/banchino.png')]); ST = oggetto('strada', np.array(g_p, float), np.array(g_t), np.array(g_u), np.array(g_l), mats=[materiale('strada', TEX + '/strada_servi.png')])
 gr = {}
 for o, ex, ey, f in ACCESE: gr.setdefault(round(f, 2), []).append((o, ex, ey))
@@ -339,11 +352,11 @@ for za, zb in ((ZA + .5, ZN + .02), (ZS - .02, ZF)):          # dietro i muri il
 cieco((-XM - .2, 7.0, ZN), (-XM - .2, 7.0, ZS), (-XM - .2, HC, ZS), (-XM - .2, HC, ZN)); cieco((-XM - .1, HC + .28, ZN), (-XM - .1, HC + .28, ZS), (XR, HC + .28, ZS), (XR, HC + .28, ZN)); cieco((-XM - .2, cul + .12, ZN), (-XM - .2, cul + .12, ZS), (XR, cul + .12, ZS), (XR, cul + .12, ZN))
 for z, s in ((ZS - .5, 1), (ZN + .5, -1)): cieco((4.9, -.3, z), (XT, -.3, z), (XT, 8.2, z), (4.9, 8.2, z))
 cieco((-XM - .9, 9, ZT - .4), (-XM - .3 - TW, 9, ZT - .4), (-XM - .3 - TW, 20, ZT - .4), (-XM - .9, 20, ZT - .4))
-for p in SERVI: o = p['O'] - p['N'] * .5; w = p['U'] * p['w']; cieco(o - Y * .3, o + w - Y * .3, o + w + Y * p['h'], o + Y * p['h']); cieco(o + Y * p['h'], o + w + Y * p['h'], o + w + Y * p['h'] - p['N'] * 10, o + Y * p['h'] - p['N'] * 10)
+for p in [p for p in SERVI if p['ombra']]: o = p['O'] - p['N'] * .5; w = p['U'] * p['w']; cieco(o - Y * .3, o + w - Y * .3, o + w + Y * p['h'], o + Y * p['h']); cieco(o + Y * p['h'], o + w + Y * p['h'], o + w + Y * p['h'] - p['N'] * 10, o + Y * p['h'] - p['N'] * 10)
 cieco((-60, -9, 200), (60, -9, 200), (60, -9, -500), (-60, -9, -500)); oggetto('dietro', np.array(dp, float), np.array(dt), mats=[materiale('dietro', colore=(.3, .28, .25))])
 print('scena pronta', round(time.time() - T0, 1), 's; tri', {k: len(G[k][3]) for k in ks})
 if MODO == 'bozza':
-    V = dict(a=((0, 3.75, 40), (0, 3.6, 10), 56, 1280, 720), b=((0, 3.75, -72), (0, 4.2, -100), 60, 1280, 720), c=((0, 4.3, -160), (0, 4.4, -190), 72, 600, 1080), d=((-1.5, 2.6, -112), (8, 3.0, -128), 62, 1280, 720), e=((1.8, 2.6, -112), (-6, 3.6, -126), 62, 1280, 720), f=((0, 3.75, -318), (0, 5.4, -345), 60, 1280, 720), g=((0, 2.6, 20), (-4.4, 2.6, 13), 60, 1280, 720), h=((0, 2.6, 24), (4.4, 2.6, 17), 60, 1280, 720), i=((0, 3.75, -374), (.6, 3.6, -398), 60, 1280, 720), j=((0, 3.2, 96), (0, 4, 125), 60, 1280, 720), k=((1.2, 2.6, -407.5), (3.2, 1.9, -396), 60, 1280, 720))
+    V = dict(l=((0, 3.95, -337), (0, 1.2, -352), 62, 1280, 720), m=((0, 2.4, -362), (0, 1.2, -345), 50, 1280, 720), n=((-4.2, 2.6, -357), (6, 1.0, -351), 58, 1280, 720), o=((4.2, 2.6, -357), (-6, 1.0, -351), 58, 1280, 720), a=((0, 3.75, 40), (0, 3.6, 10), 56, 1280, 720), b=((0, 3.75, -72), (0, 4.2, -100), 60, 1280, 720), c=((0, 4.3, -160), (0, 4.4, -190), 72, 600, 1080), d=((-1.5, 2.6, -112), (8, 3.0, -128), 62, 1280, 720), e=((1.8, 2.6, -112), (-6, 3.6, -126), 62, 1280, 720), f=((0, 3.75, -318), (0, 5.4, -345), 60, 1280, 720), g=((0, 2.6, 20), (-4.4, 2.6, 13), 60, 1280, 720), h=((0, 2.6, 24), (4.4, 2.6, 17), 60, 1280, 720), i=((0, 3.75, -374), (.6, 3.6, -398), 60, 1280, 720), j=((0, 3.2, 96), (0, 4, 125), 60, 1280, 720), k=((1.2, 2.6, -407.5), (3.2, 1.9, -396), 60, 1280, 720))
     for k in (ARG[1] if len(ARG) > 1 else 'abc'): render(f'pv/r_{k}.jpg', *V[k], 40)
 else:
     json.dump(dict(S=S.tolist(), LW=LW, LH=LH, PG=PG, TR=TR, Z0=ZA + 8, OT=OT, ZN=ZN, ZS=ZS, XT=XT, XR=XR, M1=M1, busto=BUSTO, PIA=PIA, XP=XP, INC=INC, W=W, HB=HB, luci=LUCI, ZF=ZF, ZT=ZT, facciate=[dict(k=p['k'], O=np.round(p['O'], 4).tolist(), U=p['U'].tolist(), N=p['N'].tolist(), sx=p['sx'], sy=p['sy'], lm=list(p['lm']), tinta=p['tinta']) for p in P]), open(COTTO + '/ponte.json', 'w'))
@@ -351,6 +364,6 @@ else:
     np.savez(COTTO + '/ponte_mesh.npz', strada_p=np.array(g_p, np.float32), strada_u=np.array(g_u, np.float32), strada_l=np.array(g_l, np.float32), strada_t=np.array(g_t), muri_p=np.array(MP, np.float32), muri_n=np.array(MN, np.float32), muri_u=np.array(MU0, np.float32), muri_l=ML2.astype(np.float32), muri_t=np.array(MT), **{f'{n}_{c}': np.asarray(v, np.int32 if c == 't' else np.float32) for n, q in dict(kit=K, kim=KM, banco=KB).items() for c, v in zip('pnut', (q.p, q.n, q.t, q.f))})
     q = 1 if MODO == 'cuoci' else 8
     def luci(nome, ogg, w, h, passate, **k): t = time.time(); L = bpy.data.images.new('lm_' + nome, w, h, float_buffer=True, is_data=True); [cuoci(o, L, passate, 3, **k) for o in ogg]; np.save(f'{COTTO}/ponte_{nome}.npy', pixel(L)[..., :3].astype(np.float16)); print('luce', nome, round(time.time() - t), 's', flush=True)
-    luci('f', (F, MO), LW, LH, 1024 // q); luci('s', (ST,), GW, GH, 1280 // q); luci('sole', (ST,), GW, GH, 64, filtro={'DIRECT'})
+    luci('f', (F, F2, MO), LW, LH, 1024 // q); luci('s', (ST,), GW, GH, 1280 // q); luci('sole', (ST,), GW, GH, 64, filtro={'DIRECT'})
     t = time.time(); np.savez(COTTO + '/ponte_luce.npz', kit=cuoci_quadri(KO, K, 320 // q), kim=cuoci_quadri(KN, KM, 320 // q), banco=cuoci_quadri(BO, KB, 256 // q)); print('luce pezzi', round(time.time() - t), 's')
 print('fatto', round(time.time() - T0, 1), 's')

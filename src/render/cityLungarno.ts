@@ -46,6 +46,20 @@ export async function creaLungarno(m: Magazzino, r: THREE.WebGLRenderer, cielo: 
   // il fondo del sottopasso quando via dei Servi non si disegna: buio, come un androne visto da fuori
   const androne = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 5.6).translate(0, 2.8, -11.6), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.028, 0.024, 0.02) }));
   fisso(g, androne);
+  // un anello scuro dietro alla giuntura dei due sottopassi: altrimenti ci passa un filo di cielo
+  const R = 2.755, giro: [number, number][] = [[R, -0.03]], pg: number[] = [];
+  for (let i = 0; i <= 14; i++) giro.push([R * Math.cos((Math.PI * i) / 14), 2.6 + R * Math.sin((Math.PI * i) / 14)]);
+  giro.push([-R, -0.03], [R, -0.03]);
+  for (let i = 1; i < giro.length; i++) {
+    const [[a, b], [c, e]] = [giro[i - 1], giro[i]], z0 = -12.5, z1 = -12;
+    pg.push(a, b, z0, a, b, z1, c, e, z1, a, b, z0, c, e, z1, c, e, z0);
+  }
+  const collare = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pg, 3)), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.07, 0.058, 0.036), side: THREE.DoubleSide }));
+  fisso(g, collare);
+  // pietra sotto alle piazze e in fondo ai vicoli
+  const sotto = new THREE.Mesh(new THREE.PlaneGeometry(500, 87).rotateX(-Math.PI / 2).translate(170, -0.06, -31.3), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.24, 0.22, 0.2) }));
+  sotto.renderOrder = 1;
+  fisso(g, sotto);
   const acqua = new Acqua(r, -75, 520, 12.9, 113);
   g.add(acqua.mesh);
   const a = new THREE.Mesh(geo.riva, mr), b = new THREE.Mesh(geo.pv, mv);
@@ -60,7 +74,7 @@ export async function creaLungarno(m: Magazzino, r: THREE.WebGLRenderer, cielo: 
   return {
     group: g, S, acqua, cieloRiflesso,
     sole: (x, z) => sole.at(x, z),
-    passaggio(solo) { androne.visible = !solo; },
+    passaggio(solo) { androne.visible = !solo; collare.visible = solo; },
     folla: transenne.folla,
     update(_dt, _t, s, cam) {
       transenne.aggiorna(s, cam);

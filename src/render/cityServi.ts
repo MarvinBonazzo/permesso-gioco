@@ -13,6 +13,16 @@ interface Dati {
   sole: { x0: number; z0: number; passo: number; w: number; h: number; d: string };
 }
 
+/** Le traverse finiscono contro una casa: senza, quando la camera si volta il cielo arriverebbe fino a terra. [tipo, larghezza, x, z] */
+const CHIUSURE: [string, number, number, number][] = [['34', 9.02, -27.2, -87.5], ['26', 8.48, 22.4, -87.5], ['22', 9.73, -21, -179.5], ['28', 9.27, 26, -179.5]];
+/** una facciata uguale a una della via, con la sua stessa luce, girata verso l'incrocio */
+function chiudi(tutte: DatiFacciata[]): DatiFacciata[] {
+  return CHIUSURE.flatMap(([k, w, x, z]) => {
+    const f = tutte.find((q) => q.k === k && q.N[0] * x < 0 && q.U[2] < 0);
+    return f ? [{ ...f, O: [x, 0, z + w / 2], s: [1, f.s[1]] as [number, number] }] : [];
+  });
+}
+
 export async function creaServi(m: Magazzino): Promise<Luogo> {
   const [d, geo] = await Promise.all([m.json<Dati>('servi/dati.json'), m.modelli('servi/modelli.glb')]);
   const tipi = Object.keys(d.muri);
@@ -22,7 +32,7 @@ export async function creaServi(m: Magazzino): Promise<Luogo> {
   ]);
   const g = new THREE.Group();
   const S = new THREE.Vector3(...d.S);
-  const palazzi = tipi.map((k, i) => creaFacciate(k, geo[`f_${k}`], facce[i], luceF, d.scala, S, d.muri[k], d.facciate));
+  const palazzi = tipi.map((k, i) => creaFacciate(k, geo[`f_${k}`], facce[i], luceF, d.scala, S, d.muri[k], [...d.facciate, ...chiudi(d.facciate)]));
   for (const p of palazzi) fisso(g, p);
   fisso(g, new THREE.Mesh(geo.strada, matTerra(strada, luceS, d.scala, S, d.terra)));
   fisso(g, new THREE.Mesh(geo.kit, matKit(kit, d.scala)));
@@ -37,8 +47,8 @@ export async function creaServi(m: Magazzino): Promise<Luogo> {
   tribuna.position.z = 36; ali.position.z = 30;
   cattedrale.add(cupola, tribuna, ali);
   g.add(cattedrale);
-  // terra oltre la fine della via
-  const fondo = new THREE.Mesh(new THREE.PlaneGeometry(60, 420).rotateX(-Math.PI / 2).translate(0, -0.02, -545), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.2, 0.19, 0.18) }));
+  // terra oltre la fine della via, e sotto al lastricato: dove due pezzi non si toccano si vede pietra, non cielo
+  const fondo = new THREE.Mesh(new THREE.PlaneGeometry(60, 820).rotateX(-Math.PI / 2).translate(0, -0.06, -345), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.2, 0.19, 0.18) }));
   fisso(g, fondo);
 
   const sole = new MappaSole(d.sole);

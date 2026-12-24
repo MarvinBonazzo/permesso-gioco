@@ -1,6 +1,6 @@
 /** Ponte Vecchio al tramonto: botteghe vere ai due lati, il Corridoio sopra, la terrazza del Cellini a metà e, di là d'Arno, lo slargo con le lampadine. */
 import * as THREE from 'three';
-import { creaCielo, matCotto, matFoto, matKit, matRiva, matTerra, type Cielo, type TintaTerra } from './cityMat';
+import { creaCielo, FOSCHIA_SERA, matCotto, matFoto, matKit, matRiva, matTerra, type Cielo, type TintaTerra } from './cityMat';
 import { MappaSole, type Magazzino } from './cityLoad';
 import { creaFacciate, fisso, type DatiFacciata, type Luogo } from './facciate';
 import { Acqua } from './acqua';
@@ -48,6 +48,12 @@ export async function creaPonte(m: Magazzino, r: THREE.WebGLRenderer): Promise<P
   fisso(g, new THREE.Mesh(geo.kim, matKit(muri, d.scala)));
   fisso(g, new THREE.Mesh(geo.banco, matKit(banchino, d.scala)));
 
+  // pietra sotto alle soglie: larga in Oltrarno, stretta sul ponte per non coprire il fiume
+  const lastra = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([[31, -341, -451], [6.5, 131, -341]].flatMap(([x, a, b]) => [-x, -0.06, a, x, -0.06, a, x, -0.06, b, -x, -0.06, a, x, -0.06, b, -x, -0.06, b]), 3));
+  const sotto = new THREE.Mesh(lastra, new THREE.MeshBasicMaterial({ color: new THREE.Color(0.16, 0.13, 0.1) }));
+  sotto.renderOrder = 1;
+  fisso(g, sotto);
+
   // il fiume: rive, Ponte Santa Trinita e acqua
   const mr = matRiva(rive, new THREE.Color(2.3, 1.95, 1.5)), mt = matFoto(muri, new THREE.Color(2.2, 1.95, 1.75), 0.06), me = matRiva(riva, new THREE.Color(1.75, 1.28, 0.92));
   const fiume = new THREE.Group();
@@ -55,6 +61,11 @@ export async function creaPonte(m: Magazzino, r: THREE.WebGLRenderer): Promise<P
   for (const o of rivaMesh()) fisso(fiume, o);
   const acqua = new Acqua(r, -430, 232, -168.6, -70.4, { corpo: new THREE.Color(0.12, 0.105, 0.07), sole: S, bagliore: new THREE.Color(1, 0.7, 0.4), cielo: new THREE.Color(1.0, 0.78, 0.62) });
   fiume.add(acqua.mesh);
+  // foschia bassa dietro alle rive: fra una casa e l'altra non deve spuntare il cielo sotto all'orizzonte
+  const velo = new THREE.Mesh(new THREE.CylinderGeometry(470, 470, 122, 40, 1, true).translate(0, -60, -120), new THREE.MeshBasicMaterial({ color: FOSCHIA_SERA, side: THREE.BackSide }));
+  velo.frustumCulled = false;
+  velo.renderOrder = 1;
+  fisso(fiume, velo);
   g.add(fiume);
   const specchiati = rivaMesh();
   for (const o of specchiati) o.frustumCulled = false;

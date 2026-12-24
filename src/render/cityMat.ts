@@ -10,6 +10,8 @@ export const COMUNI = {
   uFogK: { value: 0.0011 },
   uTempo: { value: 0 },
 };
+/** la foschia del tramonto su Ponte Vecchio */
+export const FOSCHIA_SERA = new THREE.Color(0.7, 0.47, 0.32);
 
 const FINE = /* glsl */ `
   float dC = distance(cameraPosition, vW);

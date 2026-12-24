@@ -14,6 +14,10 @@ Un fiorentino, centinaia di metri di turisti e un panino al lampredotto che si f
 | Uffizi e Signoria | 7-9 | il piazzale degli Uffizi, Palazzo Vecchio, la Loggia dei Lanzi e piazza della Signoria |
 | Ponte Vecchio | 10-12 | sopra il ponte al tramonto, fra le botteghe degli orafi e la terrazza sull'Arno, fino al banchino in Oltrarno |
 
+Si va dal più facile al più cattivo, ma un passaggio senza urti c'è sempre.
+
+![I tre percorsi](docs/percorsi.jpg)
+
 ## Chi s'incontra
 
 I turisti di sempre (selfie, mappe al contrario, gelati, trolley, cappelli enormi) e quindici personaggi nuovi. Non cambiano la difficoltà: cambia solo chi ti viene addosso.
