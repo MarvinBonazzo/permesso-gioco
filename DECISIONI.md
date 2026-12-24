@@ -177,3 +177,11 @@ Scelte fatte senza chiedere, con il motivo in una riga.
 - **Nuove misure**: il giocatore finto bravo vince Ponte Vecchio 6 volte su 100 col PC (erano 11) e 18 col telefono (erano 28); all'Inferno non vince quasi mai. Uno coi riflessi da campione l'Inferno lo finisce circa una volta su due, e quello perfetto sempre e senza urti: si può fare.
 - **All'Inferno l'unico terreno è la striscia dove si corre**, come chiesto: ai lati c'è lava dappertutto, anche fra la strada e le case di Dite e tutt'intorno al ghiaccio di Cocito. Via chi stava ai bordi, le arche, i bracieri e i sassi; dalla lava escono lingue di fuoco. Al traguardo c'è un'isola di ghiaccio per il banchino e la gente. Luci ricalcolate con Blender.
 - **La partita dopo si prepara nel mezzo secondo di silenzio della sconfitta**: con più gente ci vuole più calcolo, e "Riprova" deve partire subito anche su un telefono lento.
+
+## Ricominciare dalla pausa, e Ponte Vecchio e Inferno più giusti (24 dicembre 2026)
+- **"Ricomincia da capo" nella pausa**: la partita riparte subito dal primo metro, con tutti i vestiti; in allenamento riparte quel livello.
+- **"Riprova da qui" tolto prima di uscire**: per un malinteso avevo fatto ripartire chi perde dal livello dove era arrivato. Non era quello che si chiedeva, e in classifica avrebbe mischiato partite diverse.
+- **"Non c'è skill per schivare": era vero.** Un giocatore finto che non si distrae mai, coi riflessi di una persona normale, vinceva Ponte Vecchio 18 volte su 100 e l'Inferno mai. Tante mosse partivano quando non c'era più tempo di scansarsi.
+- **Ora nessuno fa sorprese** (`avviso` in `src/game/levels.ts`): dal livello 10 in poi ogni mossa si vede a terra 0,55-0,7 secondi prima dell'incontro (un po' di più sul telefono), chi cambia corsia lo fa prima, e il passaggio garantito non chiede più uno scarto alla velocità massima (`lesto`).
+- **Resta tanta gente**: 7-9 persone ogni 10 metri, sempre più che nel primo percorso. La difficoltà viene dalla folla e dalla velocità, non dal caso.
+

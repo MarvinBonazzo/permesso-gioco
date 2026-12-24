@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DIFESA, generateCourse, liberoDietro, nominalTimeAt, passaggio, strettoie, touristBoxes, touristS, touristX, ownTau, usaPercorso, type Box } from '../../src/game/course';
-import { LEVELS, LANE_HALF, COURSE_LEN, PERCORSI, PLAYER, PORTA, STRETTOIA } from '../../src/game/levels';
+import { LEVELS, LANE_HALF, COURSE_LEN, PERCORSI, PLAYER, PORTA, STRETTOIA, livello } from '../../src/game/levels';
 import { Sim, emptyInput } from '../../src/game/sim';
 
 describe.each(PERCORSI.map((p) => [p.id, p] as const))('percorso %s', (id, def) => {
@@ -110,10 +110,21 @@ describe.each(PERCORSI.map((p) => [p.id, p] as const))('percorso %s', (id, def) 
     // il punto più affollato dei primi due percorsi sta sotto a 6
     if (id === 'duomo' || id === 'signoria') for (const f of folla) expect(f).toBeLessThan(6);
     else {
-      expect(Math.min(...folla)).toBeGreaterThan(id === 'ponte' ? 6.8 : 7.8);
+      expect(Math.min(...folla)).toBeGreaterThan(id === 'ponte' ? 6.6 : 7.4);
       expect(folla[2]).toBeGreaterThan(folla[0]);
     }
   }, 90_000);
+
+  it('dove si fa sul serio nessuno fa sorprese: ogni mossa si vede a terra in tempo', () => {
+    for (let seme = 1; seme <= 12; seme++) for (const w of generateCourse(seme).waves) {
+      const { avviso } = livello(w.level);
+      if (avviso) for (const t of w.tourists) {
+        const m = t.moves[t.moves.length - 1];
+        if (m && !(t.vagone && t.vagone % 2)) expect(m.from + m.warn).toBeGreaterThanOrEqual(avviso - 1e-6);
+        for (const o of [t.sweep, t.cane, t.bandiera, t.giro]) if (o) expect(o.from + o.warn).toBeGreaterThanOrEqual(avviso - 1e-6);
+      }
+    }
+  });
 
   it('chi fa calca sta in mezzo alla corsia e non cammina dentro a nessuno', () => {
     for (let seed = 1; seed <= 12; seed++) {

@@ -15,6 +15,7 @@ export const TESTI = {
   rigioca: 'Rigioca',
   pausa: 'Pausa',
   riprendi: 'Riprendi',
+  ricomincia: 'Ricomincia da capo',
   esci: 'Esci',
   muto: 'Audio',
   metri: 'a i’ lampredotto',

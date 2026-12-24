@@ -383,6 +383,11 @@ export class App {
       return;
     }
     this.applica(id);
+    if (this.state === 'paused') {
+      // si ricomincia dalla pausa: l'audio era fermo e l'orologio pure
+      this.audio.suspend(false);
+      this.last = performance.now();
+    }
     this.training = level ?? 0;
     const p = seed === undefined ? this.pronto : null;
     this.pronto = null;

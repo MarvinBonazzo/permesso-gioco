@@ -193,6 +193,7 @@ export class Ui {
     const p = mk('pause', 'pannello', `<h1 class="grido">${TESTI.pausa}</h1><div class="fila"></div>`);
     const pf = p.querySelector('.fila')!;
     this.btn(pf, TESTI.riprendi, 'bottone', () => this.on.resume?.(), 'riprendi');
+    this.btn(pf, TESTI.ricomincia, 'bottone due', () => this.on.retry?.(), 'ricomincia');
     this.btn(pf, TESTI.esci, 'bottone due', () => this.on.home?.(), 'esci');
     this.muteButton(pf);
 

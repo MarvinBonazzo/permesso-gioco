@@ -883,6 +883,16 @@ function buildWave(c: Ctx, pattern: Pattern, g: number): TouristDef[] {
 /** Quando ci si incontra chi s'è spostato dev'essere già in mezzo alla sua corsia, da almeno questi secondi. */
 const FERMO_DA = 0.12;
 /** Tutte le mosse di una fila più tarde e più secche: lo stesso copione, con i tempi moltiplicati per `k`. */
+/** Ogni mossa si annuncia a terra almeno `quando` secondi prima dell'incontro: quella che conta è l'ultima, perché dice dove si va a finire. */
+function annunciate(ts: TouristDef[], quando: number): void {
+  for (const t of ts) {
+    const m = t.moves[t.moves.length - 1];
+    if (m && !(t.vagone && t.vagone % 2)) m.warn = Math.max(m.warn, quando - m.from);
+    for (const o of [t.sweep, t.cane, t.bandiera, t.giro]) if (o) o.warn = Math.max(o.warn, quando - o.from);
+    if (t.onda) t.onda.warn = Math.max(t.onda.warn, quando - 0.45);
+  }
+}
+
 function ritarda(ts: TouristDef[], k: number): void {
   for (const t of ts) {
     t.scatto = k;
@@ -988,11 +998,12 @@ export function generateCourse(seed: number): Course {
       // quasi sempre si mette dove chi corre potrebbe passare: gente ferma negli angoli non darebbe noia a nessuno
       const utili = TUTTE.filter((i) => qui[Math.round((CORSIE[i] + LANE_HALF) / CELL)]), corsia = utili.length && g.chance(CALCA.noia) ? g.pick(utili) : g.int(0, ULTIMA);
       const t: TouristDef = { id: ids++, wave: w.id, kind, sc, w: g.range(1.05, 1.25), x: CORSIE[corsia], hw: KIND_HALF[kind], moves: [], seed: Math.floor(g.next() * 1e9), calca: true };
-      if (g.chance(CALCA.muove)) {
+      if (g.chance(lv.muove ?? CALCA.muove)) {
         // qualcuno cambia corsia anche lì in mezzo, come tutti gli altri
         const via = [corsia - 1, corsia + 1].filter(dentro), arriva = g.range(0.32, 0.55);
         t.moves.push({ from: arriva + 0.45, to: arriva, x0: CORSIE[g.pick(via)], x1: t.x, warn: 0 });
         if (lv.tardi) ritarda([t], lv.tardi);
+        if (lv.avviso) annunciate([t], lv.avviso);
       }
       if (altri.some(([q, o]) => addosso(t, w, q, o))) continue;
       w.tourists.push(t);
@@ -1043,6 +1054,7 @@ export function generateCourse(seed: number): Course {
         if (attempt > 24) pattern = 'singolo';
         const tourists = buildWave(c, pattern, g);
         if (lv.tardi) ritarda(tourists, lv.tardi);
+        if (lv.avviso) annunciate(tourists, lv.avviso);
         if (!tourists.length || !sempreAperta(tourists)) continue;
         const wave: WaveDef = {
           id: waveId, level: lv.id, pattern, sc, sAct: sAtNominalTime(t - HORIZON), T: HORIZON, v, golden: CORSIE[g], tourists,
