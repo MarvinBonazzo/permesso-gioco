@@ -42,3 +42,12 @@ Scelte fatte senza chiedere, con il motivo in una riga.
 - **Pubblicazione in due fasi** (prima costruisce, poi pubblica): in una fase sola GitHub cercava il pacchetto prima che fosse visibile.
 - **Node, Blender, Python e browser di test dentro `tools/`**, fuori da git: niente permessi di amministratore.
 - **Caratteri**: Bowlby One (ridotto e rinominato "Permesso Grido", come chiede la licenza OFL) e Barlow Condensed.
+
+## Mosse nuove dei turisti (24 dicembre 2026)
+- **Finta**: fa per andare di là e torna indietro. Gli occhi mentono, il segno a terra dice la verità: è l'unica mossa che insegna a fidarsi del segno.
+- **Zig-zag al telefono**: ondeggia con un ritmo regolare; il segno mostra dov'è quando lo incontri.
+- **Foto all'indietro**: il fotografo cammina dando le spalle e chi si fa ritrarre sta in posa più in là: passare in mezzo alla foto si può.
+- **Catena a braccetto**: tre o quattro amici che ondeggiano insieme come un cancello.
+- **Giravolta**: chi ha lo zaino si gira e per un attimo occupa il doppio; il cerchio a terra è largo quanto lo zaino.
+- **Trappola**: due porte e un calciante che all'ultimo corre a tapparne una, di solito la più comoda. Il suo cerchio si vede da lontano e il segno c'è anche nei livelli senza segni, perché sia sempre leggibile.
+- Stessa regola di onestà di prima: il percorso senza urti esiste sempre (270 partite su 270) e una porta larga almeno 0,8 m si vede da 1,3 s prima.

@@ -103,6 +103,12 @@ export interface TouristPoseInput {
   /** sta portando in testa un vestito rubato: secondi dall'urto, o -1 */
   bump: number;
   seed: number;
+  /** 0..1: braccia larghe mentre gira con lo zaino */
+  giro?: number;
+  /** a braccetto: 1 con chi ha a sinistra (+X), -1 a destra, 0 tutt'e due */
+  catena?: number;
+  /** in posa per la foto */
+  posa?: boolean;
 }
 
 export function touristPose(p: Pose, rest: Rest, i: TouristPoseInput): void {
@@ -115,6 +121,30 @@ export function touristPose(p: Pose, rest: Rest, i: TouristPoseInput): void {
     p.blend(tmp, i.still);
   }
   armsFor(p, i);
+  if (i.catena !== undefined) {
+    // a braccetto: gomiti in fuori, teste che ciondolano a tempo e bocche che cantano
+    if (i.catena >= 0) p.rot(B.armL, -0.3, 0, 0.72).rot(B.foreL, -1.2, -0.55, 0);
+    if (i.catena <= 0) p.rot(B.armR, -0.3, 0, -0.72).rot(B.foreR, -1.2, 0.55, 0);
+    p.rot(B.head, -0.12, 0, sin(i.t * 4.2 + i.catena) * 0.2);
+    p.scale(B.mouth, 1.15, 1.6 + max(0, sin(i.t * 8.4)) * 2.6, 1);
+  }
+  if (i.posa) {
+    // sorriso tirato e braccia al cielo, o mano sul fianco e ditino
+    const s = i.seed & 1 ? 1 : -1, su = i.seed & 2, b = sin(i.t * 3) * 0.06;
+    if (su) p.rot(B.armL, -0.1, 0, 2.55 + b).rot(B.foreL, 0, 0, 0.2).rot(B.armR, -0.1, 0, -2.55 - b).rot(B.foreR, 0, 0, -0.2);
+    else {
+      p.rot(s > 0 ? B.armL : B.armR, 0.15, 0, s * 0.95).rot(s > 0 ? B.foreL : B.foreR, -0.5, 0, -s * 1.75);
+      p.rot(s > 0 ? B.armR : B.armL, -1.9, 0, -s * 0.6).rot(s > 0 ? B.foreR : B.foreL, -1.1, 0, 0);
+    }
+    p.rot(B.head, -0.08, 0, s * 0.22);
+    p.rot(B.hips, 0, s * 0.25, s * 0.07);
+    p.scale(B.mouth, 1.7, 1.5, 1);
+  }
+  if (i.giro) {
+    tmp.copy(p).rot(B.armL, 0, 0, 1.42).rot(B.foreL, -0.1).rot(B.armR, 0, 0, -1.42).rot(B.foreR, -0.1).rot(B.head, -0.1, 0, 0);
+    p.blendBones(tmp, i.giro, [B.armL, B.foreL, B.armR, B.foreR, B.head]);
+    p.scale(B.mouth, 1.2, 1 + 3 * i.giro, 1);
+  }
 
   // linguaggio del corpo: prima gli occhi e la testa, poi le spalle, infine i piedi
   p.d[B.eyes * 9 + 3] += i.eyes * 0.03;
@@ -254,7 +284,8 @@ function armsFor(p: Pose, i: TouristPoseInput): void {
       p.rot(B.armL, -0.1, 0, 2.5 + q * 0.26).rot(B.foreL, 0, 0, 0.35 - q * 0.35);
       p.rot(B.armR, -0.1, 0, -2.5 + q * 0.26).rot(B.foreR, 0, 0, -0.35 - q * 0.35);
       p.add(B.legL, 0, 0, 0.2).add(B.legR, 0, 0, -0.2).add(B.shinL, 0, 0, -0.1).add(B.shinR, 0, 0, 0.1);
-      p.add(B.root, 0, 0, sin(t * 3.75) * 0.07);
+      // quando corre a tappare una porta ci si butta di traverso
+      p.add(B.root, 0, 0, sin(t * 3.75) * 0.07 - Math.max(-0.42, Math.min(0.42, i.vx * 0.13)));
       p.scale(B.mouth, 1.3, 2 + max(0, sin(t * 9)) * 2, 1);
       break;
     }

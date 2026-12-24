@@ -3,7 +3,7 @@
  * (perfetto) e regolare la difficoltà su persone vere (medio, bravo).
  * Girano sia nei test sia nel gioco vero, con ?bot=perfetto|medio|bravo.
  */
-import { NOMINAL_S, type Course } from './course';
+import { NOMINAL_S, giroAmount, touristX, type Course } from './course';
 import { LANE_HALF, PLAYER } from './levels';
 import { Rng, clamp, lerp } from './rng';
 import { emptyInput, type Input, type Sim } from './sim';
@@ -129,7 +129,18 @@ export class HumanBot implements Bot {
         if (m.warn === 0 && q.tau <= m.from + 0.5 && q.tau > m.to && this.canRead(q.def.id)) dest = m.x1;
       }
       const stopped = t.stop !== undefined && q.tau <= t.stop;
-      list.push({ id: t.id, s: q.s, x: q.x, vx, w: stopped ? 0 : t.w, hw: t.hw, hd: 0.2, dest });
+      if (t.onda) {
+        // chi ondeggia si capisce dopo averlo guardato un po', o dal segno a terra
+        vx = (touristX(t, q.tau - 0.05) - touristX(t, q.tau + 0.05)) / 0.1;
+        if ((t.onda.warn > 0 && q.tau <= 0.45 + t.onda.warn) || (q.tau < 0.7 && this.canRead(t.id))) dest = t.x;
+      }
+      let largo = 0;
+      if (t.giro) {
+        const g = t.giro;
+        const visto = (g.warn > 0 ? q.tau <= g.from + g.warn : q.tau <= g.from + 0.3 && this.canRead(t.id)) || (q.tau < g.from - 0.12 && q.tau > g.to);
+        largo = (visto ? 1 : giroAmount(g, q.tau)) * g.largo;
+      }
+      list.push({ id: t.id, s: q.s, x: q.x, vx, w: stopped ? 0 : t.w, hw: t.hw + largo, hd: 0.2 + largo, dest });
       if (t.trolley) list.push({ id: t.id, s: q.s + 0.72, x: q.x, vx, w: stopped ? 0 : t.w, hw: 0.22, hd: 0.2, dest });
       if (t.sweep) {
         const sw = t.sweep;

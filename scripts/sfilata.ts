@@ -21,6 +21,8 @@ export interface Figura {
   seed?: number;
   vestiti?: number;
   lontano?: boolean;
+  /** campi in più per la posa da turista (catena, giro, posa, vx…) */
+  mossa?: Partial<A.TouristPoseInput>;
   /** prove di colore: casella della tavolozza -> colore */
   colori?: Record<number, number>;
 }
@@ -64,7 +66,7 @@ const cam = new THREE.PerspectiveCamera(30, 1, 0.1, 200);
       case 'fermo': A.touristPose(pose, rest, { ...base, still: 1 }); break;
       case 'cupola': A.touristPose(pose, rest, { ...base, still: 1, gawk: 1 }); break;
       case 'oste': A.ostePose(pose, rest, t, 0); break;
-      default: A.touristPose(pose, rest, base);
+      default: A.touristPose(pose, rest, { ...base, ...f.mossa });
     }
     solve(pose, rest, f.x ?? 0, f.y ?? 0, f.z ?? 0, f.yaw ?? 0, size, store.data, store.rowOffset(row));
     if (eroe) {

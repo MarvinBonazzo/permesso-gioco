@@ -71,7 +71,7 @@ describe('percorso', () => {
     for (let seed = 1; seed <= 60; seed++) {
       const { waves } = generateCourse(seed * 7907 + 3);
       for (const w of waves) for (const d of w.tourists) {
-        expect(d.difensore ?? false).toBe(d.kind === 'calciante');
+        expect(!!d.difensore || !!d.chiude).toBe(d.kind === 'calciante');
         if (!d.difensore) continue;
         quanti++;
         expect(w.level).toBeGreaterThanOrEqual(4);
@@ -115,7 +115,7 @@ describe('percorso', () => {
     for (const w of c.waves) for (const t of w.tourists) {
       const n = touristBoxes(t, ownTau(t, w, 0.5), boxes);
       expect(n).toBeGreaterThan(0);
-      for (let i = 0; i < n; i++) expect(boxes[i].hw).toBeLessThan(0.4);
+      for (let i = 0; i < n; i++) expect(boxes[i].hw).toBeLessThan(t.giro ? 0.7 : 0.4);
     }
   });
 });

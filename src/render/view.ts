@@ -4,7 +4,7 @@
  */
 import * as THREE from 'three';
 import { GARMENTS, LEVELS, PLAYER, type Garment } from '../game/levels';
-import { KINDS, sweepAmount, touristS, touristX, TROLLEY_BACK, TROLLEY_LAG, type Kind, type TouristDef } from '../game/course';
+import { KINDS, giroAmount, sweepAmount, touristS, touristX, TROLLEY_BACK, TROLLEY_LAG, type Kind, type TouristDef } from '../game/course';
 import { Rng, clamp, lerp } from '../game/rng';
 import type { Sim, Tourist } from '../game/sim';
 import { BoneStore, CharMaterials, CharMesh, MAX_ROWS, PAL, SLOT, type Finezza } from './charMaterial';
@@ -554,7 +554,8 @@ export class GameView {
       const speed = stopped ? 0 : d.w;
       a.still += ((stopped ? 1 : 0) - a.still) * Math.min(1, dt * 14);
       a.gawk += ((stopped ? 1 : 0) - a.gawk) * Math.min(1, dt * 9);
-      a.ph += ((speed + Math.abs(a.vx) * 0.7) * dt * Math.PI * 2) / (STRIDE * a.size);
+      const verso = d.spalle ? -1 : 1;
+      a.ph += (verso * (speed + Math.abs(a.vx) * 0.7) * dt * Math.PI * 2) / (STRIDE * a.size);
       if (a.bump >= 0) a.bump += dt;
 
       // linguaggio del corpo: occhi, poi spalle, poi piedi
@@ -574,16 +575,22 @@ export class GameView {
       const sa = sw ? sweepAmount(sw, tau) : 0;
       if (sw && eyes === 0) eyes = sw.side * ease((sw.from + 0.7 - tau) / 0.2) * 0.8;
 
+      // chi ondeggia sul telefono si gira dove lo portano i piedi
+      if (d.onda) ft = clamp(a.vx * 0.55, -1, 1);
+      const giro = d.giro ? giroAmount(d.giro, tau) : 0;
+      let yaw = f.yaw + (d.spalle ? Math.PI : 0);
+      if (d.giro) yaw += (d.seed & 1 ? 1 : -1) * Math.PI * 2 * ease((d.giro.from - tau) / (d.giro.from - d.giro.to));
+
       const pt = toWorld(f, qx);
       // da lontano un passo di due centimetri non si vede: la posa si ricalcola un fotogramma sì e uno (o due) no
       const passo = ds > 44 ? 3 : ds > 24 ? 2 : 1;
       this.ferma = a.fatto && (this.stamp + a.row) % passo !== 0;
       if (!this.ferma) {
         touristPose(p, this.rests[d.kind].rest, {
-          kind: d.kind, ph: a.ph, t: a.t, still: a.still, gawk: a.gawk, eyes, shoulders: sh, feet: ft, vx: a.vx,
-          sweep: sa, sweepSide: sw?.side ?? 1, bump: a.bump, seed: d.seed,
+          kind: d.kind, ph: a.ph, t: a.t, still: a.still, gawk: d.posa ? 0 : a.gawk, eyes: eyes * verso, shoulders: sh * verso, feet: ft * verso, vx: a.vx * verso,
+          sweep: sa, sweepSide: sw?.side ?? 1, bump: a.bump, seed: d.seed, giro, catena: d.catena, posa: d.posa,
         });
-        solve(p, this.rests[d.kind].rest, pt.x, 0, pt.z, f.yaw, a.size, this.store.data, this.store.rowOffset(a.row));
+        solve(p, this.rests[d.kind].rest, pt.x, 0, pt.z, yaw, a.size, this.store.data, this.store.rowOffset(a.row));
         a.fatto = true;
       }
       const sun = this.sunFor(a, world, pt.x, pt.z, dt || 1);
@@ -640,14 +647,23 @@ export class GameView {
   }
 
   private drawMarks(d: TouristDef, tau: number, f: Frame): void {
-    if (d.moves.length === 0 && d.stopWarn === undefined && !d.sweep && !d.difensore) return;
+    if (d.moves.length === 0 && d.stopWarn === undefined && !d.sweep && !d.difensore && !d.onda && !d.giro) return;
     const at = (s: number, x: number): { x: number; z: number } => toWorld(frameAt(s, this.tmpF), x);
     // l'asse x locale dei segni = destra di chi corre
     const yaw = f.yaw, P = this.preavviso;
-    if (d.difensore && tau < 7 && tau > -0.1) {
+    if ((d.difensore || d.chiude) && tau < 7 && tau > -0.1) {
       // il calciante ha il suo cerchio da lontano, in ogni livello: deve vedersi prima della fila che lo copre
-      const c = at(touristS(d, tau), d.x);
+      const c = at(touristS(d, tau), touristX(d, tau));
       this.marks.add(2, c.x, c.z, yaw, 1.5, 1.5, clamp(1 - tau / 3, 0, 1), Math.min(1, (7 - tau) / 0.6));
+    }
+    const o = d.onda, g = d.giro;
+    if (o && o.warn > 0 && tau < 0.45 + o.warn * P && tau > -0.1) {
+      const c = at(d.sc, d.x);
+      this.marks.add(0, c.x, c.z, yaw, d.hw * 2 + 0.24, 2.5, clamp(1 - tau / (0.45 + o.warn * P), 0, 1), Math.min(1, (0.45 + o.warn * P - tau) / 0.09));
+    }
+    if (g && g.warn > 0 && tau < g.from + g.warn * P && tau > -0.1) {
+      const R = (d.hw + g.largo) * 2 + 0.14, c = at(d.sc, d.x);
+      this.marks.add(2, c.x, c.z, yaw, R, R, clamp(1 - (tau - g.from * 0.5) / (g.from * 0.5 + g.warn * P), 0, 1), Math.min(1, (g.from + g.warn * P - tau) / 0.09));
     }
     for (const m of d.moves) {
       if (m.warn <= 0 || tau > m.from + m.warn * P || tau < m.to - 0.12) continue;

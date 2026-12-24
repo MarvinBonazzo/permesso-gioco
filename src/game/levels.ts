@@ -53,7 +53,13 @@ export type Pattern =
   | 'comitiva'
   | 'attraversa'
   | 'slalom'
-  | 'muro';
+  | 'muro'
+  | 'finta'
+  | 'zigzag'
+  | 'indietro'
+  | 'catena'
+  | 'giravolta'
+  | 'trappola';
 
 export type PlaceId = 'servi' | 'lungarno-est' | 'lungarno-ovest';
 
@@ -98,31 +104,31 @@ export const LEVELS: LevelDef[] = [
     id: 2, place: 'servi', from: 80, to: 172, speed: 5.7, speedEnd: 6.0,
     warn: 0.7, warnChance: 1, minGap: 1.0, gap: [1.08, 1.4], beat: [1.36, 1.14], free: 11, tail: 1.2,
     fill: 0.76, move: 0.72,
-    weights: { singolo: 0.2, fila: 0.7, fermo: 1, trolley: 1 }, laundry: false,
+    weights: { singolo: 0.2, fila: 0.7, fermo: 0.9, trolley: 0.9, zigzag: 0.55 }, laundry: false,
   },
   {
     id: 3, place: 'servi', from: 172, to: 278, speed: 6.3, speedEnd: 6.6,
     warn: 0.58, warnChance: 1, minGap: 1.0, gap: [1.04, 1.26], beat: [1.24, 1.02], free: 11, tail: 17,
     fill: 0.8, move: 0.75,
-    weights: { fila: 0.6, fermo: 0.4, trolley: 0.5, selfie: 1.1, coppia: 1.1 }, laundry: true,
+    weights: { fila: 0.5, fermo: 0.3, trolley: 0.4, selfie: 0.9, coppia: 0.9, finta: 0.8, indietro: 0.7 }, laundry: true,
   },
   {
     id: 4, place: 'lungarno-est', from: 278, to: 380, speed: 7.0, speedEnd: 7.3,
     warn: 0.5, warnChance: 1, minGap: 0.8, gap: [0.92, 1.12], beat: [1.16, 0.96], free: 28, tail: 1.2,
     fill: 0.86, move: 0.75,
-    weights: { comitiva: 1.5, fila: 0.5, coppia: 0.5, selfie: 0.5, trolley: 0.3, muro: 0.5 }, laundry: true, difesa: 0.4,
+    weights: { comitiva: 1.3, fila: 0.4, coppia: 0.3, selfie: 0.4, trolley: 0.3, muro: 0.5, catena: 0.9, giravolta: 0.6, zigzag: 0.3 }, laundry: true, difesa: 0.4,
   },
   {
     id: 5, place: 'lungarno-est', from: 380, to: 460, speed: 7.5, speedEnd: 7.8,
     warn: 0, warnChance: 0, minGap: 0.8, gap: [0.88, 1.08], beat: [1.06, 0.9], free: 11, tail: 1.2,
     fill: 0.85, move: 0.88,
-    weights: { attraversa: 1, fila: 0.9, coppia: 0.6, selfie: 0.6, fermo: 0.3, slalom: 0.7, muro: 0.5 }, laundry: true, difesa: 0.45,
+    weights: { attraversa: 0.9, fila: 0.7, coppia: 0.5, selfie: 0.4, fermo: 0.3, slalom: 0.6, muro: 0.5, finta: 0.7, trappola: 0.6, zigzag: 0.3, indietro: 0.3 }, laundry: true, difesa: 0.45,
   },
   {
     id: 6, place: 'lungarno-ovest', from: 460, to: 600, speed: 8.0, speedEnd: 9.0,
     warn: 0.45, warnChance: 0.4, minGap: 0.8, gap: [0.84, 1.0], beat: [0.88, 0.7], free: 20, tail: 1.2,
     fill: 0.98, move: 0.85,
-    weights: { comitiva: 0.8, fila: 0.6, muro: 1.5, selfie: 0.6, coppia: 0.6, slalom: 0.9, trolley: 0.3, attraversa: 0.5 },
+    weights: { comitiva: 0.7, fila: 0.5, muro: 1.4, selfie: 0.4, coppia: 0.5, slalom: 0.7, trolley: 0.3, attraversa: 0.5, trappola: 0.6, finta: 0.5, catena: 0.5, giravolta: 0.4 },
     laundry: true, difesa: 0.5,
   },
 ];

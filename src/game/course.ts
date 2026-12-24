@@ -49,6 +49,11 @@ export interface Sweep {
   warn: number;
 }
 
+/** Zig-zag di chi cammina guardando il telefono: ondeggia attorno alla sua strada, e all'incontro è in `x`. */
+export interface Onda { amp: number; per: number; fase: number; warn: number }
+/** Giravolta con lo zaino: fra `from` e `to` occupa `largo` metri in più tutt'intorno. */
+export interface Giro { from: number; to: number; largo: number; warn: number }
+
 export interface TouristDef {
   id: number;
   wave: number;
@@ -69,6 +74,16 @@ export interface TouristDef {
   leader?: boolean;
   /** fa la guardia dietro a un varco unico: si vede da lontano, e almeno un lato è sempre libero */
   difensore?: boolean;
+  /** il calciante che, all'ultimo, corre a tappare una delle due porte */
+  chiude?: boolean;
+  onda?: Onda;
+  giro?: Giro;
+  /** cammina all'indietro per inquadrare meglio: dà le spalle a chi arriva */
+  spalle?: boolean;
+  /** fermo in posa per la foto */
+  posa?: boolean;
+  /** a braccetto: 1 con chi ha a destra, -1 a sinistra, 0 da tutt'e due le parti (visto da chi corre) */
+  catena?: -1 | 0 | 1;
   group?: number;
   seed: number;
 }
@@ -130,7 +145,15 @@ export function touristX(t: TouristDef, tau: number): number {
     if (tau > m.to) return lerp(m.x0, m.x1, smooth((m.from - tau) / (m.from - m.to)));
     x = m.x1;
   }
+  const o = t.onda;
+  if (o) x += o.amp * (Math.sin((tau / o.per) * Math.PI * 2 + o.fase) - Math.sin(o.fase));
   return x;
+}
+
+/** 0..1: quanto è aperta la giravolta */
+export function giroAmount(g: Giro, tau: number): number {
+  if (tau >= g.from || tau <= g.to) return 0;
+  return smooth(clamp((g.from - tau) / 0.16, 0, 1)) * smooth(clamp((tau - g.to) / 0.16, 0, 1));
 }
 
 /** 0 = bastone puntato in avanti, 1 = tutto di lato */
@@ -157,7 +180,8 @@ export function touristBoxes(t: TouristDef, tau: number, out: Box[]): number {
     b.s = bs; b.x = bx; b.hw = hw; b.hd = hd;
     n++;
   };
-  put(s, x, t.hw, BODY_HALF_DEPTH);
+  const g = t.giro ? giroAmount(t.giro, tau) * t.giro.largo : 0;
+  put(s, x, t.hw + g, BODY_HALF_DEPTH + g);
   if (t.trolley) {
     put(s + TROLLEY_BACK, touristX(t, tau + TROLLEY_LAG), TROLLEY_HALF, TROLLEY_HALF_DEPTH);
   }
@@ -259,7 +283,8 @@ export function passaggio(ts: readonly TouristDef[], sc: number, tau: number): n
   for (const t of ts) {
     if (Math.abs(t.sc - sc) > 0.45) continue;
     const x = touristX(t, tau);
-    pieni.push([x - t.hw, x + t.hw]);
+    const r = t.hw + (t.giro ? giroAmount(t.giro, tau) * t.giro.largo : 0);
+    pieni.push([x - r, x + r]);
     if (t.sweep) {
       const l = Math.sin((sweepAmount(t.sweep, tau) * Math.PI) / 2) * (t.sweep.len + STICK_HALF) * t.sweep.side;
       pieni.push(l > 0 ? [x, x + l] : [x + l, x]);
@@ -589,7 +614,7 @@ function buildWave(c: Ctx, pattern: Pattern, gap: number, xg: number): TouristDe
     case 'slalom': {
       // due file ravvicinate con i varchi sfalsati
       const shift = clamp(rng.sign() * rng.range(0.7, 1.05), -LANE_HALF + gap / 2 - xg, LANE_HALF - gap / 2 - xg);
-      const back = c.v * Math.max(STRETTOIA.dietro + 0.06, 0.42 + Math.abs(shift) / COMFORT);
+      const back = c.v * Math.max(STRETTOIA.dietro + 0.06, 0.5 + Math.abs(shift) / COMFORT);
       for (const x of fillSides(c, xg, gap, lv.fill)) add(mk(c, walker(), x, { w, sc: c.sc }));
       for (const x of fillSides({ ...c, prev: xg }, xg + shift, gap, lv.fill)) {
         add(mk(c, walker(), x, { w, sc: c.sc + back }));
@@ -617,6 +642,101 @@ function buildWave(c: Ctx, pattern: Pattern, gap: number, xg: number): TouristDe
           ts.push(t);
         }
       }
+      break;
+    }
+    case 'finta': {
+      // fa per andare di là, ci ripensa e torna: gli occhi mentono, il segno a terra dice la verità
+      const n = lv.id >= 5 && rng.chance(0.5) ? 2 : 1;
+      const s0 = c.prev >= xg ? 1 : -1;
+      for (let i = 0; i < n; i++) {
+        const side = i ? -s0 : s0;
+        const k = walker(), hw = KIND_HALF[k];
+        const t = mk(c, k, xg + side * (gap / 2 + hw + rng.range(0, 0.08)), { w, sc: c.sc + i * 0.15 });
+        if (Math.abs(t.x - (xg + side * (gap / 2 + hw))) > 0.2) continue;
+        const to = rng.range(0.34, 0.48), d = rng.range(0.34, 0.46), pausa = rng.range(0.08, 0.2), d0 = rng.range(0.36, 0.48);
+        const falso = t.x - side * rng.range(0.7, 1.05);
+        t.moves.push({ from: to + d + pausa + d0, to: to + d + pausa, x0: clamp(t.x + side * rng.range(0, 0.35), -2.2, 2.2), x1: falso, warn: 0 });
+        t.moves.push({ from: to + d, to, x0: falso, x1: t.x, warn: warnFor(c) });
+        add(t);
+      }
+      for (const x of fillSides(c, xg, gap, lv.fill * 0.75)) add(mk(c, walker(), x, { w, sc: c.sc + rng.range(-0.25, 0.4) }));
+      break;
+    }
+    case 'zigzag': {
+      // il naso sul telefono e i piedi dove capita
+      const n = lv.id >= 4 && rng.chance(0.55) ? 2 : 1;
+      const per = rng.range(1.35, 1.9), amp = lv.id < 4 ? rng.range(0.32, 0.5) : rng.range(0.42, 0.72), fase = rng.range(0, Math.PI * 2);
+      const x1 = blockX(0.28);
+      add(mk(c, 'telefono', x1, { w: w * 0.95, onda: { amp, per, fase, warn: warnFor(c) } }));
+      if (n === 2) add(mk(c, 'telefono', xg + (x1 > xg ? -1 : 1) * (gap / 2 + 0.3), { w: w * 0.95, sc: c.sc + 0.5, onda: { amp: amp * 0.9, per, fase: fase + Math.PI, warn: warnFor(c) } }));
+      for (const x of fillSides(c, xg, gap, lv.fill * 0.6)) add(mk(c, walker(), x, { w: w * 0.95, sc: c.sc + rng.range(-0.2, 0.5) }));
+      break;
+    }
+    case 'indietro': {
+      // indietreggia per farci stare tutta la Cupola, e non guarda chi ha dietro
+      const x1 = blockX(0.33);
+      const t = mk(c, 'fotografo', x1, { w: 0.7, spalle: true });
+      const from = clamp(x1 + (rng.chance(0.65) ? Math.sign(xg - x1) || 1 : rng.sign()) * rng.range(0.7, 1.15), -2.1, 2.1);
+      if (Math.abs(from - x1) > 0.45) addMove(c, t, from, rng.range(0.3, 0.45), rng.range(0.4, 0.6));
+      add(t);
+      // chi si fa fotografare sta in posa qualche passo più in là
+      add(mk(c, rng.pick(['cappellone', 'calzini', 'buste', 'gelato'] as Kind[]), x1 + rng.range(-0.3, 0.3), { w: 0, stop: 60, sc: c.sc + rng.range(2.2, 2.8), posa: true }));
+      for (const x of fillSides(c, xg, gap, lv.fill * 0.75)) add(mk(c, walker(), x, { w, sc: c.sc + rng.range(-0.3, 0.4) }));
+      break;
+    }
+    case 'catena': {
+      // amici a braccetto che cantano: ondeggiano tutti insieme da una parte all'altra, come un cancello
+      const n = lv.id >= 5 && rng.chance(0.5) ? 4 : 3;
+      const passo = 0.61, largo = n * passo;
+      let side = c.prev >= xg ? 1 : -1;
+      const sta = (q: number): boolean => Math.abs(xg + q * (gap / 2 + largo)) < LANE_HALF + 0.22;
+      if (!sta(side)) side = -side;
+      if (!sta(side)) return [];
+      const mid = xg + side * (gap / 2 + largo / 2);
+      const giu = clamp(mid - side * rng.range(0.85, 1.35), -LANE_HALF + largo / 2 - 0.1, LANE_HALF - largo / 2 + 0.1);
+      const to = rng.range(0.36, 0.5), d = rng.range(0.5, 0.65), warn = warnFor(c), pausa = rng.range(0.05, 0.2);
+      for (let i = 0; i < n; i++) {
+        const o = (i - (n - 1) / 2) * passo;
+        const t = mk(c, rng.pick(['calzini', 'zaino', 'cappellone', 'bastoncini', 'gelato'] as Kind[]), mid + o, { w: 1.05, group: 4, catena: i === 0 ? 1 : i === n - 1 ? -1 : 0, hw: 0.3 });
+        t.x = mid + o;
+        if (Math.abs(giu - mid) > 0.4) {
+          t.moves.push({ from: to + d * 2 + pausa, to: to + d + pausa, x0: mid + o, x1: giu + o, warn: 0 });
+          t.moves.push({ from: to + d, to, x0: giu + o, x1: mid + o, warn });
+        }
+        ts.push(t);
+      }
+      for (const x of fillSides(c, xg, gap, lv.fill * 0.5)) add(mk(c, walker(), x, { w: 1.05, sc: c.sc + rng.range(0, 0.4) }));
+      break;
+    }
+    case 'giravolta': {
+      // si gira a guardare indietro e lo zaino fa piazza pulita: bisogna lasciargli spazio
+      const largo = 0.3, need = gap / 2 + KIND_HALF.zaino + largo;
+      let side = c.prev >= xg ? 1 : -1;
+      if (Math.abs(xg + side * need) > LANE_HALF - 0.15) side = -side;
+      const t = mk(c, 'zaino', xg + side * need, { w: w * 0.9, giro: { from: rng.range(0.42, 0.56), to: rng.range(-0.42, -0.3), largo, warn: warnFor(c) } });
+      if (Math.abs(t.x - (xg + side * need)) > 0.05) return [];
+      add(t);
+      for (const x of fillSides(c, xg, gap, lv.fill * 0.8)) if (Math.abs(x - t.x) > 0.95) add(mk(c, walker(), x, { w, sc: c.sc + rng.range(-0.25, 0.4) }));
+      break;
+    }
+    case 'trappola': {
+      // due porte, e dietro un calciante che all'ultimo corre a tapparne una: di solito la più comoda
+      const lim = LANE_HALF - gap / 2;
+      let falsa = NaN;
+      for (let i = 0; i < 20 && Number.isNaN(falsa); i++) {
+        const x = clamp(c.prev + rng.range(-0.5, 0.5) * (1 + i * 0.15), -lim, lim);
+        if (Math.abs(x - xg) > gap + 0.7) falsa = x;
+      }
+      if (Number.isNaN(falsa)) return [];
+      for (const x of fillSides(c, xg, gap, 1, 0.31, 0.1)) {
+        if (Math.abs(x - falsa) < gap / 2 + 0.29) continue;
+        ts.push(mk(c, walker(), x, { w: 1.0 }));
+      }
+      const to = rng.range(0.3, 0.4);
+      const t = mk(c, 'calciante', falsa, { w: 0.35, sc: c.sc + rng.range(0.95, 1.2), chiude: true });
+      const da = clamp((xg + falsa) / 2, falsa - 1.25, falsa + 1.25);
+      t.moves.push({ from: to + rng.range(0.3, 0.38), to, x0: da, x1: t.x, warn: Math.max(0.5, lv.warn) });
+      ts.push(t);
       break;
     }
   }
@@ -678,7 +798,7 @@ export function generateCourse(seed: number): Course {
   for (const lv of LEVELS) {
     let t = nominalTimeAt(lv.from + lv.free);
     const tEnd = nominalTimeAt(lv.to - lv.tail);
-    let laundryAt = lv.laundry ? lerp(lv.from + lv.free, lv.to, rng.range(0.4, 0.75)) : Infinity;
+    let laundryAt = lv.laundry ? lerp(lv.from + lv.free, lv.to - lv.tail, rng.range(0.38, 0.72)) : Infinity;
     let last: Pattern | '' = '';
     while (t < tEnd) {
       const sc = sAtNominalTime(t);
