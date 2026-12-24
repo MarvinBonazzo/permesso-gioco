@@ -37,7 +37,12 @@ mm['strada'] = dict(pos=M['strada_p'], uv=M['strada_u'] * [1, -1], uv1=M['strada
 # i fianchi delle cornici dei pilastri li disegna già 'kim', larghi quanto il pilastro
 q = M['muri_p'][M['muri_t']]; nz = np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]); nz = np.abs(nz[:, 2]) / np.maximum(np.linalg.norm(nz, axis=1), 1e-9); x = np.abs(q[:, :, 0]); via = (nz > .9) & (x > 4.32).all(1) & (x < 4.92).all(1) & (q[:, :, 1] > 2.99).all(1) & (q[:, :, 1] < 3.285).all(1); print('cornici doppie tolte', int(via.sum()))
 mm['muri'] = dict(pos=M['muri_p'], uv=M['muri_u'] * [1, -1] + [0, 1], uv1=M['muri_l'], tri=M['muri_t'][~via])
-def pezzo(n, L, tri=None): return dict(pos=M[n + '_p'], nor=M[n + '_n'], uv=M[n + '_u'] * [1, -1] + [0, 1], col=np.sqrt(np.clip(L / SC, 0, 1)), tri=(M[n + '_t'] if tri is None else tri).astype(int))
+# travicelli 2 cm più corti dell'orlo della tettoia, e il muro cieco di Borgo San Jacopo appena dentro la sua casa: sullo stesso filo sfarfallavano
+POS = {n: M[n + '_p'].copy() for n in ('kit', 'kim', 'banco')}; p = POS['kit']; k = (np.abs(np.abs(p[:, 0]) - 3.14) < .002) & ((np.abs(p[:, 1] - 4.5) < .004) | (np.abs(p[:, 1] - 4.6) < .004)); p[k, 0] += .02 * np.sign(p[k, 0])
+# i fianchi ciechi di due case vicine sono lo stesso muro disegnato due volte: ognuno rientra di un dito nella sua casa
+p = POS['kim']; nn = M['kim_n']; t = M['kim_t']; alti = np.unique(t[(np.ptp(p[t], axis=1)[:, 1] > 8) & (np.abs(np.abs(nn[t][:, 0]).max(1) - 1) < .001)]); p[alti] -= nn[alti] * .015; print('fianchi', len(alti))
+j = (np.abs(p[:, 0] - 13.23) < .003) & (M['kim_n'][:, 0] > .9); p[j, 0] -= .025; print('travicelli', k.sum(), 'muro cieco', j.sum())
+def pezzo(n, L, tri=None): return dict(pos=POS[n], nor=M[n + '_n'], uv=M[n + '_u'] * [1, -1] + [0, 1], col=np.sqrt(np.clip(L / SC, 0, 1)), tri=(M[n + '_t'] if tri is None else tri).astype(int))
 def dentro(n, zona, z, m=.004): x0, y0, x1, y1 = z[zona]; u = M[n + '_u']; return (u[:, 0] > x0 / LA - m) & (u[:, 0] < x1 / LA + m) & (u[:, 1] > y0 - m) & (u[:, 1] < y1 + m)
 K = chiaro(liscia('kit', LV['kit'].astype(np.float32))); x, y, w, h = BT['zone']['lume']; u = M['kit_u']; acceso = (u[:, 0] > x / LA) & (u[:, 0] < (x + w) / LA) & (1 - u[:, 1] > y / LA) & (1 - u[:, 1] < (y + h) / LA); K[acceso] = SC * .98 * np.array([1, .80, .48]); print('vetri accesi', int(acceso.sum()) // 4); mm['kit'] = pezzo('kit', K)
 KI = chiaro(liscia('kim', LV['kim'].astype(np.float32))); b0, b1 = D['busto']; KI[b0:b1] = np.maximum(KI[b0:b1], .55) * 1.25; mm['kim'] = pezzo('kim', KI); mm['banco'] = pezzo('banco', chiaro(LV['banco']) * 1.15)

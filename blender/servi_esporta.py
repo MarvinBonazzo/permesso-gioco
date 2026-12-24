@@ -28,7 +28,9 @@ q = kp[kt]; grandi = np.ptp(q, axis=1).max(1) > 5; via = (np.abs(q[:, :, 2] - 62
 for b in (-91., -183.):
     via |= (np.abs(q[:, :, 2] - b) < .02).all(1) & (q[:, :, 1] > 7.9).all(1) & (np.abs(q[:, :, 0]) > 4.7).all(1) & grandi
     via |= (np.abs(np.abs(q[:, :, 0]) - 4.75) < .02).all(1) & (q[:, :, 2] < b + .02).all(1) & (q[:, :, 2] > b - 9.02).all(1) & grandi
-    m = (np.abs(np.abs(kp[:, 0]) - 5.05) < .01) & (kp[:, 1] < .13) & (np.abs(kp[:, 2] - b) < .01); kp = kp.copy(); kp[m, 0] = np.sign(kp[m, 0]) * 4.75
+    for z, v in ((b, .012), (b + 7, -.012)):      # le testate dei marciapiedi non entrano nelle case, e stanno un dito davanti ai loro zoccoli
+        m = (np.abs(np.abs(kp[:, 0]) - 5.05) < .01) & (kp[:, 1] < .13) & (np.abs(kp[:, 2] - z) < .01); kp = kp.copy(); kp[m, 0] = np.sign(kp[m, 0]) * 4.75
+        m = (np.abs(kp[:, 0]) < 4.76) & (np.abs(kp[:, 0]) > 2.6) & (kp[:, 1] < .13) & (np.abs(kp[:, 2] - z) < .01); kp[m, 2] += v; print('testate', z, int(m.sum()))
 print('muri doppi tolti', int(via.sum())); kt = kt[~via]
 x0, y0, x1, y1 = json.load(open(TEX + '/kit.json'))['fianco']; kc = kc.copy(); ap, au, ac, at = [], [], [], []
 for z in (-84., -176.):
