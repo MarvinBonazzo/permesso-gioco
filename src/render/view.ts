@@ -128,7 +128,10 @@ export class GameView {
   private cloths: Cloth[] = [];
   private pose = new Pose();
   private heroPh = 0;
-  private brake = 0;
+  /** velocità di lato lisciata: serve solo a inclinare il corpo, e a ogni tremolio del dito quella vera salta */
+  private vxLiscia = 0;
+  /** a che distanza dalla mezzeria è disegnato il protagonista */
+  heroX = 0;
   private bump = -1;
   private bumpSide = 1;
   private palDirty = true;
@@ -230,7 +233,7 @@ export class GameView {
     this.mode = 'run';
     this.modeT = 0;
     this.bump = -1;
-    this.brake = 0;
+    this.vxLiscia = 0;
     this.censor.hide();
     this.fx.clear();
   }
@@ -416,6 +419,7 @@ export class GameView {
     const run = this.mode === 'run' || this.mode === 'title';
     const s = run ? sim.s + sim.v * lag : sim.s;
     const x = run ? clamp(sim.x + sim.vx * lag, -2.3, 2.3) : sim.x;
+    this.heroX = x;
     const f = frameAt(s, this.frame);
     const w = toWorld(f, x);
     this.hero.set(w.x, 0, w.z);
@@ -801,27 +805,23 @@ export class GameView {
       yaw += dy * gira;
       if (T < 0.62) {
         this.heroPh += dt * 13 * (1 - T);
-        heroPose(p, this.heroRest, { ph: this.heroPh, t: time, lost, brake: 0, vx: 0, bump: -1, bumpSide: 1 });
+        heroPose(p, this.heroRest, { ph: this.heroPh, t: time, lost, vx: 0, bump: -1, bumpSide: 1 });
       } else eatPose(p, this.heroRest, T - 0.35, lost);
     } else if (this.mode === 'title') {
       yaw += Math.PI;
       idle(p, time);
       waitPose(p, this.heroRest, time);
     } else {
-      const go = (v: number, on: boolean, k: number): number => v + ((on ? 1 : 0) - v) * Math.min(1, dt * k);
-      this.brake = go(this.brake, sim.brake > 0, 20);
+      this.vxLiscia += (sim.vx - this.vxLiscia) * (1 - Math.exp(-dt * 11));
       const stride = lost >= IN_MUTANDE ? 1.35 : 2.25;
       const before = this.heroPh;
-      this.heroPh += ((sim.v * dt * Math.PI * 2) / stride) * (1 - this.brake * 0.6);
+      this.heroPh += (sim.v * dt * Math.PI * 2) / stride;
       if (Math.floor(before / Math.PI + 0.5) !== Math.floor(this.heroPh / Math.PI + 0.5)) {
         this.onStep?.(Math.floor(this.heroPh / Math.PI + 0.5) & 1, lost >= 4);
-        if (sim.brake > 0) {
-          this.fx.emit(FX.puff, this.hero.x, 0.08, this.hero.z, { life: 0.45, s: 0.14, ds: 0.7, vy: 0.5, color: 0xe8dcc6 });
-        }
       }
       if (this.bump >= 0) this.bump += dt;
       heroPose(p, this.heroRest, {
-        ph: this.heroPh, t: time, lost, brake: this.brake, vx: sim.vx, bump: this.bump, bumpSide: this.bumpSide,
+        ph: this.heroPh, t: time, lost, vx: this.vxLiscia, bump: this.bump, bumpSide: this.bumpSide,
       });
     }
     solve(p, this.heroRest, this.hero.x, 0, this.hero.z, yaw, 1, this.store.data, this.store.rowOffset(HERO));
@@ -829,7 +829,7 @@ export class GameView {
     this.headTop.set(p3.x, p3.y, p3.z);
     const sun = this.sunFor(this.heroA, f.world, this.hero.x, this.hero.z, dt || 1);
     // durante la protezione il personaggio lampeggia
-    const blink = this.mode === 'run' && sim.protect > 0 && sim.protect < PLAYER.protect - 0.12 ? 0.16 + 0.16 * Math.sin(time * 38) : 0;
+    const blink = this.mode === 'run' && sim.protect > 0 && sim.protect < PLAYER.protect - 0.12 ? 0.12 + 0.12 * Math.sin(time * 20) : 0;
     this.heroBody.push(HERO, sun, blink);
     const ha = (g: Garment): boolean => this.cloths.some((c) => c.g === g && c.mode === 'worn');
     // quello che sta sotto a un altro vestito non si disegna

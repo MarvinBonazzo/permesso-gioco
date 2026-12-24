@@ -63,7 +63,7 @@ export async function vaiASbattere(page: Page): Promise<void> {
           const q = t.s - sim.s;
           if (q > 0 && q < d) { d = q; x = t.x; }
         }
-        return { target: x, dir: 0, brake: false };
+        return { target: x, dir: 0 };
       },
     };
   });

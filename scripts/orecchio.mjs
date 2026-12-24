@@ -31,7 +31,7 @@ await Promise.all(Object.entries(SCENE).map(async ([sc, o]) => {
     sp.onaudioprocess = (e) => pezzi.push(new Float32Array(e.inputBuffer.getChannelData(0)));
     const t0 = c.currentTime, note = [];
     g.start(o.level || undefined, 77);
-    g.bot = o.kamikaze ? { think: (sim) => { let b = null, d = 1e9; for (const t of sim.tourists) { const q = t.s - sim.s; if (q > 0 && q < d) { d = q; b = t.x; } } return { target: b, dir: 0, brake: false }; } } : g.makeBot('perfetto', g.course, 77);
+    g.bot = o.kamikaze ? { think: (sim) => { let b = null, d = 1e9; for (const t of sim.tourists) { const q = t.s - sim.s; if (q > 0 && q < d) { d = q; b = t.x; } } return { target: b, dir: 0 }; } } : g.makeBot('perfetto', g.course, 77);
     let prima = '';
     const vedi = setInterval(() => { const s = `${g.state} L${g.sim.level.id} v${g.sim.worn}`; if (s !== prima) { note.push([+(c.currentTime - t0).toFixed(2), s]); prima = s; } }, 30);
     await new Promise((ok) => setTimeout(ok, o.sec * 1000));

@@ -17,10 +17,9 @@ export interface Input {
   target: number | null;
   /** tastiera: -1, 0, 1 */
   dir: number;
-  brake: boolean;
 }
 export function emptyInput(): Input {
-  return { target: null, dir: 0, brake: false };
+  return { target: null, dir: 0 };
 }
 
 export interface Tourist {
@@ -45,7 +44,6 @@ export type SimEvent =
   | { type: 'pass'; tourist: Tourist }
   | { type: 'laundry'; garment: Garment | null; item: LaundryState }
   | { type: 'laundryMiss'; item: LaundryState }
-  | { type: 'brake' }
   | { type: 'lost'; tourist: Tourist }
   | { type: 'won' };
 
@@ -78,8 +76,6 @@ export class Sim {
   worn: number = GARMENTS.length;
   protect = 0;
   stumble = 0;
-  brake = 0;
-  brakeCd = 0;
   streak = 0;
   bestStreak = 0;
   nears = 0;
@@ -147,24 +143,13 @@ export class Sim {
     }
     this.t += dt;
 
-    // --- azioni
     this.protect = Math.max(0, this.protect - dt);
     this.stumble = Math.max(0, this.stumble - dt);
-    if (this.brake > 0) {
-      this.brake = Math.max(0, this.brake - dt);
-      if (this.brake === 0) this.brakeCd = PLAYER.brakeCd;
-    } else this.brakeCd = Math.max(0, this.brakeCd - dt);
-
-    if (inp.brake && this.brake <= 0 && this.brakeCd <= 0) {
-      this.brake = PLAYER.brakeTime;
-      this.events.push({ type: 'brake' });
-    }
 
     // --- avanzamento
     let want = speedAt(this.s);
-    if (this.brake > 0) want *= PLAYER.brakeMul;
     if (this.stumble > 0) want *= 0.55;
-    const rate = this.brake > 0 || this.stumble > 0 ? 40 : 14;
+    const rate = this.stumble > 0 ? 40 : 14;
     this.v += clamp(want - this.v, -rate * dt, rate * dt);
     this.s += this.v * dt;
 

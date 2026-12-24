@@ -14,9 +14,6 @@ export const PLAYER = {
   latMax: 4.8,
   /** accelerazione laterale da tastiera (m/s²) */
   latAcc: 46,
-  brakeTime: 0.5,
-  brakeMul: 0.42,
-  brakeCd: 1.5,
   protect: 1.2,
   nearMiss: 0.15,
 } as const;

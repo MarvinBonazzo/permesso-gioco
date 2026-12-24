@@ -156,7 +156,6 @@ export class HumanBot implements Bot {
     const k = this.skill;
     this.look(sim);
     const inp = this.inp;
-    inp.brake = false;
     if (sim.t >= this.nextLapse) {
       this.lapseUntil = sim.t + k.lapseTime * this.rng.range(0.6, 1.4);
       this.nextLapse = sim.t + k.lapseEvery * this.rng.range(0.5, 1.5);

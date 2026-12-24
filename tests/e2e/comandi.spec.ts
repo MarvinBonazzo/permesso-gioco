@@ -25,18 +25,16 @@ test('tastiera e mouse', async ({ page, isMobile, hasTouch }) => {
   await page.keyboard.up('ArrowLeft');
   expect(await x(page)).toBeLessThan(b - 0.8);
 
-  // clic, Spazio e W non fanno niente: né scatti né mosse per farsi più stretti
+  // clic, Spazio, W e S non fanno niente: né scatti, né freno, né mosse per farsi più stretti
   await page.waitForTimeout(250);
   const prima = await passo(page);
   await page.mouse.click(640, 500);
-  for (const k of ['Space', 'w', 'ArrowUp']) await page.keyboard.press(k);
+  for (const k of ['Space', 'w', 'ArrowUp', 's', 'ArrowDown']) await page.keyboard.press(k);
   await page.waitForTimeout(200);
   const dopo = await passo(page);
   // il passo cresce piano da solo lungo il livello: uno scatto si vedrebbe
   expect(Math.abs(dopo.v - prima.v)).toBeLessThan(0.15);
   expect(dopo.x).toBeCloseTo(prima.x, 2);
-  await page.keyboard.press('ArrowDown');
-  await page.waitForFunction(() => window.permesso.sim.brake > 0, null, { timeout: 400 });
 
   await page.mouse.move(640, 500);
   await page.mouse.down();
@@ -85,18 +83,17 @@ test('un dito solo', async ({ page, hasTouch, browserName }) => {
     for (let i = 1; i <= 6; i++) { await dito('muovi', 200, 600 + verso * i * 22); await page.waitForTimeout(12); }
     await dito('su', 200, 600 + verso * 132);
   };
-  // un tocco o una strisciata in su non fanno niente
+  // un tocco o una strisciata in su o in giù non fanno niente
   await page.waitForTimeout(450);
   const prima = await passo(page);
   await page.touchscreen.tap(200, 640);
   await striscio(-1);
+  await striscio(1);
   await page.waitForTimeout(150);
   const dopo = await passo(page);
   // il passo cresce piano da solo lungo il livello: uno scatto si vedrebbe
   expect(Math.abs(dopo.v - prima.v)).toBeLessThan(0.15);
   expect(dopo.x).toBeCloseTo(prima.x, 2);
-  await striscio(1);
-  await page.waitForFunction(() => window.permesso.sim.brake > 0, null, { timeout: 500 });
 
   // niente scorrimento, zoom o selezione
   const fermo = await page.evaluate(() => ({ y: scrollY, alta: document.documentElement.scrollHeight <= innerHeight + 1, tocco: getComputedStyle(document.getElementById('gioco')!).touchAction, zoom: visualViewport?.scale ?? 1 }));

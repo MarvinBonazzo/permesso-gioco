@@ -439,8 +439,6 @@ export interface HeroPoseInput {
   t: number;
   /** vestiti persi: 0..6 */
   lost: number;
-  /** 0..1 */
-  brake: number;
   vx: number;
   /** secondi dall'ultimo urto, o -1 */
   bump: number;
@@ -455,29 +453,18 @@ export function heroPose(p: Pose, rest: Rest, i: HeroPoseInput): void {
   const g: Gait = { ...RUN };
   // la camminata è sempre la stessa, anche a petto nudo; cambia solo quando restano le mutande
   if (n >= IN_MUTANDE) { g.pinch = 0.2; g.amp = 0.66; g.knee = 1.35; g.tip = 0.28; g.sway = 0.17; g.lean = 0.2; g.hop = 0.1; }
-  g.amp *= 1 - i.brake * 0.5;
-  g.lean -= i.brake * 0.42;
   gait(p, i.ph, g);
 
   if (n >= IN_MUTANDE) {
-    // le mani dietro, a coprirsi il sedere: busto e fianchi si muovono insieme, così restano dove devono anche se frena
-    const f = (a: number, b: number): number => a + (b - a) * i.brake;
+    // le mani dietro, a coprirsi il sedere: busto e fianchi si muovono insieme, così restano dove devono
     p.rot(B.spine, g.lean * 0.5 + 0.2).rot(B.chest, g.lean * 0.4);
     for (const [k, arm, fore, hand] of [[1, B.armL, B.foreL, B.handL], [-1, B.armR, B.foreR, B.handR]] as const) {
-      p.rot(arm, f(0.477, 0.453), k * f(-0.028, 0.18), k * f(0.255, 0.361)).rot(fore, f(-0.389, 0.242), k * f(0.309, 0.175), k * f(-1.12, -1.136));
-      p.scale(arm, 1, f(1.3, 1.27), 1).scale(fore, 1, f(1.555, 1.43), 1).scale(hand, 1.55, 0.72, 0.9);
+      p.rot(arm, 0.477, k * -0.028, k * 0.255).rot(fore, -0.389, k * 0.309, k * -1.12);
+      p.scale(arm, 1, 1.3, 1).scale(fore, 1, 1.555, 1).scale(hand, 1.55, 0.72, 0.9);
     }
     p.add(B.head, -0.05, sin(i.t * 6.5) * 0.5, 0);
   }
 
-  if (i.brake > 0) {
-    const w = sin(i.t * 34) * 0.35;
-    tmp.copy(p);
-    tmp.rot(B.armL, -1.5 + w, 0, 0.9).rot(B.armR, -1.5 - w, 0, -0.9).rot(B.foreL, -0.4).rot(B.foreR, -0.4);
-    tmp.rot(B.legL, -0.75).rot(B.shinL, 0.15).rot(B.footL, 0.25);
-    tmp.rot(B.legR, -0.45).rot(B.shinR, 0.2).rot(B.footR, 0);
-    p.blendBones(tmp, i.brake, n < IN_MUTANDE ? [5, 6, 8, 9, 11, 12, 13, 14, 15, 16] : [11, 12, 13, 14, 15, 16]);
-  }
   const lean = Math.max(-0.34, Math.min(0.34, i.vx * 0.075));
   p.add(B.root, 0, -lean * 0.9, -lean);
   p.add(B.head, 0, 0, lean * 0.6);
@@ -498,7 +485,7 @@ export function heroPose(p: Pose, rest: Rest, i: HeroPoseInput): void {
   } else if (n >= 3) {
     p.scale(B.mouth, 0.9, 1.6 + 0.5 * sin(i.t * 7), 1);
   }
-  ground(p, rest, g.hop * sin(i.ph) ** 2 * (1 - i.brake));
+  ground(p, rest, g.hop * sin(i.ph) ** 2);
 }
 
 /** Impietrito: braccia rigide, occhi sbarrati, un tremito. t = secondi dall'inizio della scena. */

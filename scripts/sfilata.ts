@@ -65,8 +65,8 @@ const cam = new THREE.PerspectiveCamera(30, 1, 0.1, 200);
     const base = { kind: tipo, chi: speciale, ph, t, still: 0, gawk: 0, eyes: 0, shoulders: 0, feet: 0, vx: 0, sweep: 0, sweepSide: 1, bump: -1, seed };
     switch (f.posa ?? 'cammina') {
       case 'attesa': A.waitPose(pose, rest, t); break;
-      case 'corsa': A.heroPose(pose, rest, { ph, t, lost: 6 - vestiti, brake: 0, vx: 0, bump: -1, bumpSide: 1 }); break;
-      case 'urto': A.heroPose(pose, rest, { ph, t, lost: 6 - vestiti, brake: 0, vx: 0, bump: t, bumpSide: 1 }); break;
+      case 'corsa': A.heroPose(pose, rest, { ph, t, lost: 6 - vestiti, vx: 0, bump: -1, bumpSide: 1 }); break;
+      case 'urto': A.heroPose(pose, rest, { ph, t, lost: 6 - vestiti, vx: 0, bump: t, bumpSide: 1 }); break;
       case 'gelo': A.frozenPose(pose, rest, t); break;
       case 'mangia': A.eatPose(pose, rest, t, 6 - vestiti); break;
       case 'ride': A.laughPose(pose, rest, t, (seed % 6) as A.LaughStyle, seed); break;

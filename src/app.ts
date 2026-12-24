@@ -468,10 +468,6 @@ export class App {
         this.say(e.garment ? TESTI.panni : TESTI.panniPieni, 1.4);
         break;
       }
-      case 'brake':
-        this.audio.brake();
-        if (!this.ui.talking && Math.random() < 0.35) this.say(TESTI.freno, 1);
-        break;
       case 'lost': this.lose(); break;
       case 'won': this.win(); break;
       default: break;
@@ -640,7 +636,7 @@ export class App {
     this.cam.intro = ease(this.intro);
     this.cam.alTraguardo = !duomo || s > SWAP_S;
     this.inquadra(real);
-    this.cam.update(real, view.hero.x, view.hero.z, cameraYaw(s), sim.x);
+    this.cam.update(real, view.hero.x, view.hero.z, cameraYaw(s), view.heroX);
     if (duomo && s > SWAP_S && s < 312) this.cam.verone();
     this.ui.flash(view.flash * 0.3);
 

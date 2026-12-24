@@ -102,7 +102,6 @@ export const TESTI = {
     'Un sono un monumento!', 'La foto dopo!', 'La mappa l’è a rovescio!', 'Icché gli guardano?', 'Dianzi ’un c’era nessuno!',
     'Fate largo, su!', 'Gambe, aiutatemi!', 'Ho fame, levatevi!', 'Lasciate ogni selfie, voi ch’entrate!', 'Per me si va a i’ lampredotto!', 'Son di Firenze, io: ci abito!', 'Un ho mica tempo da perdere!',
   ],
-  freno: ['Bono bono bono!', 'Fermo lì!', 'Piano!'],
   dietrofront: ['Gl’è di là! Oh che grullo!'],
   /** passa davanti al banchino correndo dalla parte sbagliata */
   odorino: ['Che odorino… mah, tiriam via!'],
@@ -136,8 +135,8 @@ export const TESTI = {
   allenamentoFatto: 'Pezzo passato!',
   chiuso: 'Ci devi prima arrivare',
 
-  comandiPc: ['Trascina col mouse, frecce o A / D: di lato', 'S: freno'],
-  comandiTel: ['Trascina il dito: di lato', 'Dito in giù: freno'],
+  comandiPc: ['Trascina col mouse, oppure frecce o A / D'],
+  comandiTel: ['Tieni giù il dito e trascinalo di lato'],
 
   schermoIntero: 'Schermo intero: Condividi, poi “Aggiungi alla schermata Home”',
 
