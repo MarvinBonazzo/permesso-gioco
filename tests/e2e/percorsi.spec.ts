@@ -107,7 +107,7 @@ test('chi aveva già battuto l’ultimo percorso trova la botola aprendo il gioc
 test('più vestiti restano, più grande è la festa', async ({ page }) => {
   await giaArrivato(page);
   await apri(page);
-  const visti: { grido: string; particelle: number; raggi: boolean }[] = [];
+  const visti: { grido: string; particelle: number; raggi: boolean; vestiti: number; visibile: boolean }[] = [];
   for (const addosso of [6, 4, 1]) {
     await page.waitForFunction(() => window.permesso.city.ready('lungarno'), null, { timeout: 40_000 });
     visti.push(await page.evaluate((addosso) => {
@@ -122,11 +122,11 @@ test('più vestiti restano, più grande è la festa', async ({ page }) => {
       g.controls.poll = poll;
       let volate = 0; // coriandoli e scintille in aria, sommati per tutta la festa
       for (let i = 0; i < 150; i++) { g.tick(1 / 60, false); volate += g.view.fx.vive; }
+      // si guarda qui dentro, a festa in corso: con un vestito solo dura meno di tre secondi, poi arriva la scheda
       const f = document.querySelector('.festa')!;
-      return { grido: f.querySelector('h1')!.textContent!, particelle: volate, raggi: getComputedStyle(f.querySelector('.raggi')!).display !== 'none' };
+      return { visibile: getComputedStyle(f).visibility === 'visible' && getComputedStyle(f).display !== 'none', vestiti: f.querySelectorAll('.vestiti i:not(.via)').length, grido: f.querySelector('h1')!.textContent!, particelle: volate, raggi: getComputedStyle(f.querySelector('.raggi')!).display !== 'none' };
     }, addosso));
-    await expect(page.locator('.festa')).toBeVisible();
-    expect(await page.locator('.festa .vestiti i:not(.via)').count()).toBe(addosso);
+    expect(visti.at(-1)).toMatchObject({ visibile: true, vestiti: addosso });
   }
   expect(visti.map((v) => v.grido)).toEqual(['Imprendibile!', 'Bravo davvero!', 'Per un soffio!']);
   expect(visti.map((v) => v.raggi)).toEqual([true, false, false]);

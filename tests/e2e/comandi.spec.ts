@@ -2,6 +2,11 @@ import { apri, expect, test } from './base';
 
 const x = (page: any): Promise<number> => page.evaluate(() => window.permesso.sim.x as number);
 const passo = (page: any): Promise<{ v: number; x: number }> => page.evaluate(() => ({ v: window.permesso.sim.v, x: window.permesso.sim.x }));
+/** aspetta che nel gioco passino tanti secondi: su un computer sotto sforzo l'orologio di casa va più svelto della partita */
+const gioca = async (page: any, secondi: number): Promise<void> => {
+  const t = await page.evaluate(() => window.permesso.sim.t as number);
+  await page.waitForFunction((fino: number) => window.permesso.sim.t >= fino, t + secondi, { timeout: 20_000 });
+};
 /** pista libera: niente turisti, così si provano solo i comandi */
 const libera = (page: any): Promise<void> => page.evaluate(() => {
   const g = window.permesso, passo = g.sim.step.bind(g.sim);
@@ -16,12 +21,12 @@ test('tastiera e mouse', async ({ page, isMobile, hasTouch }) => {
   await page.waitForTimeout(500);
   const a = await x(page);
   await page.keyboard.down('d');
-  await page.waitForTimeout(300);
+  await gioca(page, 0.3);
   await page.keyboard.up('d');
   const b = await x(page);
   expect(b).toBeGreaterThan(a + 0.5);
   await page.keyboard.down('ArrowLeft');
-  await page.waitForTimeout(450);
+  await gioca(page, 0.45);
   await page.keyboard.up('ArrowLeft');
   expect(await x(page)).toBeLessThan(b - 0.8);
 
@@ -40,7 +45,7 @@ test('tastiera e mouse', async ({ page, isMobile, hasTouch }) => {
   await page.mouse.down();
   const m = await x(page);
   await page.mouse.move(760, 500, { steps: 6 });
-  await page.waitForTimeout(350);
+  await gioca(page, 0.35);
   const n = await x(page);
   await page.mouse.up();
   expect(n).toBeGreaterThan(m + 0.4);
@@ -70,11 +75,11 @@ test('un dito solo', async ({ page, hasTouch, browserName }) => {
   const a = await x(page);
   await dito('giu', 180, 700);
   for (let i = 1; i <= 8; i++) { await dito('muovi', 180 + i * 10, 700); await page.waitForTimeout(16); }
-  await page.waitForTimeout(260);
+  await gioca(page, 0.26);
   const b = await x(page);
   expect(b, 'il personaggio segue il dito').toBeGreaterThan(a + 0.4);
   for (let i = 1; i <= 8; i++) { await dito('muovi', 260 - i * 16, 700); await page.waitForTimeout(16); }
-  await page.waitForTimeout(300);
+  await gioca(page, 0.3);
   expect(await x(page)).toBeLessThan(b - 0.5);
   await dito('su', 132, 700);
 
