@@ -58,6 +58,7 @@ const jobs = views.split(',').map(async (vn) => {
         if (sc.startsWith('perso')) {
           const at = /^perso([\d.]+)?/.exec(sc)[1], dove = +(/@(\d+)/.exec(sc)?.[1] ?? 130);
           run(() => g.sim.s >= dove);
+          if (/@/.test(sc)) g.sim.worn = 1; // si perde al primo urto, cioè lì e non sei urti più avanti
           g.bot = { think: (sim) => { let b = null, d = 1e9; for (const t of sim.tourists) { const q = t.s - sim.s; if (q > 0 && q < d) { d = q; b = t.x; } } return { target: b, dir: 0, brake: false }; } };
           run(() => g.state === 'lost');
           const T = at ? +at : 2.6;
