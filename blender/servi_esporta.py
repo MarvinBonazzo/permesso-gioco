@@ -23,6 +23,13 @@ for k in GEO['nomi']:
 mm['strada'] = dict(pos=M['strada_p'], uv=M['strada_u'] * [1, -1], uv1=M['strada_l'], tri=M['strada_t'])
 kc = np.load(COT + '/servi_kit.npy'); kp, kn, ku, kt = (M['kit_' + c] for c in 'pnut')
 # alle due traverse il fianco dei palazzi arriva fino a terra: si vede quando la camera si gira indietro (sconfitta). Sta sempre in ombra
+# dove due case si toccano ad angolo, il fianco dell'una sta sullo stesso piano della facciata dell'altra: disegnati insieme sfarfallano. Resta la facciata
+q = kp[kt]; grandi = np.ptp(q, axis=1).max(1) > 5; via = (np.abs(q[:, :, 2] - 62) < .02).all(1) & (q[:, :, 1] > 7.9).all(1) & grandi
+for b in (-91., -183.):
+    via |= (np.abs(q[:, :, 2] - b) < .02).all(1) & (q[:, :, 1] > 7.9).all(1) & (np.abs(q[:, :, 0]) > 4.7).all(1) & grandi
+    via |= (np.abs(np.abs(q[:, :, 0]) - 4.75) < .02).all(1) & (q[:, :, 2] < b + .02).all(1) & (q[:, :, 2] > b - 9.02).all(1) & grandi
+    m = (np.abs(np.abs(kp[:, 0]) - 5.05) < .01) & (kp[:, 1] < .13) & (np.abs(kp[:, 2] - b) < .01); kp = kp.copy(); kp[m, 0] = np.sign(kp[m, 0]) * 4.75
+print('muri doppi tolti', int(via.sum())); kt = kt[~via]
 x0, y0, x1, y1 = json.load(open(TEX + '/kit.json'))['fianco']; kc = kc.copy(); ap, au, ac, at = [], [], [], []
 for z in (-84., -176.):
     for i in np.where((np.abs(kp[:, 2] - z) < .02) & (np.abs(kp[:, 0]) > 4.7) & (np.abs(kp[:, 0]) < 13.8) & (kp[:, 1] > 7.9) & (ku[:, 0] < .5) & (ku[:, 0] > .25))[0]: kc[i] = np.array([.52, .6, .74]) * (.8 if abs(kp[i, 0]) < 5 else 1.05)

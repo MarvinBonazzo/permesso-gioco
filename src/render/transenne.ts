@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { LANE_HALF } from '../game/levels';
 import { COMUNI } from './cityMat';
+import { CURVA_GLSL } from './curva';
 import { EAST_Z, frameAt, toWorld, UTURN, UTURN_END, WEST_Z } from './path';
 import type { LightRig } from './charMaterial';
 
@@ -320,13 +321,12 @@ export const matTransenne = (map: THREE.Texture, uFolla: Folla): THREE.ShaderMat
       gl_Position = aPerno.w > 0.5 && distance(cameraPosition, w.xyz) > 46.0 ? vec4(0.0, 0.0, 2.0, 1.0) : projectionMatrix * viewMatrix * w;
     }`,
   fragmentShader: /* glsl */ `
+    ${CURVA_GLSL}
     uniform sampler2D map; uniform vec3 uFog; uniform float uFogK; varying vec3 vW; varying vec2 vUv; varying vec3 vL;
     void main(){
       vec3 c = texture2D(map, vUv).rgb * vL;
       c = mix(c, uFog, 1.0 - exp(-max(distance(cameraPosition, vW) - 14.0, 0.0) * uFogK));
-      gl_FragColor = vec4(c, 1.0);
-      #include <tonemapping_fragment>
-      #include <colorspace_fragment>
+      SCHERMO(c);
     }`,
 });
 export const matOmbraTransenne = (uFolla: Folla, uS: Vista): THREE.ShaderMaterial => new THREE.ShaderMaterial({

@@ -3,6 +3,7 @@
  * i colori in un'altra: così un'intera comitiva costa una sola draw call per tipo.
  */
 import * as THREE from 'three';
+import { CURVA, CURVA_GLSL } from './curva';
 import { NB } from './rig';
 
 export const MAX_ROWS = 96;
@@ -112,12 +113,14 @@ void main(){
   int slot = int(uv.x + 0.5);
   vSlot = float(slot);
   vPal = texelFetch(palTex, ivec2(slot, row), 0);
+  if (slot > 15) vPal.rgb = pow(vPal.rgb, vec3(0.4545)); // i colori accesi vanno dritti sullo schermo
   vPal2 = texelFetch(palTex, ivec2(slot == 1 ? 2 : slot == 3 ? 14 : slot, row), 0).rgb;
   gl_Position = altrui() ? vec4(0.0, 0.0, 2.0, 1.0) : projectionMatrix * viewMatrix * vec4(P, 1.0);
 }
 `;
 
 const FRAG = /* glsl */ `
+${CURVA_GLSL}
 uniform vec3 sunDir, sunColor, skyColor, groundColor;
 uniform vec3 fogColor; uniform vec2 fogRange;
 varying vec3 vN; varying vec3 vW; varying vec3 vRest; varying vec4 vInst; varying float vAo;
@@ -161,7 +164,8 @@ void main(){
   vec3 sun = sunColor * lit * mix(1.0, ao, 0.45);
   vec3 col = base * (amb + sun);
   col += base * skin * vec3(0.5, 0.12, 0.05) * sunColor * 0.16 * smoothstep(-0.35, 0.1, ndl) * smoothstep(0.55, 0.0, ndl) * vInst.y;
-  float fr = pow(1.0 - max(dot(N, V), 0.0), 3.0);
+  float fr = 1.0 - max(dot(N, V), 0.0);
+  fr *= fr * fr;
   col += fr * skyColor * 0.22 * ao;
   vec3 H = normalize(V + sunDir);
   float gl = (vSlot > 7.5 && vSlot < 11.5) ? 1.0 : (vSlot > 3.5 && vSlot < 4.5 ? 0.35 : 0.08);
@@ -169,22 +173,20 @@ void main(){
   col += vInst.z * vec3(1.0, 0.97, 0.9) * (0.35 + 0.65 * max(dot(N, V), 0.0));
   float d = distance(cameraPosition, vW);
   col = mix(col, fogColor, smoothstep(fogRange.x, fogRange.y, d) * 0.85);
-  gl_FragColor = vec4(col, 1.0);
-  #include <tonemapping_fragment>
-  #include <colorspace_fragment>
-  if (vSlot > 15.5 && vSlot < 19.5) {
+  if (vSlot < 15.5) SCHERMO(col);
+  else if (vSlot < 19.5) {
     // colori accesi: saltano la curva da pellicola che li renderebbe pastello
-    vec3 c = pow(vPal.rgb, vec3(0.4545));
+    vec3 c = vPal.rgb;
     float luce = (0.6 + 0.34 * lit + 0.06 * N.y) * mix(1.0, ao, 0.7);
     if (vSlot > 16.5 && vSlot < 17.5) luce = max(luce, 0.9);
     c = c * luce + pow(max(dot(N, H), 0.0), 50.0) * 0.35 * vInst.y;
-    gl_FragColor.rgb = c + vInst.z * vec3(1.0, 0.97, 0.9) * 0.8;
-  } else if (vSlot > 19.5) {
+    gl_FragColor = vec4(c + vInst.z * vec3(1.0, 0.97, 0.9) * 0.8, 1.0);
+  } else {
     // panno: rosso pieno sia al sole sia all'ombra, coi bordi appena più chiari come la lana
-    vec3 c = pow(vPal.rgb, vec3(0.4545));
+    vec3 c = vPal.rgb;
     float luce = (0.6 + 0.32 * lit + 0.08 * N.y) * mix(0.35, 1.0, ao);
     c = c * luce + pow(1.0 - max(dot(N, V), 0.0), 2.5) * vec3(0.16, 0.035, 0.03) * (0.5 + 0.5 * lit);
-    gl_FragColor.rgb = c + vInst.z * vec3(1.0, 0.97, 0.9) * 0.8;
+    gl_FragColor = vec4(c + vInst.z * vec3(1.0, 0.97, 0.9) * 0.8, 1.0);
   }
 }
 `;
@@ -219,6 +221,7 @@ export class CharMaterials {
     this.uniforms = {
       boneTex: { value: store.tex },
       palTex: { value: store.palTex },
+      uCurva: CURVA,
       sunDir: { value: new THREE.Vector3(0.3, 0.8, 0.5).normalize() },
       sunColor: { value: new THREE.Color(2.2, 1.9, 1.5) },
       skyColor: { value: new THREE.Color(0.75, 0.85, 1.05) },

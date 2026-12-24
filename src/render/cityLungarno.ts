@@ -42,7 +42,9 @@ export async function creaLungarno(m: Magazzino, r: THREE.WebGLRenderer, cielo: 
   const mr = matRiva(riva, new THREE.Color(2.35, 2.15, 1.9));
   const mv = matFoto(pv, new THREE.Color(2.35, 2.12, 1.82), 0.04);
   fisso(g, new THREE.Mesh(geo.riva, mr));
-  fisso(g, new THREE.Mesh(geo.pv, mv));
+  const ponteVecchio = new THREE.Mesh(geo.pv, mv);
+  ponteVecchio.position.x = 0.3; // appena davanti alle case della riva: sullo stesso piano sfarfallavano
+  fisso(g, ponteVecchio);
   // il fondo del sottopasso quando via dei Servi non si disegna: buio, come un androne visto da fuori
   const androne = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 5.6).translate(0, 2.8, -11.6), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.028, 0.024, 0.02) }));
   fisso(g, androne);

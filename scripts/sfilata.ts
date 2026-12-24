@@ -1,6 +1,5 @@
 /** Passerella di prova: mette in posa i personaggi davanti a un fondo neutro. La usa scripts/sfilata.mjs. */
 import * as THREE from 'three';
-import '../src/render/look';
 import { greyCast } from '../src/render/assets';
 import { BoneStore, CharMaterials, CharMesh } from '../src/render/charMaterial';
 import { Pose, solve } from '../src/render/rig';
@@ -100,6 +99,21 @@ const cam = new THREE.PerspectiveCamera(30, 1, 0.1, 200);
   cam.lookAt(...q.a);
   cam.updateProjectionMatrix();
   r.render(scene, cam);
+};
+/** Quanti pixel sfarfallano: superfici sullo stesso piano, che cambiano spostando appena il piano vicino. */
+(window as unknown as { litigi: unknown }).litigi = (figure: Figura[], q: Quadro): number => {
+  (window as unknown as { sfila: (f: Figura[], q: Quadro) => void }).sfila(figure, q);
+  const gl = r.getContext(), foto = [0.1, 0.113, 0.129].map((n) => {
+    cam.near = n;
+    cam.updateProjectionMatrix();
+    r.render(scene, cam);
+    const b = new Uint8Array(q.w * q.h * 4);
+    gl.readPixels(0, 0, q.w, q.h, gl.RGBA, gl.UNSIGNED_BYTE, b);
+    return b;
+  });
+  let k = 0;
+  for (let i = 0; i < foto[0].length; i += 4) if ([1, 2].some((j) => Math.abs(foto[0][i] - foto[j][i]) + Math.abs(foto[0][i + 1] - foto[j][i + 1]) + Math.abs(foto[0][i + 2] - foto[j][i + 2]) > 24)) k++;
+  return k;
 };
 (window as unknown as { tipi: unknown }).tipi = KINDS;
 document.title = 'pronta';

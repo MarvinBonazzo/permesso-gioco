@@ -28,6 +28,11 @@ def da_vicino(lontano, vicino):          # la campata semplice prende la luce da
         ok = np.where(N @ n[i] > .6)[0]; ok = ok if len(ok) > 6 else np.arange(len(P)); d = ((P[ok] - p[i]) ** 2).sum(1); j = np.argsort(d)[:6]; w = 1 / (d[j] + .05); out[i] = (L[ok[j]] * w[:, None]).sum(0) / w.sum()
     return out
 for lato in 'ds': mm['log' + lato] = pezzo('log' + lato, LV['log' + lato], ZR); mm['lon' + lato] = pezzo('lon' + lato, da_vicino('lon' + lato, 'log' + lato), ZR)
+# il soffitto del portico finisce dove comincia la facciata: sovrapposti sfarfallano
+for k in ('logd', 'logs', 'lond', 'lons'): p = mm[k]['pos'] = mm[k]['pos'].copy(); m = (np.abs(np.abs(p[:, 0]) - 6.95) < .012) & (np.abs(p[:, 1] - 6.4) < .012); p[m, 0] = np.sign(p[m, 0]) * 7.0; print(k, 'soffitto', int(m.sum()))
+# gli spigoli di Palazzo Vecchio: ogni facciata ha lo spessore, che cadrebbe sullo stesso piano della facciata accanto
+pv = [p for p in D['facciate'] if p['k'] == 'pv']; assert len(pv) == 3
+for p, verso in ((pv[1], 1), (pv[2], -1)): p['O'] = (np.array(p['O']) + .03 * np.array(p['N']) + .03 * verso * np.array(p['U'])).tolist()
 scrivi_glb(OUT + '/modelli.glb', mm)
 json.dump(dict(scala=SC, terra=TERRA, S=D['S'], ingombri=D['ingombri'], campate=dict(n=D['NC'], z0=Z0, passo=D['PASSO']), tipi={k: dict(img=('lungarno' if k == 'uff' else 'uffizi') + '/f_' + D['tex'].get(k, k), muro=FAC[D['tex'].get(k, k)]['muro']) for k in usati},
      facciate=[dict(k=p['k'], O=[round(x, 3) for x in p['O']], U=p['U'], N=p['N'], s=[p['sx'], p['sy']], lm=[round(x, 6) for x in p['lm']], t=p['tinta']) for p in D['facciate']], sole=s1, sole2=s2), open(OUT + '/dati.json', 'w'), separators=(',', ':'))

@@ -475,7 +475,7 @@ const MODELLI: Record<Aspetto, (p: PrimBuilder, molla: Molla) => void> = {
     stinchi(p, S.skin, S.skin);
     for (const k of [-0.7, 0.5]) p.serpe(B.chest, S.top, [[0.165 + k * 0.03, 1.17, -0.06], [0.15 + k * 0.04, 1.12, 0.15], [0.01 + k * 0.05, 0.96, 0.218], [-0.14 + k * 0.03, 0.82 - k * 0.05, 0.2], [-0.215, 0.72 - k * 0.05, 0.06]], [0.04, 0.05, 0.05, 0.046, 0.036], 7, 2, [0, 0, 1]);
     molla(() => {
-      p.box(B.root, S.accC, [0, 0.1, 0], [0.6, 0.2, 0.52]).box(B.root, S.top, [0, 0.187, 0], [0.66, 0.026, 0.58]).box(B.root, S.top, [0, 0.013, 0], [0.66, 0.026, 0.58]);
+      p.box(B.root, S.accC, [0, 0.092, 0], [0.6, 0.18, 0.52]).box(B.root, S.top, [0, 0.187, 0], [0.66, 0.026, 0.58]).box(B.root, S.top, [0, 0.013, 0], [0.66, 0.026, 0.58]);
       // il cappello per le monete
       p.cyl(B.root, S.accA, [0.2, 0.012, 0.42], 0.13, 0.13, 0.012, 12).cyl(B.root, S.accA, [0.2, 0.06, 0.42], 0.075, 0.09, 0.1, 10);
     });

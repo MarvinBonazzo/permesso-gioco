@@ -4,7 +4,6 @@ import { generateCourse, usaPercorso, type Course } from './game/course';
 import { COURSE_LEN, GARMENTS, LEVELS, livello, PERCORSI, PERCORSO, percorsoDi, PUNTI, puntiPelo, TELEFONO, type PercorsoId } from './game/levels';
 import { Sim, STEP, type SimEvent, type SimOptions } from './game/sim';
 import { makeBot, type Bot, type BotKind } from './game/bots';
-import './render/look';
 import { GameView } from './render/view';
 import { GameCamera } from './render/camera';
 import { cameraYaw, mondoDi, SWAP_S, UTURN, UTURN_END, type WorldId } from './render/path';

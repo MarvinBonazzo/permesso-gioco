@@ -19,7 +19,8 @@ export function scarto(roadX: number): number {
 }
 
 export class GameCamera {
-  readonly cam = new THREE.PerspectiveCamera(60, 1, 0.1, 1200);
+  /** il piano vicino è lontano quanto si può: più è vicino, meno la profondità distingue due muri laggiù in fondo, e sfarfallano */
+  readonly cam = new THREE.PerspectiveCamera(60, 1, 0.4, 1200);
   /** per provare altre inquadrature dai test */
   readonly vista = VISTA;
   private aspect = 1;

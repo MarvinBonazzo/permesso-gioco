@@ -1,6 +1,7 @@
 /** L'Arno: un piano con onde leggere che specchia l'altra riva, Ponte Vecchio e il cielo. */
 import * as THREE from 'three';
 import { COMUNI } from './cityMat';
+import { CURVA_GLSL } from './curva';
 
 /** Rilievo delle onde: somma di sinusoidi periodiche, si ripete senza giunte. */
 function onde(n = 128): THREE.DataTexture {
@@ -44,6 +45,7 @@ export const matAcqua = (uniforms: Record<string, THREE.IUniform>): THREE.Shader
     uniform mat4 uP; varying vec3 vW; varying vec2 vP; varying vec4 vS;
     void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vP = position.xz; vS = uP * w; gl_Position = projectionMatrix * viewMatrix * w; }`,
   fragmentShader: /* glsl */ `
+    ${CURVA_GLSL}
     uniform sampler2D uSpecchio, uOnde; uniform vec3 uCorpo, uFog, uSole, uCielo, uBagliore; uniform float uTempo, uVero, uFogK;
     varying vec3 vW; varying vec2 vP; varying vec4 vS;
     void main(){
@@ -70,9 +72,7 @@ export const matAcqua = (uniforms: Record<string, THREE.IUniform>): THREE.Shader
       float g = pow(max(dot(normalize(V + uSole), normalize(vec3(n.x * 0.42, 1.0, n.y * 0.42))), 0.0), 380.0);
       col += uBagliore * g * 9.0;
       col = mix(col, uFog, 1.0 - exp(-max(d - 14.0, 0.0) * uFogK * 0.7));
-      gl_FragColor = vec4(col, 1.0);
-      #include <tonemapping_fragment>
-      #include <colorspace_fragment>
+      SCHERMO(col);
     }`,
 });
 

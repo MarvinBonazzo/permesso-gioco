@@ -34,7 +34,9 @@ for k in GEO['nomi']:
     k = str(k); a, b, n, t, l = (GEO[f'{k}_{c}'] for c in 'abntl'); W = D['W'][k]; x, y, w, h = BT['zone'][k]
     mm['f_' + k] = dict(pos=a, nor=n, uv=np.stack([(x + .5 + np.clip(b[:, 0] / W, 0, 1) * (w - 1)) / LA, (y + .5 + (1 - np.clip(b[:, 1] / HB, 0, 1)) * (h - 1)) / LA], 1), uv1=np.clip(np.stack([l[:, 0] / W, l[:, 1] / HB], 1), .006, .994), tri=t)
 mm['strada'] = dict(pos=M['strada_p'], uv=M['strada_u'] * [1, -1], uv1=M['strada_l'], tri=M['strada_t'])
-mm['muri'] = dict(pos=M['muri_p'], uv=M['muri_u'] * [1, -1] + [0, 1], uv1=M['muri_l'], tri=M['muri_t'])
+# i fianchi delle cornici dei pilastri li disegna già 'kim', larghi quanto il pilastro
+q = M['muri_p'][M['muri_t']]; nz = np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]); nz = np.abs(nz[:, 2]) / np.maximum(np.linalg.norm(nz, axis=1), 1e-9); x = np.abs(q[:, :, 0]); via = (nz > .9) & (x > 4.32).all(1) & (x < 4.92).all(1) & (q[:, :, 1] > 2.99).all(1) & (q[:, :, 1] < 3.285).all(1); print('cornici doppie tolte', int(via.sum()))
+mm['muri'] = dict(pos=M['muri_p'], uv=M['muri_u'] * [1, -1] + [0, 1], uv1=M['muri_l'], tri=M['muri_t'][~via])
 def pezzo(n, L, tri=None): return dict(pos=M[n + '_p'], nor=M[n + '_n'], uv=M[n + '_u'] * [1, -1] + [0, 1], col=np.sqrt(np.clip(L / SC, 0, 1)), tri=(M[n + '_t'] if tri is None else tri).astype(int))
 def dentro(n, zona, z, m=.004): x0, y0, x1, y1 = z[zona]; u = M[n + '_u']; return (u[:, 0] > x0 / LA - m) & (u[:, 0] < x1 / LA + m) & (u[:, 1] > y0 - m) & (u[:, 1] < y1 + m)
 K = chiaro(liscia('kit', LV['kit'].astype(np.float32))); x, y, w, h = BT['zone']['lume']; u = M['kit_u']; acceso = (u[:, 0] > x / LA) & (u[:, 0] < (x + w) / LA) & (1 - u[:, 1] > y / LA) & (1 - u[:, 1] < (y + h) / LA); K[acceso] = SC * .98 * np.array([1, .80, .48]); print('vetri accesi', int(acceso.sum()) // 4); mm['kit'] = pezzo('kit', K)
