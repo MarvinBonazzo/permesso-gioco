@@ -11,6 +11,14 @@ test('il percorso si sceglie dal titolo e resta scelto', async ({ page }) => {
   await page.getByRole('button', { name: 'Allenamento' }).first().click();
   const aperti = await page.evaluate(() => [...document.querySelectorAll('.livelli button')].map((b) => !(b as HTMLButtonElement).disabled));
   expect(aperti).toEqual([true, false, false, false, false, false, true, false, false, true, false, false]);
+  // anche su uno schermo piccolo si arriva all'ultimo livello e si può sempre tornare indietro
+  const v = page.viewportSize()!;
+  await page.setViewportSize(v.width > v.height ? { width: 740, height: 360 } : { width: 360, height: 640 });
+  await expect(page.getByRole('button', { name: 'Indietro' })).toBeInViewport({ ratio: 1 });
+  const ultimo = page.locator('.livelli button').last();
+  await ultimo.scrollIntoViewIfNeeded();
+  await expect(ultimo).toBeInViewport({ ratio: 0.9 });
+  await page.setViewportSize(v);
   await apri(page);
   await expect(due).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: 'Gioca', exact: true }).click();
