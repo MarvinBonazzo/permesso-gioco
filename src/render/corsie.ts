@@ -4,7 +4,7 @@
  * passare e un velo rosso dove c'è qualcuno. Una sola draw call.
  */
 import * as THREE from 'three';
-import { CORSIE, COURSE_LEN, GUIDA, LANE_HALF, PERCORSO } from '../game/levels';
+import { CORSIA, CORSIE, COURSE_LEN, GUIDA, LANE_HALF, PERCORSO } from '../game/levels';
 import { leggiCorsie, nuoveCorsie } from '../game/corsie';
 import type { Sim } from '../game/sim';
 import { frameAt, SWAP_S, toWorld, UTURN, UTURN_END, type Frame } from './path';
@@ -23,11 +23,11 @@ const FRAG = /* glsl */ `
 uniform float time, uS, uFine; uniform vec4 uCorsia[5];   // luce, rosso, dove finisce, freccette
 varying vec3 vVia;
 void main(){
-  float x = vVia.x, s = vVia.y, d = s - uS;
+  float x = vVia.x / ${CORSIA}, s = vVia.y, d = s - uS;   // x in corsie: le righe stanno a mezzi interi
   float lontano = vVia.z * smoothstep(${DAVANTI.toFixed(1)}, 14.0, d) * smoothstep(-${DIETRO.toFixed(1)}, -1.0, d);
-  float ax = fwidth(x) + 0.004;
+  float ax = fwidth(vVia.x) + 0.004;
   // le righe: un filo chiaro largo un paio di centimetri con un'ombra appena accennata; da lontano, sotto al punto, sbiadiscono e non luccicano
-  float r = abs(x + 0.5 - floor(x + 1.0)), sottile = min(1.0, 0.03 / ax);
+  float r = abs(x + 0.5 - floor(x + 1.0)) * ${CORSIA}, sottile = min(1.0, 0.03 / ax);
   float riga = smoothstep(0.010 + ax, 0.010, r) * sottile;
   float ombra = smoothstep(0.045 + ax, 0.02, r) * sottile;
   float guida = 1.0 - smoothstep(uFine - ${GUIDA.sfuma.toFixed(1)}, uFine, s);   // le istruzioni ci sono solo all'inizio

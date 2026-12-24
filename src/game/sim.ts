@@ -209,7 +209,7 @@ export class Sim {
   private updateTourists(): void {
     const hw = PLAYER.halfFront;
     const hd = PLAYER.halfDepth;
-    const grazia = this.opts.grazia ?? 0;
+    const grazia = this.opts.grazia ?? PLAYER.grazia;
     let w = 0;
     for (let i = 0; i < this.tourists.length; i++) {
       const q = this.tourists[i];
@@ -226,7 +226,9 @@ export class Sim {
       const n = touristBoxes(q.def, q.tau, this.boxes);
       for (let b = 0; b < n; b++) {
         const bx = this.boxes[b];
-        if (Math.abs(bx.s - this.s) >= bx.hd + hd) continue;
+        // davanti conta tutto l'ingombro; di chi è ormai alle spalle quasi niente: a occhio lo si è già schivato
+        const avanti = bx.s - this.s;
+        if (avanti >= bx.hd + hd || avanti <= -Math.max(PLAYER.dietro, bx.hd - hd)) continue;
         const clear = Math.abs(bx.x - this.x) - bx.hw - hw;
         if (clear < q.minClear) {
           q.minClear = clear;
@@ -278,7 +280,7 @@ export class Sim {
         this.accanto.t = -9;
       } else this.accanto = { t: this.t, lato: q.lato };
     }
-    if (q.minClear >= -(this.opts.grazia ?? 0) && q.minClear < PLAYER.nearMiss) {
+    if (q.minClear >= -(this.opts.grazia ?? PLAYER.grazia) && q.minClear < PLAYER.nearMiss) {
       this.nears++;
       this.streak++;
       this.streakT = 4;

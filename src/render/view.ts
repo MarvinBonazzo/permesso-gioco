@@ -3,7 +3,7 @@
  * Legge lo stato della Sim e non lo modifica mai.
  */
 import * as THREE from 'three';
-import { GARMENTS, LEVELS, PLAYER, type Garment } from '../game/levels';
+import { GARMENTS, LANE_HALF, LEVELS, PLAYER, type Garment } from '../game/levels';
 import { KINDS, MASSO_AVANTI, giroAmount, sweepAmount, touristS, touristX, TROLLEY_BACK, VETRINA_X, TROLLEY_LAG, type Course, type Fuoco, type Kind, type TouristDef } from '../game/course';
 import { Rng, clamp, lerp } from '../game/rng';
 import type { Premio, Sim, Tourist } from '../game/sim';
@@ -442,7 +442,7 @@ export class GameView {
     this.modeT += dt;
     const run = this.mode === 'run' || this.mode === 'title';
     const s = run ? sim.s + sim.v * lag : sim.s;
-    const x = run ? clamp(sim.x + sim.vx * lag, -2.3, 2.3) : sim.x;
+    const x = run ? clamp(sim.x + sim.vx * lag, -LANE_HALF + 0.2, LANE_HALF - 0.2) : sim.x;
     this.heroX = x;
     const f = frameAt(s, this.frame);
     const w = toWorld(f, x);

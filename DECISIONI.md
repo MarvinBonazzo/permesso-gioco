@@ -142,3 +142,11 @@ Scelte fatte senza chiedere, con il motivo in una riga.
 - **Le transenne si posano sempre sulla strada degli Uffizi**: un luogo si può caricare mentre è ancora scelto un altro percorso, e allora seguivano quello. Venendo da Ponte Vecchio o dall'Inferno attraversavano la curva, venendo dal primo percorso mancavano. Ora chi costruisce una scena dice di quale percorso si tratta (`frameAt(s, out, id)`).
 - **Il lampo dei telefoni si spegne quando si riparte**: chi premeva "Riprova" nel mezzo di un lampo giocava con un velo bianco davanti.
 - Due prove automatiche controllano che non succeda più.
+
+## Corsia più larga, urti onesti, tutto un po' più difficile (24 dicembre 2026)
+- **Strada più larga del 10%** (da 5 a 5,5 m) e corsie da 1,1 m. Il dietrofront sul Lungarno è più stretto, così al ritorno si resta fra le case e il parapetto.
+- **Perché sembrava di averli schivati**: un turista già superato contava ancora fino a 36 cm dietro alla schiena. Rientrando in corsia lo si "beccava" dopo averlo passato. Ora di chi è alle spalle si contano al massimo 20 cm.
+- **Un po' di tolleranza di lato**: 4 cm sul PC e 9 sul telefono (prima 0 e 3), dove il pollice è meno preciso. Sfiorarsi i vestiti è "Per un pelo", non un urto. Lo controlla `tests/unit/urti.test.ts`.
+- **Difficoltà**: strada larga e tolleranza da sole rendevano il gioco molto più facile (il giocatore finto bravo vinceva quasi una volta su due). File più ravvicinate, 3% di velocità in più, varchi un po' più stretti, più calcianti e più mosse cattive portano gli urti ogni 100 metri dal 5 al 15% circa sopra a prima. Il giocatore perfetto passa sempre senza urti.
+- **La scia verde guarda anche la fila dopo**: con la gente più fitta mandava in corsie da cui non si faceva in tempo a uscire.
+- **Fiorini**: con le file più vicine ce ne stavano meno. Ora si cercano più posti e, dove la gente è fitta, i tre si mettono un po' più vicini: ce ne sono quanti prima o qualcuno in più.

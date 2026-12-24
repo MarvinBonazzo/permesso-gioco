@@ -13,7 +13,7 @@
  * E dietro a un varco unico non c'è nessuno nascosto: vedi `STRETTOIA`.
  */
 import { Rng, clamp, lerp, smooth } from './rng';
-import { CORSIE, COURSE_LEN, LANE_HALF, LEVELS, MURO, PERCORSO, PLAYER, PORTA, STRETTOIA, levelAt, scegliPercorso, speedAt, type LevelDef, type Pattern, type PercorsoId } from './levels';
+import { CORSIA, CORSIE, COURSE_LEN, LANE_HALF, LEVELS, MURO, PERCORSO, PLAYER, PORTA, STRETTOIA, levelAt, scegliPercorso, speedAt, type LevelDef, type Pattern, type PercorsoId } from './levels';
 
 export const KINDS = [
   'selfie', 'mappa', 'gelato', 'trolley', 'cappellone', 'guida', 'fotografo',
@@ -385,7 +385,7 @@ export function liberoDietro(v: Strettoia, ondate: readonly WaveDef[], fino: num
 }
 
 /** velocità laterale "comoda" usata per garantire la strada libera (m/s) */
-export const COMFORT = 2.8;
+export const COMFORT = 2.8 * CORSIA;
 
 // ---------------------------------------------------------------- ondate
 
@@ -402,6 +402,8 @@ interface Ctx {
   final: boolean;
 }
 
+/** fin dove può stare di fianco chi poi si sposta (m) */
+const BORDO = LANE_HALF - 0.36;
 const WALKERS: Kind[] = ['mappa', 'gelato', 'cappellone', 'fotografo', 'zaino', 'telefono', 'calzini', 'buste', 'bastoncini'];
 
 function mk(c: Ctx, kind: Kind, x: number, o: Partial<TouristDef> = {}): TouristDef {
@@ -493,7 +495,7 @@ function buildWave(c: Ctx, pattern: Pattern, gap: number, xg: number): TouristDe
       const k = walker();
       const t = mk(c, k, blockX(KIND_HALF[k]), { w });
       if (rng.chance(lv.move)) {
-        const from = clamp(t.x + rng.sign() * rng.range(0.9, 1.6), -2.1, 2.1);
+        const from = clamp(t.x + rng.sign() * rng.range(0.9, 1.6), -BORDO, BORDO);
         if (Math.abs(from - t.x) > 0.5) addMove(c, t, from);
       }
       add(t);
@@ -511,7 +513,7 @@ function buildWave(c: Ctx, pattern: Pattern, gap: number, xg: number): TouristDe
           // prima dello spostamento sta dove poi si aprirà il varco, o più in fuori
           const dir = Math.sign(xg - x) || 1;
           const from = rng.chance(0.7) ? x + dir * rng.range(0.6, 1.2) : x - dir * rng.range(0.6, 1.1);
-          if (Math.abs(from) < 2.2) addMove(c, t, from);
+          if (Math.abs(from) < BORDO + 0.1) addMove(c, t, from);
         }
         if (!add(t) && t.moves.length) {
           t.moves = [];
@@ -540,7 +542,7 @@ function buildWave(c: Ctx, pattern: Pattern, gap: number, xg: number): TouristDe
       const x1 = blockX(0.3);
       const t = mk(c, 'trolley', x1, { w: w * 1.08, trolley: true });
       const dir = x1 > xg ? 1 : -1;
-      const from = clamp(x1 + dir * rng.range(0.7, 1.4), -2.15, 2.15);
+      const from = clamp(x1 + dir * rng.range(0.7, 1.4), -BORDO, BORDO);
       if (Math.abs(from - x1) > 0.45) addMove(c, t, from, rng.range(0.4, 0.65), rng.range(0.6, 0.85));
       add(t);
       for (const x of fillSides(c, xg, gap, lv.fill * 0.8)) {
@@ -597,8 +599,8 @@ function buildWave(c: Ctx, pattern: Pattern, gap: number, xg: number): TouristDe
         const b = mk(c, 'innamorato', mid + 0.31, { w, group: 1 });
         const to = rng.range(0.35, 0.55);
         const warn = warnFor(c);
-        a.moves.push({ from: to + 0.5, to, x0: Math.max(-2.2, mid - rng.range(0.8, 1.1)), x1: a.x, warn });
-        b.moves.push({ from: to + 0.5, to, x0: Math.min(2.2, mid + rng.range(0.8, 1.1)), x1: b.x, warn });
+        a.moves.push({ from: to + 0.5, to, x0: Math.max(-BORDO, mid - rng.range(0.8, 1.1)), x1: a.x, warn });
+        b.moves.push({ from: to + 0.5, to, x0: Math.min(BORDO, mid + rng.range(0.8, 1.1)), x1: b.x, warn });
         add(a);
         add(b);
         for (const x of fillSides(c, xg, gap, lv.fill * 0.8)) {
@@ -643,7 +645,7 @@ function buildWave(c: Ctx, pattern: Pattern, gap: number, xg: number): TouristDe
         const dir = i === 0 ? (c.prev >= xg ? 1 : -1) : -1;
         const x1 = i === 0 ? blockX(0.3) : xg - (c.prev >= xg ? 1 : -1) * (gap / 2 + 0.33);
         if (Math.abs(x1) > LANE_HALF - 0.15) continue;
-        const from = clamp(x1 - dir * rng.range(1.5, 2.6), -2.3, 2.3);
+        const from = clamp(x1 - dir * rng.range(1.5, 2.6), -BORDO - 0.15, BORDO + 0.15);
         const t = mk(c, walker(), x1, { w: 0.8, sc: c.sc + i * 0.8 });
         const d = clamp(Math.abs(from - x1) / 1.7, 0.6, 1.5);
         t.moves.push({ from: 0.12 + d, to: 0.12, x0: from, x1, warn: warnFor(c) });
@@ -654,7 +656,7 @@ function buildWave(c: Ctx, pattern: Pattern, gap: number, xg: number): TouristDe
     }
     case 'slalom': {
       // due file ravvicinate con i varchi sfalsati di una corsia
-      const verso = rng.sign(), shift = inCorsia(xg + (Math.abs(xg + verso) > 2.1 ? -verso : verso), gap) - xg;
+      const verso = rng.sign(), shift = inCorsia(xg + (Math.abs(xg + verso * CORSIA) > 2.1 * CORSIA ? -verso : verso) * CORSIA, gap) - xg;
       const back = c.v * Math.max(STRETTOIA.dietro + 0.06, 0.5 + Math.abs(shift) / COMFORT);
       for (const x of fillSides(c, xg, gap, lv.fill)) add(mk(c, walker(), x, { w, sc: c.sc }));
       for (const x of fillSides({ ...c, prev: xg }, xg + shift, gap, lv.fill)) {
@@ -696,7 +698,7 @@ function buildWave(c: Ctx, pattern: Pattern, gap: number, xg: number): TouristDe
         if (Math.abs(t.x - (xg + side * (gap / 2 + hw))) > 0.2) continue;
         const to = rng.range(0.34, 0.48), d = rng.range(0.34, 0.46), pausa = rng.range(0.08, 0.2), d0 = rng.range(0.36, 0.48);
         const falso = t.x - side * rng.range(0.7, 1.05);
-        t.moves.push({ from: to + d + pausa + d0, to: to + d + pausa, x0: clamp(t.x + side * rng.range(0, 0.35), -2.2, 2.2), x1: falso, warn: 0 });
+        t.moves.push({ from: to + d + pausa + d0, to: to + d + pausa, x0: clamp(t.x + side * rng.range(0, 0.35), -BORDO, BORDO), x1: falso, warn: 0 });
         t.moves.push({ from: to + d, to, x0: falso, x1: t.x, warn: warnFor(c) });
         add(t);
       }
@@ -717,7 +719,7 @@ function buildWave(c: Ctx, pattern: Pattern, gap: number, xg: number): TouristDe
       // indietreggia per farci stare tutta la Cupola, e non guarda chi ha dietro
       const x1 = blockX(0.33);
       const t = mk(c, 'fotografo', x1, { w: 0.7, spalle: true });
-      const from = clamp(x1 + (rng.chance(0.65) ? Math.sign(xg - x1) || 1 : rng.sign()) * rng.range(0.7, 1.15), -2.1, 2.1);
+      const from = clamp(x1 + (rng.chance(0.65) ? Math.sign(xg - x1) || 1 : rng.sign()) * rng.range(0.7, 1.15), -BORDO, BORDO);
       if (Math.abs(from - x1) > 0.45) addMove(c, t, from, rng.range(0.3, 0.45), rng.range(0.4, 0.6));
       add(t);
       // chi si fa fotografare sta in posa qualche passo più in là
@@ -781,7 +783,7 @@ function buildWave(c: Ctx, pattern: Pattern, gap: number, xg: number): TouristDe
       const x1 = blockX(KIND_HALF.zaino);
       const t = mk(c, 'zaino', x1, { w: 0, stop: 60, statua: true });
       if (Math.abs(t.x - x1) > 0.05) return [];
-      const verso = Math.sign(xg - x1) || 1, from = clamp(xg + verso * rng.range(-0.15, 0.2), -2.15, 2.15), to = rng.range(0.32, 0.44);
+      const verso = Math.sign(xg - x1) || 1, from = clamp(xg + verso * rng.range(-0.15, 0.2), -BORDO, BORDO), to = rng.range(0.32, 0.44);
       t.moves.push({ from: to + rng.range(0.3, 0.4), to, x0: from, x1, warn: Math.max(0.42, warnFor(c)) });
       add(t);
       for (const x of fillSides(c, xg, gap, lv.fill * 0.8)) add(mk(c, walker(), x, { w, sc: c.sc + rng.range(-0.25, 0.45) }));
@@ -811,7 +813,7 @@ function buildWave(c: Ctx, pattern: Pattern, gap: number, xg: number): TouristDe
       if (Math.abs(xg + side * need) > LANE_HALF - 0.3) side = -side;
       const x1 = xg + side * need, dir = -side;
       if (Math.abs(x1) > LANE_HALF - 0.3) return [];
-      const from = clamp(x1 + dir * rng.range(1.5, 2.4), -2.05, 2.05), to = rng.range(0.26, 0.36);
+      const from = clamp(x1 + dir * rng.range(1.5, 2.4), -BORDO + 0.1, BORDO - 0.1), to = rng.range(0.26, 0.36);
       if (Math.abs(from - x1) < 0.9) return [];
       const t = mk(c, walker(), x1, { x: x1, w: 1.3, sc: c.sc + MASSO_AVANTI, masso: R });
       t.moves.push({ from: to + clamp(Math.abs(from - x1) / 2.6, 0.45, 0.95), to, x0: from, x1, warn: Math.max(0.4, warnFor(c)) });
@@ -1003,16 +1005,17 @@ export function generateCourse(seed: number): Course {
 
 /** Tre fiorini in fila dove la strada è libera, a un passo o due dalla via più comoda. Un caso a parte: le file di turisti restano quelle. */
 function semina(seed: number, sets: Uint8Array[], safe: Float32Array, laundry: LaundryDef[]): FiorinoDef[] {
-  const rng = new Rng((seed ^ 0x5f10a1) >>> 0), out: FiorinoDef[] = [], PASSI = 4;
+  const rng = new Rng((seed ^ 0x5f10a1) >>> 0), out: FiorinoDef[] = [];
   let gruppo = 0;
   for (const lv of LEVELS) {
     const da = lv.from + Math.min(lv.free, 12), a = (lv.chiuso ?? lv.to - lv.tail) - 5, quanti = Math.max(2, Math.round((a - da) / 34));
     for (let g = 0; g < quanti; g++) {
-      for (let prova = 0; prova < 14; prova++) {
+      for (let prova = 0; prova < 40; prova++) {
+        const PASSI = prova < 20 ? 4 : 3; // dove la gente è fitta si mettono un po' più vicini
         const s = lerp(da, a, (g + rng.range(0.15, 0.85)) / quanti), k = Math.round(nominalTimeAt(s) / PATH_DT);
         if (k + PASSI * 2 + 15 >= safe.length || laundry.some((l) => Math.abs(l.s - s) < 7)) continue;
-        const x = Math.round(safe[k] + rng.sign() * rng.range(0.6, 1.55)), j = Math.round((x + LANE_HALF) / CELL);
-        if (Math.abs(x) > 2 || Math.abs(x - safe[k]) < 0.5 || Math.abs(x - safe[k + PASSI * 2 + 15]) > 1.5) continue;
+        const x = inCorsia(safe[k] + rng.sign() * rng.range(0.65, 1.7), 0), j = Math.round((x + LANE_HALF) / CELL);
+        if (Math.abs(x - safe[k]) < 0.5 || Math.abs(x - safe[k + PASSI * 2 + 15]) > 1.5 * CORSIA) continue;
         if (![0, 1, 2].every((i) => sets[k + i * PASSI][j]) || !tornabile(sets, safe, k + PASSI * 2, j)) continue;
         for (let i = 0; i < 3; i++) out.push({ s: NOMINAL_S[k + i * PASSI], x, gruppo });
         gruppo++;

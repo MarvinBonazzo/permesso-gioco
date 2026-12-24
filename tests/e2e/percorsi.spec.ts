@@ -1,5 +1,6 @@
 import { apri, expect, giaArrivato, test, vinci } from './base';
 import { frameAt } from '../../src/render/path';
+import { LANE_HALF } from '../../src/game/levels';
 
 test('all’inizio c’è un percorso solo: arrivando in fondo si aprono gli altri', async ({ page }) => {
   await apri(page);
@@ -182,6 +183,6 @@ test('le transenne degli Uffizi seguono la strada anche se il luogo si carica me
     lontana = Math.max(lontana, d);
   }
   expect(perni.length).toBeGreaterThan(400);
-  expect(vicina, 'nessuna in mezzo alla corsia').toBeGreaterThan(2.7);
-  expect(lontana, 'nessuna fuori posto').toBeLessThan(2.9);
+  expect(vicina, 'nessuna in mezzo alla corsia').toBeGreaterThan(LANE_HALF + 0.2);
+  expect(lontana, 'nessuna fuori posto').toBeLessThan(LANE_HALF + 0.4);
 });

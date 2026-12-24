@@ -82,7 +82,7 @@ export class GameCamera {
     let height = THREE.MathUtils.lerp(VISTA.alta[0], VISTA.alta[1], land);
     const low = THREE.MathUtils.lerp(VISTA.bassa[0], VISTA.bassa[1], land);
     // mezza larghezza da vedere all'altezza del protagonista
-    const half = LANE_HALF + 0.45;
+    const half = LANE_HALF + 0.34;
     let v = 2 * Math.atan(half / (dist + 0.6) / this.aspect);
     const vMin = THREE.MathUtils.degToRad(VISTA.campo[0]);
     const vMax = THREE.MathUtils.degToRad(VISTA.campo[1]);
@@ -91,7 +91,7 @@ export class GameCamera {
       v = vMax;
     }
     v = Math.max(v, vMin);
-    dist *= (1 - 0.26 * this.tunnel) * (1 - 0.2 * this.tight);
+    dist *= (1 - 0.13 * this.tunnel) * (1 - 0.2 * this.tight);
     height = THREE.MathUtils.lerp(height, 2.7, this.tunnel);
     const alpha = Math.atan(height / dist);
     const pitch = alpha - Math.atan(low * Math.tan(v / 2));

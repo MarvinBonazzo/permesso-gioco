@@ -24,7 +24,8 @@ export interface Frame {
 export const TURN_A = { at: 264, r: 4.2 };
 export const SWAP_S = 278.5;
 export const TURN_B = { at: 289.5, r: 5.5 };
-export const UTURN = { at: 460, r: 1.4 };
+/** stretto: al ritorno la corsia deve stare fra le case e il parapetto sull'Arno (z = 12,4) */
+export const UTURN = { at: 460, r: 1.25 };
 const HALF_PI = Math.PI / 2;
 const LEN_A = TURN_A.r * HALF_PI;
 const LEN_B = TURN_B.r * HALF_PI;

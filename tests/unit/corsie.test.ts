@@ -14,7 +14,7 @@ describe.each(PERCORSI.map((p) => [p.id] as const))('corsie a terra, percorso %s
       for (const w of c.waves) {
         // nelle corsie di bordo un varco grande si appoggia al muro: al più si scosta di quel tanto
         const scarto = Math.min(...CORSIE.map((x) => Math.abs(x - w.golden)));
-        expect(scarto, `seme ${seed}, ${w.pattern} a ${w.sc.toFixed(0)} m`).toBeLessThanOrEqual(Math.max(0, 2 - (LANE_HALF - w.gap / 2)) + 1e-6);
+        expect(scarto, `seme ${seed}, ${w.pattern} a ${w.sc.toFixed(0)} m`).toBeLessThanOrEqual(Math.max(0, CORSIE[4] - (LANE_HALF - w.gap / 2)) + 1e-6);
       }
       for (const f of c.fiorini) expect(CORSIE).toContain(Math.abs(f.x) === 0 ? 0 : f.x);
     }

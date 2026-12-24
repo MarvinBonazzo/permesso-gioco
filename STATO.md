@@ -25,6 +25,7 @@ Tutto quello che è stato chiesto finora è fatto e pubblicato:
 17. [x] Via il pavimento doppio all'inizio del percorso degli Uffizi, con una prova automatica che cerca le superfici doppie.
 18. [x] Percorso segreto, l'Inferno (livelli 13-15): si apre dalla botola solo dopo aver battuto Ponte Vecchio. Prima il gioco non ne parla mai (lo controlla `tests/e2e/percorsi.spec.ts`).
 19. [x] Corsie sottili per tutta la corsa, istruzioni nei primi 60 metri, musica nuova per l'Inferno, transenne degli Uffizi e lampo che restava acceso corretti.
+20. [x] Corsia più larga, urti che corrispondono a quello che si vede, difficoltà di tutti i livelli alzata di poco.
 
 ## Come si aggiunge un percorso
 Luogo: `blender/<luogo>.py` (modello e cottura) -> `blender/<luogo>_esporta.py` -> `node scripts/impacchetta.mjs <luogo>` -> `public/citta/<luogo>/`.
