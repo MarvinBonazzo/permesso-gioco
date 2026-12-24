@@ -1,7 +1,8 @@
-import { apri, expect, test } from './base';
+import { apri, expect, giaArrivato, test } from './base';
 
 for (const { nome, livelli } of [{ nome: 'Duomo e Lungarno', livelli: [1, 2, 3, 4, 5, 6] }, { nome: 'Uffizi e Signoria', livelli: [7, 8, 9] }, { nome: 'Ponte Vecchio', livelli: [10, 11, 12] }]) test(`${nome}: dal titolo alla vittoria, poi rigioca`, async ({ page }, info) => {
   const seme = 1000 + info.project.name.length * 37;
+  await giaArrivato(page); // gli altri percorsi si vedono solo dopo aver finito il primo
   await apri(page);
   await page.getByRole('button', { name: nome }).click();
   await expect(page.getByRole('button', { name: nome })).toHaveAttribute('aria-pressed', 'true');

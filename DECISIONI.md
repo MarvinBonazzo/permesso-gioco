@@ -13,6 +13,18 @@ Scelte fatte senza chiedere, con il motivo in una riga.
 - **Difficoltà molto alta**: l'utente l'ha chiesta due volte. Il giocatore finto bravo vince circa 2 volte su 100 (non più 1 su 10), quello perfetto sempre e senza urti.
 - **Aiuti solo sul telefono**: dito più sensibile, visuale più alta, tempo più lento del 12% e segni a terra un po' più lunghi; su PC nessun aiuto.
 
+## Alta definizione, sfondo fermo, percorsi da sbloccare (24 dicembre 2026)
+- **Si punta sempre alla definizione piena dello schermo**, quella delle scritte e delle icone: prima sul telefono i personaggi si disegnavano a metà e poi si ingrandivano, da lì i quadretti. Quanta ne regge ogni telefono lo si misura mentre carica, disegnando la strada qualche volta col cronometro; correndo si può solo scendere, e in fretta, e si risale a gioco fermo. A calare per primi sono i punti dello schermo e le comparse di contorno, mai i turisti da schivare.
+- **I conti pesanti si fanno una volta sola**: i colori finali vengono da una tabella pronta e la grana del lastricato da una piccola immagine. Così la definizione piena costa meno di quanto costava prima quella dimezzata.
+- **`?fps` in fondo all'indirizzo** mostra velocità e definizione: serve a capire che cosa succede su un telefono che non ho sottomano.
+- **Lo sfondo che sfarfallava erano muri doppi**: due pareti sullo stesso piano, disegnate un fotogramma l'una e un fotogramma l'altra. Tolti dai modelli uno per uno e tenuta più lontana la distanza minima della camera, che dà più precisione laggiù in fondo.
+- **Lo sfondo che scattava erano pezzi accesi e spenti in vista**, il cielo che si girava nel sottopasso e la camera che uscendo sul Lungarno si bloccava per un metro e mezzo e poi saltava avanti. Ora niente compare di colpo: anche le comparse e i paletti lontani crescono poco per volta.
+- **Li cerca un programma, non l'occhio**: `sfarfalla` (muri che si contendono lo stesso punto), `doppioni` (facce sovrapposte nei modelli), `lampi` (pezzi accesi o spenti in vista), `scatti` (cambi improvvisi a passi di due centimetri), `comparsi` (persone che spuntano), `camera` (inquadratura continua).
+- **Righe nere alle giunture**: gli angoli infilati dentro ad altri pezzi uscivano neri dal calcolo della luce. Prendono la luce del resto della loro faccia; le nicchie delle statue restano buie apposta.
+- **All'inizio c'è un percorso solo**: gli altri due si aprono arrivando in fondo al primo. Chi l'aveva già finito li trova aperti.
+- **Il soprannome si sceglie a ogni partita** e niente parte da solo: lo ha chiesto l'utente, e sostituisce il nome fisso legato al telefono. In classifica c'è una riga per ogni soprannome di ogni telefono, con la partita migliore. Se due telefoni usano lo stesso, resta pulito al primo che l'ha usato e agli altri si aggiunge un codice di tre lettere: nessuno può passare per un altro.
+- **La camminata è sempre la stessa**, anche a petto nudo. Solo in mutande si copre il sedere con due mani: la battuta arriva una volta sola e si nota di più.
+
 ## Percorso nuovo: Uffizi e Signoria (24 dicembre 2026)
 - **Un percorso a parte, da scegliere sul titolo**, e non altri 500 m in coda al primo: chi perde al livello 8 riparte dal 7, e chi è alle prime armi resta sul più facile. Record, allenamento e classifica sono separati.
 - **Il piazzale è lungo il triplo del vero**: a 8-9 metri al secondo quello vero durerebbe un quarto di minuto. Si vede sempre Palazzo Vecchio in fondo, ingrandito da lontano come faceva la Cupola.
@@ -34,8 +46,8 @@ Scelte fatte senza chiedere, con il motivo in una riga.
 ## Classifica
 - **Rete Nostr invece di un server**: gli altri archivi gratuiti chiedono un account o una chiave segreta, che in un sito pubblico chiunque potrebbe leggere. Qui ogni punteggio è firmato dal telefono e copiato in cinque archivi diversi: se uno chiude, restano gli altri.
 - **Il telefono si riconosce da una chiave tenuta in due memorie del browser**: un sito non può leggere il numero di serie o altri dati veri del telefono, ed è giusto così.
-- **Il nome si sceglie una volta sola**, è unico, da 2 a 14 lettere, senza parolacce né numeri di telefono; prima di confermare c'è scritto che lo vedono tutti.
-- **Ci si collega agli archivi solo se si apre la classifica o se si è iscritti**: chi non vuole partecipare non manda niente a nessuno.
+- **Il soprannome va da 2 a 14 lettere**, senza parolacce né numeri di telefono; accanto al campo c'è scritto che lo vedono tutti.
+- **Ci si collega agli archivi solo se si apre la classifica o se si condivide**: chi non vuole partecipare non manda niente a nessuno.
 - **Punti: 20 al metro, 100-500 a sfiorata, 10.000 per l'arrivo, 2.000 a vestito.** Prima una lunga serie di sfiorate valeva più di arrivare in fondo.
 - **Contano solo le partite vere**: niente allenamenti, niente indirizzi truccati.
 
@@ -52,7 +64,7 @@ Scelte fatte senza chiedere, con il motivo in una riga.
 - **Ombre dei personaggi proiettate a terra** (geometria schiacciata, una passata): nette come al sole vero e molto più leggere di una shadow map sul telefono.
 - **Turisti disegnati con istanze**: una chiamata per tipo, ossa in una texture. Quelli lontani e tutte le ombre stanno in una sagoma comune da 500 triangoli: una chiamata sola.
 - **Tutto ciò che si vedrà in corsa si prepara durante il caricamento** (prova generale dietro alla schermata iniziale): gli scatti sul telefono nascevano da colori e immagini preparati mentre si correva.
-- **Sul telefono al massimo 60 fotogrammi e qualità che scende da sola**, ricordata per la volta dopo: un'amica dell'utente giocava a scatti.
+- **Sul telefono al massimo 60 fotogrammi e qualità che si regola da sola**, ricordata per la volta dopo: un'amica dell'utente giocava a scatti.
 
 - **Facciate, Cupola e Ponte Vecchio ricavati da fotografie vere** (Wikimedia Commons, licenze libere), raddrizzate e stese su rilievi modellati: è la strada più corta verso una Firenze credibile. Le insegne vere sono sostituite da insegne inventate.
 - **Blender calcola solo la luce**: colore della foto per luce precalcolata, così il telefono fa una sola moltiplicazione.

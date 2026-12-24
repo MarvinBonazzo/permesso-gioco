@@ -14,7 +14,7 @@ Un fiorentino, centinaia di metri di turisti e un panino al lampredotto che si f
 | Uffizi e Signoria | 7-9 | il piazzale degli Uffizi, Palazzo Vecchio, la Loggia dei Lanzi e piazza della Signoria |
 | Ponte Vecchio | 10-12 | sopra il ponte al tramonto, fra le botteghe degli orafi e la terrazza sull'Arno, fino al banchino in Oltrarno |
 
-Si va dal più facile al più cattivo, ma un passaggio senza urti c'è sempre.
+All'inizio c'è solo il primo: chi arriva in fondo apre gli altri due. Si va dal più facile al più cattivo, ma un passaggio senza urti c'è sempre.
 
 ![I tre percorsi](docs/percorsi.jpg)
 
@@ -35,7 +35,7 @@ Dal [link](https://marvinbonazzo.github.io/permesso-gioco/), oppure senza intern
 
 ## Classifica
 
-Dopo una partita si può scegliere un soprannome e mettere i punti nella classifica che vedono tutti. Il nome resta legato al telefono (o al computer) e non si può più cambiare.
+Alla fine di ogni partita si può scegliere un soprannome e mettere i punti nella classifica che vedono tutti. Il soprannome si sceglie ogni volta: con lo stesso si migliora il proprio posto, con uno nuovo se ne prende un altro. Se due telefoni usano lo stesso, accanto al secondo compare un piccolo codice.
 
 Non c'è un server: ogni telefono firma i suoi punti con una chiave nata lì dentro e li affida a cinque archivi pubblici della rete [Nostr](https://github.com/nostr-protocol/nips). Per questo:
 

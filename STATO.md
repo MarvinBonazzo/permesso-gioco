@@ -9,9 +9,14 @@ Tutto quello che è stato chiesto finora è fatto e pubblicato:
 1. [x] Gioco alleggerito per il telefono, protagonista nuovo (Gosto: uomo qualunque, giubbotto rosso e sciarpa viola), calciante dietro ai varchi, più difficile.
 2. [x] Nuove mosse dei turisti: finta, zig-zag, foto all'indietro, catena, giravolta, trappola.
 3. [x] Percorso nuovo: piazzale degli Uffizi e piazza della Signoria (livelli 7-9).
-4. [x] Classifica pubblica col nome legato al telefono (`src/classifica/`).
+4. [x] Classifica pubblica (`src/classifica/`): una riga per ogni soprannome di ogni telefono.
 5. [x] Quindici personaggi nuovi (`src/render/aspetti.ts`), con foto di gruppo in `docs/personaggi.jpg`.
 6. [x] Percorso nuovo: sopra Ponte Vecchio al tramonto fino in Oltrarno (livelli 10-12), con due mosse nuove: vetrine e statua che salta.
+7. [x] Alta definizione sul telefono senza rallentare: `src/render/quality.ts` misura il telefono mentre carica. Con `?fps` nell'indirizzo si legge quanto va veloce.
+8. [x] Sfondo fermo: via muri doppi, pezzi accesi e spenti in vista, scatto della camera uscendo sul Lungarno, righe nere alle giunture.
+9. [x] Percorsi 2 e 3 chiusi finché non si finisce il primo; `?tutto` nell'indirizzo li apre per provare.
+10. [x] Soprannome scelto a ogni partita e punti condivisi solo se si vuole (`src/ui/soprannome.ts`).
+11. [x] Camminata sempre uguale, tranne in mutande.
 
 ## Come si aggiunge un percorso
 Luogo: `blender/<luogo>.py` (modello e cottura) -> `blender/<luogo>_esporta.py` -> `node scripts/impacchetta.mjs <luogo>` -> `public/citta/<luogo>/`.
@@ -30,6 +35,7 @@ Difficoltà: `.cache/t3.ts` e `.cache/mosse3.ts` (giocatori finti per percorso).
 - Prestazioni e audio su un telefono vero (Pixel 9a, iPhone 12 Pro).
 - Audio su WebKit: il controllo `scripts/orecchio.mjs webkit` si ferma perché in quel browser di prova il gioco non ottiene un contesto audio. In Chromium è misurato e a posto.
 - Codice QR letto da un telefono.
+- La tastiera vera del telefono sopra al campo del soprannome: provata solo restringendo la finestra.
 
 ## Si può ancora migliorare
 - Alcune facciate viste da vicinissimo sono un po' morbide: c'è ancora margine di peso (circa 23 MB su 35).
@@ -43,6 +49,12 @@ SITO=https://marvinbonazzo.github.io/permesso-gioco/ npx playwright test partita
 node scripts/foto.mjs shots/prova titolo,s60,s350,s520,perso3@350,vinto3 pc,tel
 python scripts/crediti.py      # riscrive CREDITS.md dalle fonti
 node scripts/buchi.mjs         # percorre le strade col cielo fucsia e dice dove manca un pezzo di città
+node scripts/sfarfalla.mjs dist duomo tel 4-590/2 0.4 -   # muri che si contendono lo stesso punto
+node scripts/lampi.mjs dist duomo tel 4-590               # pezzi di città accesi o spenti in vista
+node scripts/scatti.mjs dist duomo tel 4-60               # cambi improvvisi, a passi di 2 cm (50 m per volta)
+node scripts/comparsi.mjs dist duomo tel                  # persone che spuntano dal nulla
+node scripts/camera.mjs dist duomo                        # inquadratura senza scatti
+python scripts/doppioni.py                                # facce sovrapposte nei modelli
 node scripts/sfilata.mjs <scaletta.mjs> shots/prova   # personaggi in passerella, da guardare
 npx rolldown scripts/triangoli.ts --file .cache/triangoli.mjs --platform node --format esm && node .cache/triangoli.mjs
 ```
