@@ -35,3 +35,22 @@ test('sei urti, la scritta e Riprova entro un secondo', async ({ page }, info) =
   await page.getByRole('button', { name: 'Riprova' }).click();
   await page.waitForFunction(() => window.permesso.state === 'run' && window.permesso.sim.worn === 6 && window.permesso.sim.s < 12, null, { timeout: 500 });
 });
+
+test('chi riprova nel mezzo di un lampo non si porta dietro lo schermo chiaro', async ({ page }) => {
+  await apri(page);
+  await page.getByRole('button', { name: 'Gioca', exact: true }).click();
+  await vaiASbattere(page);
+  await page.waitForFunction(() => window.permesso.state === 'lost', null, { timeout: 60_000 });
+  const r = await page.evaluate(() => {
+    const g = window.permesso, velo = () => Number(document.querySelector<HTMLElement>('.lampo')!.style.opacity);
+    for (let i = 0; i < 1500 && g.view.flash < 0.8; i++) g.tick(1 / 60, false);
+    const lampo = velo();
+    g.bot = null;
+    [...document.querySelectorAll('button')].find((b) => b.offsetParent && b.textContent === 'Riprova')!.click();
+    for (let i = 0; i < 30; i++) g.tick(1 / 60, false);
+    return { lampo, dopo: velo(), stato: g.state };
+  });
+  expect(r.lampo).toBeGreaterThan(0.2);
+  expect(r.stato).toBe('run');
+  expect(r.dopo).toBe(0);
+});

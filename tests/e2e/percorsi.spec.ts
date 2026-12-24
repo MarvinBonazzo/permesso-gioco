@@ -1,4 +1,5 @@
 import { apri, expect, giaArrivato, test, vinci } from './base';
+import { frameAt } from '../../src/render/path';
 
 test('all’inizio c’è un percorso solo: arrivando in fondo si aprono gli altri', async ({ page }) => {
   await apri(page);
@@ -161,4 +162,26 @@ test('il percorso si sceglie dal titolo e resta scelto', async ({ page }) => {
   const r = await page.evaluate(() => { const g = window.permesso; return { qui: g.primato.bestPoints, primo: g.save.bestPoints }; });
   expect(r.qui).toBe(0);
   expect(r.primo).toBe(0);
+});
+
+test('le transenne degli Uffizi seguono la strada anche se il luogo si carica mentre è scelto un altro percorso', async ({ page }) => {
+  await giaArrivato(page, true);
+  await apri(page, 'percorso=ponte');
+  await page.locator('[data-id=percorso-signoria]').click();
+  await page.waitForFunction(() => window.permesso.city.ready('uffizi') && window.permesso.state === 'title', null, { timeout: 60_000 });
+  const perni: number[] = await page.evaluate(() => {
+    const v: number[] = [];
+    window.permesso.view.scene.traverse((o: any) => { const a = o.geometry?.getAttribute('aPerno'); if (a) for (let i = 0; i < a.count; i += 5) v.push(a.getX(i), a.getY(i)); });
+    return v;
+  });
+  const strada = Array.from({ length: 1040 }, (_, i) => frameAt(i / 2 - 10, undefined, 'signoria'));
+  let vicina = 99, lontana = 0;
+  for (let i = 0; i < perni.length; i += 2) {
+    const d = Math.min(...strada.map((f) => Math.hypot(f.x - perni[i], f.z - perni[i + 1])));
+    vicina = Math.min(vicina, d);
+    lontana = Math.max(lontana, d);
+  }
+  expect(perni.length).toBeGreaterThan(400);
+  expect(vicina, 'nessuna in mezzo alla corsia').toBeGreaterThan(2.7);
+  expect(lontana, 'nessuna fuori posto').toBeLessThan(2.9);
 });

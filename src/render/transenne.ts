@@ -376,14 +376,14 @@ async function cantiere(luce: LightRig, cartelli: readonly Cartello[]): Promise<
 export async function transenneUffizi(luce: LightRig, sole: (x: number, z: number) => number, fine: number): Promise<Transenne> {
   const { group, monta, folla } = await cantiere(luce, IN_PIAZZA);
   const tratti: { da: number; a: number; g: THREE.Group }[] = [];
-  const f0 = frameAt(0), largo = LANE_HALF + FUORI, vista = matchMedia('(pointer: coarse)').matches ? 112 : 130;
+  const f0 = frameAt(0, undefined, 'signoria'), largo = LANE_HALF + FUORI, vista = matchMedia('(pointer: coarse)').matches ? 112 : 130;
   const TRATTO = 36, PIAZZA = 398;
   let k = 0;
   for (let da = -8; da < fine + 9; da += TRATTO) {
     const a = Math.min(da + TRATTO, fine + 9);
     tratti.push({ da, a, g: monta((f) => {
       for (let s = da + PASSO / 2; s < a; s += PASSO, k++) {
-        frameAt(s, f0);
+        frameAt(s, f0, 'signoria');
         for (const l of [1, -1]) {
           // a destra, all'arrivo, c'è il banchino
           if (l > 0 && s > fine - 6.2) continue;

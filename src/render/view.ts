@@ -255,6 +255,9 @@ export class GameView {
     this.vxLiscia = 0;
     this.censor.hide();
     this.corsie.reset();
+    // chi riparte nel mezzo di un lampo se lo porterebbe dietro per tutta la partita
+    this.flash = 0;
+    this.ultimoLampo = -9;
     this.fx.clear();
   }
 

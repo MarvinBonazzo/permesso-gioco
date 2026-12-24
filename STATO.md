@@ -24,6 +24,7 @@ Tutto quello che è stato chiesto finora è fatto e pubblicato:
 16. [x] Cinque corsie a terra con la scia che dice dove passare: logica in `src/game/corsie.ts`, disegno in `src/render/corsie.ts`. Le righe restano per tutta la corsa, le istruzioni solo nei primi metri: `GUIDA` in `src/game/levels.ts`.
 17. [x] Via il pavimento doppio all'inizio del percorso degli Uffizi, con una prova automatica che cerca le superfici doppie.
 18. [x] Percorso segreto, l'Inferno (livelli 13-15): si apre dalla botola solo dopo aver battuto Ponte Vecchio. Prima il gioco non ne parla mai (lo controlla `tests/e2e/percorsi.spec.ts`).
+19. [x] Corsie sottili per tutta la corsa, istruzioni nei primi 60 metri, musica nuova per l'Inferno, transenne degli Uffizi e lampo che restava acceso corretti.
 
 ## Come si aggiunge un percorso
 Luogo: `blender/<luogo>.py` (modello e cottura) -> `blender/<luogo>_esporta.py` -> `node scripts/impacchetta.mjs <luogo>` -> `public/citta/<luogo>/`.

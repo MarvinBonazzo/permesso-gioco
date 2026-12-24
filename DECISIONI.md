@@ -137,3 +137,8 @@ Scelte fatte senza chiedere, con il motivo in una riga.
 - **Musica**: «Nell'antro del re della montagna» di Grieg (1875, libera). È scritta apposta per partire in punta di piedi e accelerare fino alla frenesia. La suonano strumenti che negli altri percorsi non ci sono: fagotto e corde basse all'inizio, poi clarinetto, timpani e piatti. In mezzo passano otto battute del Dies irae gregoriano. Le note vengono dallo spartito e sono state ricontrollate dentro alla registrazione del gioco.
 - **Insegne**: nelle foto di via dei Servi si leggevano nomi di negozi veri. A Dite sono coperti da dodici insegne inventate (La Farinata, Malebolge, Ricordini Eterni…).
 - **Controllo dei buchi corretto**: non riconosceva la volta della caverna e diceva sempre "nessun buco". Ora la riconosce, e ha trovato una striscia vuota sotto le torri di Dite e alcune aperture fra le rocce, chiuse con altra roccia.
+
+## Transenne agli Uffizi e schermo chiaro (24 dicembre 2026)
+- **Le transenne si posano sempre sulla strada degli Uffizi**: un luogo si può caricare mentre è ancora scelto un altro percorso, e allora seguivano quello. Venendo da Ponte Vecchio o dall'Inferno attraversavano la curva, venendo dal primo percorso mancavano. Ora chi costruisce una scena dice di quale percorso si tratta (`frameAt(s, out, id)`).
+- **Il lampo dei telefoni si spegne quando si riparte**: chi premeva "Riprova" nel mezzo di un lampo giocava con un velo bianco davanti.
+- Due prove automatiche controllano che non succeda più.

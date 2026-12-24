@@ -7,7 +7,7 @@
  *                   sinistra verso est, a 460 m dietrofront e si torna verso ovest,
  *                   con Ponte Vecchio davanti.
  */
-import { PERCORSO, type PlaceId } from '../game/levels';
+import { PERCORSO, type PercorsoId, type PlaceId } from '../game/levels';
 
 export type WorldId = 'servi' | 'lungarno' | 'uffizi' | 'ponte' | 'inferno';
 /** la scena in cui sta un pezzo di percorso */
@@ -54,10 +54,11 @@ function frameSignoria(s: number, out: Frame): Frame {
 /** Mondi "ponte" e "inferno": tutto diritto verso -Z. */
 export const PONTE_Z0 = 100;
 
-export function frameAt(s: number, out: Frame = { world: 'servi', x: 0, z: 0, yaw: 0 }): Frame {
-  if (PERCORSO.id === 'signoria') return frameSignoria(s, out);
-  if (PERCORSO.id === 'ponte' || PERCORSO.id === 'inferno') {
-    out.world = PERCORSO.id; out.x = 0; out.z = PONTE_Z0 - s; out.yaw = 0;
+/** `id` va detto da chi costruisce una scena: un luogo si carica anche mentre è ancora scelto un altro percorso. */
+export function frameAt(s: number, out: Frame = { world: 'servi', x: 0, z: 0, yaw: 0 }, id: PercorsoId = PERCORSO.id): Frame {
+  if (id === 'signoria') return frameSignoria(s, out);
+  if (id === 'ponte' || id === 'inferno') {
+    out.world = id; out.x = 0; out.z = PONTE_Z0 - s; out.yaw = 0;
     return out;
   }
   if (s < SWAP_S) {
