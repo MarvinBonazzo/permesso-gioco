@@ -3,7 +3,7 @@ Le statue nude portano la stessa censura a mosaico del protagonista: è la battu
 import sys, os, json; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from statue import *
 import uff_orto as UQ
-F = '.cache/foto/'; LATO = (2048, 1024); A = np.zeros((LATO[1], LATO[0], 3), np.uint8); Z = {}; SAG = {}
+F = '.cache/foto/'; LATO = (2048, 1024); A = np.zeros((LATO[1], LATO[0], 3), np.uint8); PIENO = np.zeros(LATO[::-1], bool); Z = {}; SAG = {}
 # nome: foto, riquadro, certo dentro, certo fuori, altezza vera (m), pixel in altezza, mosaico (centro e lato, in frazioni della foto)
 ST = dict(
     cosimo_p=('Cosimo_Pater_Patriae', (.24, .225, .78, .915), [(.42, .42, .62, .85), (.46, .27, .57, .34)], [], 2.5, 400, None),
@@ -28,14 +28,14 @@ def fai_statue():
         g = cv2.resize(b, (w, ah), interpolation=cv2.INTER_AREA).astype(np.float32)
         if k in ('cosimo_p', 'cellini', 'ferrucci', 'giovanni', 'guido'): m = g.mean(-1, keepdims=True); g = m + (g - m) * .7; g = np.clip(g * (150 / max(1, np.median(g[g.shape[0] // 4:g.shape[0] // 2, w // 3:w * 2 // 3]))), 0, 245)
         if ax + w > 1022: ax, ay, riga = 4, ay + riga + 6, 0
-        assert ay + ah <= 1024, (k, w); A[ay:ay + ah, ax:ax + w] = np.clip(g, 0, 255)
+        assert ay + ah <= 1024, (k, w); A[ay:ay + ah, ax:ax + w] = np.clip(g, 0, 255); PIENO[ay:ay + ah, ax:ax + w] = True
         mpp = alt / (y1 - y0); cx = (xs.min() + xs.max()) / 2; out = []
         for est, c in contorni(f, 1.5 / s * (1.0 if k in ('cosimo', 'nettuno') else 1.25)):
             out.append(dict(est=bool(est), p=[[round((x - cx) * mpp, 4), round((y1 - y) * mpp, 4)] for x, y in c], uv=[[(ax + (x - x0) * s) / LATO[0], 1 - (ay + (y - y0) * s) / LATO[1]] for x, y in c]))
         SAG[k] = out; print(k, (ax, ay, w, ah), [len(o['p']) for o in out]); ax += w + 6; riga = max(riga, ah)
 
 def zona(nome, im, x, y, w, h):
-    A[y:y + h, x:x + w] = cv2.resize(im, (w, h), interpolation=cv2.INTER_AREA); m = 1.0; Z[nome] = [(x + m) / LATO[0], 1 - (y + h - m) / LATO[1], (x + w - m) / LATO[0], 1 - (y + m) / LATO[1]]
+    A[y:y + h, x:x + w] = cv2.resize(im, (w, h), interpolation=cv2.INTER_AREA); PIENO[y:y + h, x:x + w] = True; m = 1.5; Z[nome] = [(x + m) / LATO[0], 1 - (y + h - m) / LATO[1], (x + w - m) / LATO[0], 1 - (y + m) / LATO[1]]
 
 if __name__ == '__main__':
     fai_statue()
@@ -45,4 +45,10 @@ if __name__ == '__main__':
     c = T(.34, 6.0, .66, 10.3); c = np.hstack([c, c[:, ::-1]]); zona('colonna', c, 1032, 4, 128, 512)                     # pietra serena della lesena
     p = leggi(F + 'Francesco_Ferrucci_Uffizzi_Florence.jpg'); h, w = p.shape[:2]; b = np.hstack([p[int(.22 * h):int(.98 * h), int(.01 * w):int(.125 * w)], p[int(.22 * h):int(.98 * h), int(.885 * w):int(.995 * w)]]); zona('bugna', b, 1168, 4, 230, 512)      # conci del pilastro
     zona('porta', np.tile(np.array([[[26, 38, 52]]], np.uint8), (64, 32, 1)), 1672, 4, 64, 128); zona('intonaco', T(4.75, 12.2, 6.6, 12.72), 1406, 4, 256, 128); zona('cornice', T(1.6, 1.5, 9.4, 1.85), 1406, 140, 416, 32); zona('fascia', T(1.6, .06, 9.4, 1.46), 1406, 180, 416, 80)
+    # gronde, coppi e metalli vengono dall'atlante comune: così il piazzale usa un'immagine sola
+    kit = cv2.imread('.cache/tex/kit.png'); kz = json.load(open('.cache/tex/kit.json')); KW = kit.shape[1]
+    for n, *q in (('gronda', 1032, 524, 780, 120), ('coppo', 1032, 652, 128, 128), ('trave', 1168, 652, 64, 128), ('grondaia', 1240, 652, 56, 128), ('rame', 1304, 652, 56, 128), ('muro', 1368, 652, 128, 128), ('ferro', 1504, 652, 64, 64)):
+        a, b, c, d = kz[n]; zona(n, kit[int((1 - d) * KW):int((1 - b) * KW), int(a * KW):int(c * KW)], *q)
+    # il vuoto prende il colore del pezzo più vicino: da lontano non compaiono righe nere
+    _, lab = cv2.distanceTransformWithLabels((~PIENO).astype(np.uint8), cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL); T = np.zeros((lab.max() + 1, 3), np.uint8); T[lab[PIENO]] = A[PIENO]; A[~PIENO] = T[lab[~PIENO]]
     cv2.imwrite('.cache/tex/pezzi.png', A); json.dump(dict(zone=Z, sagome=SAG), open('.cache/tex/pezzi.json', 'w')); cv2.imwrite('shots/orto/pezzi.jpg', A, [cv2.IMWRITE_JPEG_QUALITY, 85])

@@ -6,15 +6,19 @@ from rilievi_uff import RL
 import random, time
 T0 = time.time(); MODO = sys.argv[sys.argv.index('--') + 1] if '--' in sys.argv else 'bozza'
 S = np.array([-.478, .788, .387]); S = S / np.linalg.norm(S); Y = np.array([0, 1., 0])
-FAC = json.load(open(TEX + '/facciate.json')); KZ = json.load(open(TEX + '/kit.json')); PZ = json.load(open(TEX + '/pezzi.json'))
-MURO, GL, Z0, NC, PASSO = 7.0, 6.4, 33.0, 30, 11.0; ZF = Z0 - NC * PASSO                       # ali del piazzale: 30 campate da z = 33 a z = -297
+FAC = json.load(open(TEX + '/facciate.json')); PZ = json.load(open(TEX + '/pezzi.json'))
+MURO, GL, Z0, NC, PASSO, IR = 7.0, 6.4, 143.0, 40, 11.0, 24; ZF = Z0 - NC * PASSO               # ali del piazzale: 40 campate da z = 143 a z = -297
 rnd = random.Random(7); vec = lambda *q: np.array(q, float)
 MERLI = [(-1.4, -.9), (.77, 2.39), (4.3, 5.9), (7.81, 9.34), (11.23, 12.74), (14.76, 16.29), (18.34, 19.52), (21.9, 23.2), (31.98, 33.58), (35.77, 37.32), (39.6, 41.09), (43.39, 44.88)]
 RL['pv']['forme'] += [('r', x, 41.95, y, 44.2, -.5) for x, y in MERLI]      # vuoti fra i merli
 RL['lans'] = dict(RL['lan'], u=(0, 13.8), tex='lan')                                            # il fianco della loggia: un arco solo, stessa foto
+# versioni semplici: per le campate lontane e per chiudere gli scorci in fondo alle strade
+larghe = [f for f in RL['uffizi']['forme'] if f[0] == 'r' and f[3] - f[1] > 10.9 and f[5] > .12]
+for k, t, q in (('uffizi_s', 'uffizi', dict(forme=larghe)), ('case_s', 'case', dict(forme=[f for f in RL['case']['forme'] if f[-1] == -.5])), ('nord_s', 'nord', dict(forme=[])), ('gen_s', 'gen', dict(forme=[])), ('lan_f', 'lan', dict(forme=[])), ('lans_f', 'lan', dict(forme=[], u=(23.2, 37)))): RL[k] = dict(RL[t], tex=t, **q)
 G = {k: rilievo(q['forme'], *q['u'], q['h']) for k, q in RL.items()}
+_z = np.load(COTTO + '/lungarno_tipi.npz'); _a, _b, _n, _t, _l = (_z['uff_' + c] for c in 'abntl'); RL['uff'] = dict(u=(0, 16.15), h=22.6); G['uff'] = (_a, _b, _n, _t, _n[:, 2] > .5, _l)          # la Serliana verso l'Arno, già fatta per il Lungarno
 def buca(g, fondo=-.5): a, b, n, t, fr, l = g; via = (np.abs(a[t][:, :, 2] - fondo) < 1e-3).all(1) & (n[t][:, :, 2] > .5).all(1); return a, b, n, t[~via], fr, l
-for k in ('pv', 'gen', 'case', 'nord', 'lan', 'lans'): G[k] = buca(G[k])
+for k in ('pv', 'gen', 'case', 'case_s', 'nord', 'lan', 'lans'): G[k] = buca(G[k])
 
 # ---- facciate: O = punto (u0, 0), U = verso della texture, N = fuori dal muro -------------------------------------------------------------
 P = []; est = lambda N: np.cross(Y, N)
@@ -22,7 +26,7 @@ def facciata(k, O, N, flip=False, ppm=14., lm=True, sy=1., tinta=(1, 1, 1), d=0.
     """O = spigolo sinistro per chi guarda la facciata"""
     N = np.asarray(N, float); N = N / np.linalg.norm(N); E = est(N); w = RL[k]['u'][1] - RL[k]['u'][0]; O = np.asarray(O, float) + N * d
     P.append(dict(k=k, O=O + E * w if flip else O, U=-E if flip else E, N=N, w=w, h=RL[k]['h'] * sy, sy=sy, sx=1., tinta=tinta, ppm=ppm, cotta=lm, flip=flip))
-RIF = {(-1, False): 14, (-1, True): 15, (1, False): 14, (1, True): 15}                          # la luce si cuoce su queste campate e vale per tutte
+RIF = {(-1, False): IR, (-1, True): IR + 1, (1, False): IR, (1, True): IR + 1}                          # la luce si cuoce su queste campate e vale per tutte
 for i in range(NC):
     z = Z0 - PASSO * i; fl = i % 2 == 1
     for l in (-1, 1): facciata('uffizi', (MURO * l, GL, z if l < 0 else z - PASSO), (-l, 0, 0), fl, 36., RIF[l, fl] == i, tinta=[(1, 1, 1), (1.02, .99, .95), (.97, .98, 1.0)][(i // 2 + (l > 0)) % 3])
@@ -32,12 +36,19 @@ facciata('lan', (-7, 0, -310), (0, 0, -1)); facciata('lans', (-7, 0, ZF), (1, 0,
 A, B = vec(-61.9, 0, -332.8), vec(-74.2, 0, -368.7); q = (B - A) / np.linalg.norm(B - A); facciata('gen', A, (-q[2], 0, q[0]))
 q = vec(.946, 0, -.324); n = vec(.324, 0, .946); facciata('nord', (-69.6, 0, -383), n); facciata('case', vec(-69.6, 0, -383) + q * 48.5, n, flip=True, ppm=10.); facciata('nord', vec(-69.6, 0, -383) + q * 88, n, ppm=6., tinta=(1.02, .95, .86))
 facciata('case', (-46.5, 0, -311), (.25, 0, -.97), ppm=12.)
-LM = 2048; x = y = riga = 0
-for h, i in sorted((-p['h'] * p['ppm'], i) for i, p in enumerate(P) if p['cotta']):
-    p = P[i]; w, h = int(math.ceil(p['w'] * p['ppm'])), int(math.ceil(p['h'] * p['ppm']))
-    if x + w + 4 > LM: x = 0; y += riga; riga = 0
-    p['lm'] = (x + 2, y + 2, w, h); x += w + 4; riga = max(riga, h + 4)
-print('carta della luce facciate: usata fino a', y + riga, 'di', LM); assert y + riga <= LM
+# scorci in fondo alle strade laterali, fianco del palazzo di fronte, testata dell'ala destra, arco verso l'Arno dietro la partenza
+NG = (A - B) / np.linalg.norm(A - B); facciata('gen_s', A - est(NG) * 37.88, NG, ppm=6.); facciata('case_s', (-93, 0, -300), (1, 0, 0), ppm=4.); facciata('nord_s', (-112, 0, -383.5), (.74, 0, .67), ppm=4.)
+facciata('case_s', vec(-69.6, 0, -383) + q * 26 - n * 24, n, ppm=4., tinta=(1, .95, .85)); facciata('case_s', (52, 0, -322), (-1, 0, 0), ppm=4.); facciata('uffizi_s', (18, GL, ZF), (0, 0, -1), ppm=8.); facciata('uff', (8.075, 0, Z0 + 2), (0, 0, -1), ppm=12.); facciata('nord_s', (21, -4, Z0 + 95), (0, 0, -1), ppm=4., tinta=(.95, .97, 1.04))
+FO = -304.0; facciata('lan_f', (-7, 0, FO), (0, 0, -1), ppm=8.); facciata('lans_f', (-9.7, 0, ZF - .1), (1, 0, 0), ppm=8.)     # fondali della loggia: la foto stessa, qualche metro più indietro
+LM = 2048
+for fat in np.arange(1.04, .6, -.02):       # la densità più alta che entra nella carta
+    x = y = riga = 0
+    for h, i in sorted((-p['h'] * p['ppm'], i) for i, p in enumerate(P) if p['cotta']):
+        p = P[i]; w, h = int(math.ceil(p['w'] * p['ppm'] * fat)), int(math.ceil(p['h'] * p['ppm'] * fat))
+        if x + w + 4 > LM: x = 0; y += riga; riga = 0
+        p['lm'] = (x + 2, y + 2, w, h); x += w + 4; riga = max(riga, h + 4)
+    if y + riga <= LM: break
+print('carta della luce facciate: usata fino a', y + riga, 'di', LM, 'fattore', round(fat, 2)); assert y + riga <= LM
 for i, p in enumerate(P):
     if p['k'] == 'uffizi' and not p['cotta']: l = 1 if p['N'][0] < 0 else -1; p['lm'] = P[2 * RIF[l, p['flip']] + (l > 0)]['lm']
 
@@ -89,6 +100,25 @@ def loggia(q, k):
     for j in range(2):
         a, b = L * j / 2, L * (j + 1) / 2; k.quad(g(.1, h, b), g(.1, h, a), g(sp, h - .35, a), g(sp, h - .35, b), 'gronda', ((0, 1), (.9, 1), (.9, 0), (0, 0)), n=vec(0, -1, 0)); k.quad(g(-6.5, h + 2.1, b), g(-6.5, h + 2.1, a), g(sp + .06, h - .22, a), g(sp + .06, h - .22, b), 'coppo', ((0, 0), (1, 0), (1, 1), (0, 1)), n=vec(-.3, .95, 0))
         k.quad(g(sp, h - .35, b), g(sp, h - .35, a), g(sp, h - .22, a), g(sp, h - .22, b), 'trave', n=vec(-1, 0, 0)); k.quad(g(sp + .14, h - .3, b), g(sp + .14, h - .3, a), g(sp + .08, h - .16, a), g(sp + .08, h - .16, b), 'grondaia', n=vec(-1, .2, 0))
+def loggia_s(q):
+    """la stessa campata vista da lontano: le masse, senza i dettagli"""
+    L = PASSO; p = lambda x, y, z: vec(x, y, -z); I = ((0, 0), (1, 0), (1, 1), (0, 1)); C = ((0, .1), (1, .1), (1, .5), (0, .5))
+    def muro(z0, z1, x, y0, y1, zona, uv=I): q.quad(p(x, y0, z1), p(x, y0, z0), p(x, y1, z0), p(x, y1, z1), zona, uv, n=vec(-1, 0, 0))
+    def piano(x0, x1, y, zona, su=True, uv=I): q.quad(p(x0, y, 0), p(x1, y, 0), p(x1, y, L), p(x0, y, L), zona, uv, n=vec(0, 1 if su else -1, 0))
+    for i, (x, y) in enumerate(((5.8, .15), (6.2, .3), (6.6, .45))): muro(0, L, x, y - .15, y, 'cornice', ((0, .1), (1, .1), (1, .8), (0, .8))); piano(x, x + .42 if i < 2 else 7.4, y, 'colonna', uv=C)
+    piano(7.4, 12.6, .45, 'bugna'); muro(0, L, 12.5, .45, 5.2, 'intonaco', ((0, .2), (1, .2), (1, .8), (0, .8))); muro(4.95, 6.25, 12.4, .45, 3.7, 'porta')
+    for (xa, ya), (xb, yb) in (((12.5, 5.2), (10.1, 6.85)), ((10.1, 6.85), (7.95, 5.7))): q.quad(p(xa, ya, 0), p(xa, ya, L), p(xb, yb, L), p(xb, yb, 0), 'intonaco', ((0, .25), (1, .25), (1, .8), (0, .8)), n=vec(-.3 if xa > 11 else .3, -.95, 0))
+    piano(6.95, 7.95, 6.4, 'fascia', su=False); zp, X = .82, 6.9
+    for a, b in ((-zp, 0), (0, zp)): muro(a, b, X, .45, 6.4, 'bugna', ((0, 0), (.5, 0), (.5, 1), (0, 1)))
+    muro(-.6, .6, X - .02, 2.15, 4.9, 'colonna', C)
+    for z, n in ((-zp, 1), (zp, -1)): q.quad(p(X, .45, z), p(X + 1.2, .45, z), p(X + 1.2, 6.4, z), p(X, 6.4, z), 'bugna', n=vec(0, 0, n))
+    q.scatola(p(X - .1, 5.95, -.92), vec(1.4, 0, 0), vec(0, .45, 0), vec(0, 0, -1.84), 'fascia', 'lfb')
+    for z in (3.96, 7.24):
+        c = p(7.42, 0, z); q.scatola(c + vec(-.46, .45, .46), vec(.92, 0, 0), vec(0, .72, 0), vec(0, 0, -.92), 'bugna', 'lfb'); q.scatola(c + vec(-.46, 6.0, .46), vec(.92, 0, 0), vec(0, .4, 0), vec(0, 0, -.92), 'cornice', 'lfb')
+        for j in range(6):
+            a, b = math.pi * j / 3, math.pi * (j + 1) / 3; f = lambda t, r, y: c + vec(r * math.cos(t), y, r * math.sin(t)); g = (a + b) / 2; q.quad(f(b, .38, 1.17), f(a, .38, 1.17), f(a, .32, 6.0), f(b, .32, 6.0), 'colonna', n=vec(math.cos(g), 0, math.sin(g)))
+    h, sp = GL + 16.3, 1.75; g = lambda s, y, z: p(MURO - s, y, z)
+    q.quad(g(.1, h, L), g(.1, h, 0), g(sp, h - .35, 0), g(sp, h - .35, L), 'gronda', ((0, 1), (1, 1), (1, 0), (0, 0)), n=vec(0, -1, 0)); q.quad(g(sp, h - .35, L), g(sp, h - .35, 0), g(sp, h - .16, 0), g(sp, h - .16, L), 'trave', n=vec(-1, 0, 0))
 def statua(q, nome, O, X, scala=1., piega=.0):
     """sagoma ritagliata: O = piedi, X = verso destra per chi guarda"""
     from triangola import ritaglio
@@ -99,10 +129,10 @@ def statua(q, nome, O, X, scala=1., piega=.0):
             k = len(q.p)
             for i in (f[0], f[1], f[2], f[2]): q.p.append(np.asarray(O, float) + X * a[i, 0] * scala + Y * a[i, 1] * scala - N * piega * (a[i, 0] / m) ** 2); q.t.append(tuple(uv[i])); q.n.append(N)
             q.f.append((k, k + 1, k + 2))
-ZP = dict(PZ['zone']); LG, LC = Kit(ZP), Kit(KZ); loggia(LG, LC); print('loggia', len(LG.f), 'tri, gronda', len(LC.f), 'tri per campata')
+ZP = dict(PZ['zone']); LG, LS = Kit(ZP), Kit(ZP); loggia(LG, LG); loggia_s(LS); print('loggia', len(LG.f), 'tri per campata, da lontano', len(LS.f))
 
 # ---- tutto il resto: statue, torre, interni della Loggia dei Lanzi -------------------------------------------------------------------------
-K = Kit(ZP); C = Kit(KZ); nomi = ['cosimo_p', 'cellini', 'ferrucci', 'giovanni', 'guido']
+K = Kit(ZP); KT = Kit(ZP); nomi = ['cosimo_p', 'cellini', 'ferrucci', 'giovanni', 'guido']
 for i in range(NC + 1):
     for l in (-1, 1): z = Z0 - PASSO * i; a = .60; statua(K, nomi[(i * 2 + (l > 0) * 3 + i // 5) % 5], (l * (6.9 + .27), 2.17, z), (math.sin(a), 0, l * math.cos(a)), .96, .12)
 TC = PA + dN * 17.3 + NW * (1.75 - 4.15); U = est(NW)
@@ -111,16 +141,16 @@ def torre():
     for f in range(4):
         n = [NW, -U, -NW, U][f]; e = est(n); w = lambda a, y, d: TC + e * a + n * d + Y * y
         def pezzo(a0, a1, d0, d1, y0, y1, x0, x1, s0=None, s1=None):         # quadro da (quota pixel y0, mezza larghezza a0, sporto d0) a (y1, a1, d1), con le quote della striscia s0..s1
-            s0, s1 = s0 or y0, s1 or y1; K.quad(w(-a0, H(y0), d0), w(a0, H(y0), d0), w(a1, H(y1), d1), w(-a1, H(y1), d1), 'torre', ((X(x0[0]), V(s0)), (X(x0[1]), V(s0)), (X(x1[1]), V(s1)), (X(x1[0]), V(s1))))
+            s0, s1 = s0 or y0, s1 or y1; KT.quad(w(-a0, H(y0), d0), w(a0, H(y0), d0), w(a1, H(y1), d1), w(-a1, H(y1), d1), 'torre', ((X(x0[0]), V(s0)), (X(x0[1]), V(s0)), (X(x1[1]), V(s1)), (X(x1[0]), V(s1))))
         b = 4.15; c = 5.5; F = (298, 388)
         if f == 0: pezzo(b, b, b, b, 720, 610, F, F, 699, 610)
         else: pezzo(b, b, b, b, 720, 610, F, F, 604, 500)
         pezzo(b, b, b, b, 610, 430, F, F); pezzo(b, c, b, c, 430, 345, F, (295, 414)); pezzo(c, c, c, c, 345, 256, (295, 414), (295, 414))
-        for j in range(5): o = -c + 2 * c * (j + .06) / 5; K.scatola(w(o, H(256), c) - n * .7, e * 1.45, Y * 2.0, n * .7, 'torre', 'frlbu', ((.25, .32), (.45, .32), (.45, .37), (.25, .37)))
+        for j in range(5): o = -c + 2 * c * (j + .06) / 5; KT.scatola(w(o, H(256), c) - n * .7, e * 1.45, Y * 2.0, n * .7, 'torre', 'frlbu', ((.25, .32), (.45, .32), (.45, .37), (.25, .37)))
         d = 4.0; pezzo(d, d, d, d, 256, 126, (289, 381), (289, 381), 233, 126); pezzo(d, d + .5, d, d + .5, 126, 118, (289, 381), (289, 381)); pezzo(d + .5, d + .5, d + .5, d + .5, 118, 107, (289, 381), (289, 381))
-        for j in range(5): o = -4.5 + 9 * (j + .06) / 5; K.scatola(w(o, H(107), 4.5) - n * .55, e * 1.15, Y * 1.25, n * .55, 'torre', 'frlbu', ((.25, .32), (.42, .32), (.42, .36), (.25, .36)))
-    for h, r in ((H(256) - .1, 5.4), (H(107) - .1, 4.4)): K.quad(TC + (-U - NW) * r + Y * h, TC + (U - NW) * r + Y * h, TC + (U + NW) * r + Y * h, TC + (-U + NW) * r + Y * h, 'bugna', n=Y)
-    C.tubo([TC + Y * 87.5, TC + Y * 90.2, TC + Y * 90.6, TC + Y * 91.2, TC + Y * 91.6, TC + Y * 94.2], [1.7, .22, .5, .5, .1, .05], 'rame', 8)
+        for j in range(5): o = -4.5 + 9 * (j + .06) / 5; KT.scatola(w(o, H(107), 4.5) - n * .55, e * 1.15, Y * 1.25, n * .55, 'torre', 'frlbu', ((.25, .32), (.42, .32), (.42, .36), (.25, .36)))
+    for h, r in ((H(256) - .1, 5.4), (H(107) - .1, 4.4)): KT.quad(TC + (-U - NW) * r + Y * h, TC + (U - NW) * r + Y * h, TC + (U + NW) * r + Y * h, TC + (-U + NW) * r + Y * h, 'bugna', n=Y)
+    KT.tubo([TC + Y * 87.5, TC + Y * 90.2, TC + Y * 90.6, TC + Y * 91.2, TC + Y * 91.6, TC + Y * 94.2], [1.7, .22, .5, .5, .1, .05], 'rame', 8)
 torre()
 statua(K, 'ercole', (1.9, 0, -315.2), (.94, 0, -.35)); statua(K, 'david', (.3, .0, -325.5), (.90, 0, -.43)); statua(K, 'nettuno', (-9, 1.9, -363), (.80, 0, -.60), 1.0); statua(K, 'cosimo', (-15, 0, -384), (.80, 0, -.60))
 q = [vec(-9 + 4.2 * math.cos(t), 0, -363 + 4.2 * math.sin(t)) for t in np.linspace(0, 2 * math.pi, 9)]                   # vasca del Nettuno
@@ -130,14 +160,20 @@ for i in range(6):
     x0, x1 = -7 - 37 * i / 6, -7 - 37 * (i + 1) / 6; K.quad(vec(x1, 1.6, -297.4), vec(x0, 1.6, -297.4), vec(x0, 1.6, -310), vec(x1, 1.6, -310), 'bugna', n=Y); K.quad(vec(x0, 17.6, -297.4), vec(x1, 17.6, -297.4), vec(x1, 17.6, -310), vec(x0, 17.6, -310), 'intonaco', ((0, .2), (1, .2), (1, .8), (0, .8)), n=-Y); K.quad(vec(x0, 24.4, -297), vec(x1, 24.4, -297), vec(x1, 24.4, -310.7), vec(x0, 24.4, -310.7), 'bugna', n=Y)
 for x0, x1, z0, z1, n in ((-44, -44, -297.4, -310, vec(1, 0, 0)), (-7, -44, -297.2, -297.2, vec(0, 0, -1)), (-44, -44.01, -310, -297, vec(-1, 0, 0))):
     for j in range(3): K.quad(vec(x0, 8.1 * j, z0), vec(x1, 8.1 * j, z1), vec(x1, 8.1 * (j + 1), z1), vec(x0, 8.1 * (j + 1), z0), 'torre', ((.08, .20), (.74, .20), (.74, .42), (.08, .42)), n=n)
-print('pezzi', len(K.f), 'tri; comuni', len(C.f), 'tri', round(time.time() - T0, 1), 's')
+for l in (-1, 1):                 # testate dei gradini e delle logge verso la piazza
+    for x, y in ((5.8, .15), (6.2, .3), (6.6, .45)): K.quad(vec(l * x, y - .15, ZF), vec(l * 12.6, y - .15, ZF), vec(l * 12.6, y, ZF), vec(l * x, y, ZF), 'cornice', ((0, .1), (1, .1), (1, .8), (0, .8)), n=vec(0, 0, -1))
+q = Z0 + 2      # oltre l'arco: la strada, la spalletta e i palazzi dell'altra riva
+for x in (-14, 0): K.quad(vec(x, 0, q), vec(x, 0, q + 13), vec(x + 14, 0, q + 13), vec(x + 14, 0, q), 'bugna', n=Y); K.scatola(vec(x + 14, 0, q + 12.6), vec(-14, 0, 0), vec(0, 1.05, 0), vec(0, 0, .4), 'cornice', 'fbu')
+K.quad(vec(12.5, .45, ZF), vec(18.2, .45, ZF), vec(18.2, 6.4, ZF), vec(12.5, 6.4, ZF), 'bugna', n=vec(0, 0, -1)); K.quad(vec(12.5, 0, ZF), vec(52, 0, ZF), vec(52, .45, ZF), vec(12.5, .45, ZF), 'cornice', n=vec(0, 0, -1))
+for j in range(3): K.quad(vec(18.2 + 11.3 * (j + 1), .3, ZF + .1), vec(18.2 + 11.3 * j, .3, ZF + .1), vec(18.2 + 11.3 * j, 17, ZF + .1), vec(18.2 + 11.3 * (j + 1), 17, ZF + .1), 'torre', ((.08, .20), (.74, .20), (.74, .42), (.08, .42)), n=vec(0, 0, -1))
+print('pezzi', len(K.f), 'tri; torre', len(KT.f), 'tri', round(time.time() - T0, 1), 's')
 
 # ---- terreno: piazzale a strisce da 127 m (16 px/m), piazza (10 px/m) -----------------------------------------------------------------------
-g_p, g_u, g_l, g_t = [], [], [], []; PG, PQ, GW, GH = 16., 10., 2048, 2048; XP = (-95., 50.); ZP2 = (ZF, -425.)
+g_p, g_u, g_l, g_t = [], [], [], []; PG, PQ, GW, GH = 16., 9.6, 2048, 2048; XP = (-95., 50.); ZP2 = (ZF, -425.)
 def pezzo(q, lm): k = len(g_p); g_p.extend(q); g_u.extend([(x / 6., -z / 12.) for x, _, z in q]); g_l.extend(lm); g_t.extend([(k, k + 1, k + 2), (k, k + 2, k + 3)])
-tag = [Z0 + 2, Z0 + 2 - 127, Z0 + 2 - 254, ZF]
+tag = [Z0 + 2, Z0 + 2 - 127, Z0 + 2 - 254, Z0 + 2 - 381, ZF]
 for r, (za, zb) in enumerate(zip(tag, tag[1:])): L = lambda x, z: ((2 + (za - z) * PG) / GW, (4 + r * 196 + (x + 5.85) * PG) / GH); pezzo([(-5.85, 0, za), (5.85, 0, za), (5.85, 0, zb), (-5.85, 0, zb)], [L(-5.85, za), L(5.85, za), L(5.85, zb), L(-5.85, zb)])
-L = lambda x, z: ((4 + (x - XP[0]) * PQ) / GW, (600 + (ZP2[0] - z) * PQ) / GH); a, b, c, d = (XP[0], ZP2[0]), (XP[1], ZP2[0]), (XP[1], ZP2[1]), (XP[0], ZP2[1]); pezzo([(x, 0, z) for x, z in (a, b, c, d)], [L(*o) for o in (a, b, c, d)])
+L = lambda x, z: ((4 + (x - XP[0]) * PQ) / GW, (792 + (ZP2[0] - z) * PQ) / GH); a, b, c, d = (XP[0], ZP2[0]), (XP[1], ZP2[0]), (XP[1], ZP2[1]), (XP[0], ZP2[1]); pezzo([(x, 0, z) for x, z in (a, b, c, d)], [L(*o) for o in (a, b, c, d)])
 
 # ---- scena -------------------------------------------------------------------------------------------------------------------------------------
 sc = pulisci(); sole_cielo(S, 17.0, k=1.0); ks = list(RL); mats = {k: materiale('f_' + k, f"{TEX}/f_{RL[k].get('tex', k)}.png") for k in ks}; pos, tri, uv, uv2, idx = [], [], [], [], []; n = 0
@@ -150,28 +186,35 @@ def aggiungi_facciata(p, O=None):
     uv2.append(l); t = t if (np.cross(p['U'], Y) @ p['N'] > 0) else t[:, ::-1]; tri.append(t + n); idx.extend([ks.index(k)] * len(t)); n += len(a)
 for p in P: aggiungi_facciata(p)
 F = oggetto('facciate', np.concatenate(pos), np.concatenate(tri), np.concatenate(uv), np.concatenate(uv2), mats=[mats[k] for k in ks], idx=idx)
-fz, fx, q = -304.0, -10.2, 13.8 / 37      # fondali della loggia: la foto stessa, qualche metro più indietro (uno per la fronte, uno per il fianco)
-FONDALI = [([(-7, 0, fz), (-44, 0, fz), (-44, 24.4, fz), (-7, 24.4, fz)], [(0, 0), (1, 0), (1, 1), (0, 1)]), ([(fx, 0, ZF - .2), (fx, 0, -310 + .2), (fx, 24.4, -310 + .2), (fx, 24.4, ZF - .2)], [(1 - q, 0), (1, 0), (1, 1), (1 - q, 1)])]
-oggetto('fondale', np.array(FONDALI[0][0], float), np.array([(0, 1, 2), (0, 2, 3)]), np.array(FONDALI[0][1], float), mats=[mats['lan']])
-if MODO != 'bozza' or '--fianco' in sys.argv: oggetto('fondale2', np.array(FONDALI[1][0], float), np.array([(0, 1, 2), (0, 2, 3)]), np.array(FONDALI[1][1], float), mats=[mats['lan']])
 dp, dt = [], []
 for p in P:         # muri ciechi dietro le facciate: il sole non passa
-    if p['k'] in ('lan', 'lans'): continue
+    if p['k'] in ('lan', 'lans', 'lan_f', 'lans_f', 'uff'): continue
     o, u, N, w, h = p['O'] - p['N'] * .5, p['U'], p['N'], p['w'], p['h'] - (2.3 if p['k'] == 'pv' else 0); k = len(dp)
     if p['k'] == 'pv': o = o + u * 1.9; w -= 3.8
-    y0 = 0 if p['k'] == 'uffizi' else -.3; dp += [o + Y * y0, o + u * w + Y * y0, o + u * w + Y * h, o + Y * h]; dt += [(k, k + 1, k + 2), (k, k + 2, k + 3)]
-    k = len(dp); dp += [o + Y * h, o + u * w + Y * h, o + u * w * .9 + Y * h - N * 12, o + u * w * .1 + Y * h - N * 12]; dt += [(k, k + 1, k + 2), (k, k + 2, k + 3)]
+    y0 = 0 if p['k'].startswith('uffizi') else -.3; dp += [o + Y * y0, o + u * w + Y * y0, o + u * w + Y * h, o + Y * h]; dt += [(k, k + 1, k + 2), (k, k + 2, k + 3)]
+    k = len(dp); dt += [(k, k + 1, k + 2), (k, k + 2, k + 3)]
+    if p['k'] == 'uffizi': dp += [o + Y * h, o + u * w + Y * h, o + u * w + Y * (h + .4) - N * 14, o + Y * (h + .4) - N * 14, o + u * w - N * 14, o - N * 14]; dt += [(k + 3, k + 2, k + 4), (k + 3, k + 4, k + 5)]      # tetto e retro: la loggia resta in ombra
+    else: dp += [o + Y * h, o + u * w + Y * h, o + u * w * .9 + Y * h - N * 12, o + u * w * .1 + Y * h - N * 12]
 oggetto('dietro', np.array(dp), np.array(dt), mats=[materiale('dietro', colore=(.3, .28, .25))])
-ST = oggetto('strada', np.array(g_p, float), np.array(g_t), np.array(g_u), np.array(g_l), mats=[materiale('strada', TEX + '/strada_uff.png')]); mp, mk = materiale('pezzi', TEX + '/pezzi.png'), materiale('kit', TEX + '/kit.png')
+ST = oggetto('strada', np.array(g_p, float), np.array(g_t), np.array(g_u), np.array(g_l), mats=[materiale('strada', TEX + '/strada_uff.png')]); mp = materiale('pezzi', TEX + '/pezzi.png')
 def specchia(q, l, z):          # la campata locale (x positivo) portata a destra (l = 1) o a sinistra (l = -1)
     o = Kit(q.z); o.aggiungi(q, np.diag([l, 1., 1.]), (0, 0, z)); return o
-tutto, tettoie = Kit(ZP), Kit(KZ); tutto.aggiungi(K); tettoie.aggiungi(C); ZR = Z0 - PASSO * 14
+tutto = Kit(ZP); ZR = Z0 - PASSO * IR
 for i in range(NC):
     for l in (-1, 1):
-        if i != 14: tutto.aggiungi(specchia(LG, l, Z0 - PASSO * i)); tettoie.aggiungi(specchia(LC, l, Z0 - PASSO * i))
+        if i != IR: tutto.aggiungi(specchia(LG if abs(i - IR) < 4 or i > NC - 4 else LS, l, Z0 - PASSO * i))
 ogg = lambda nome, q, m: oggetto(nome, np.array(q.p), np.array(q.f), np.array(q.t), nor=None, mats=[m])
-RP = {l: (specchia(LG, l, ZR), specchia(LC, l, ZR)) for l in (-1, 1)}; OK_ = {l: (ogg(f'loggia{l}', a, mp), ogg(f'gronda{l}', b, mk)) for l, (a, b) in RP.items()}
-KO, CO = ogg('pezzi', tutto, mp), ogg('comuni', tettoie, mk); print('scena pronta', round(time.time() - T0, 1), 's; facciate tri', {k: len(g[3]) for k, g in G.items()})
+RP = {l: specchia(LG, l, ZR) for l in (-1, 1)}; RO = {l: ogg(f'loggia{l}', a, mp) for l, a in RP.items()}; ogg('altre logge', tutto, mp); KO, TO = ogg('pezzi', K, mp), ogg('torre', KT, mp); print('scena pronta', round(time.time() - T0, 1), 's; facciate tri', {k: len(g[3]) for k, g in G.items()})
 if MODO == 'bozza':
     V = dict(a=((0, 3.75, 6), (0, 5.2, -25), 56, 1280, 720), b=((-1.2, 3.75, -292), (-3.0, 8.0, -318), 66, 1100, 760), c=((-66, 3.2, -373), (-24, 13, -330), 60, 1280, 720), d=((-1.5, 3.4, -30), (7, 7.0, -46), 62, 1100, 760), e=((0, 3.75, -225), (0, 12, -260), 66, 760, 1100), f=((-8, 3.75, -318), (-30, 6, -342), 62, 1100, 760))
+    V.update(g=((0, 3.75, 112), (0, 9, 60), 62, 1280, 720), h=((0, 3.0, 96), (0, 5.5, 130), 60, 1100, 760), i=((1.5, 3.0, 96), (12, 5.4, 87), 60, 1100, 760))
     for k in (sys.argv[sys.argv.index('--viste') + 1] if '--viste' in sys.argv else 'abc'): render(f'uffizi_{k}.jpg', *V[k], 32)
+else:
+    json.dump(dict(S=S.tolist(), GL=GL, Z0=Z0, ZF=ZF, NC=NC, PASSO=PASSO, IR=IR, PG=PG, PQ=PQ, XP=XP, ZP2=ZP2, facciate=[dict(k=p['k'], O=np.round(p['O'], 4).tolist(), U=np.round(p['U'], 5).tolist(), N=np.round(p['N'], 5).tolist(), sx=1, sy=p['sy'], lm=[x / LM for x in p['lm']], tinta=p['tinta'], w=p['w'], h=round(p['h'], 3)) for p in P], tex={k: RL[k].get('tex', k) for k in RL}, u={k: list(RL[k]['u']) + [RL[k]['h']] for k in RL}), open(COTTO + '/uffizi.json', 'w'))
+    np.savez(COTTO + '/uffizi_tipi.npz', nomi=np.array(sorted({p['k'] for p in P})), **{f'{k}_{c}': np.asarray(v, np.int32 if c == 't' else np.float32) for k, g in G.items() for c, v in zip('abntfl', g) if c != 'f'})
+    kk = dict(kit=K, torre=KT, logd=RP[1], logs=RP[-1], lond=specchia(LS, 1, ZR), lons=specchia(LS, -1, ZR)); np.savez(COTTO + '/uffizi_mesh.npz', strada_p=np.array(g_p, np.float32), strada_u=np.array(g_u, np.float32), strada_l=np.array(g_l, np.float32), strada_t=np.array(g_t), **{f'{n}_{c}': np.asarray(v, np.int32 if c == 't' else np.float32) for n, q in kk.items() for c, v in zip('pnut', (q.p, q.n, q.t, q.f))})
+    def luci(nome, o, w, h, passate, **q): t = time.time(); L = bpy.data.images.new('lm_' + nome, w, h, float_buffer=True, is_data=True); cuoci(o, L, passate, 3, **q); np.save(f'{COTTO}/uffizi_{nome}.npy', pixel(L)[..., :3].astype(np.float16)); print('luce', nome, round(time.time() - t), 's', flush=True)
+    q = 1 if MODO == 'cuoci' else 8        # 'prova' = la stessa cosa con pochi raggi
+    luci('f', F, LM, LM, 768 // q); luci('s', ST, GW, GH, 768 // q); luci('sole', ST, GW, GH, 64, filtro={'DIRECT'})
+    t = time.time(); np.savez(COTTO + '/uffizi_luce.npz', kit=cuoci_quadri(KO, K, 256 // q), torre=cuoci_quadri(TO, KT, 256 // q), logd=cuoci_quadri(RO[1], RP[1], 512 // q), logs=cuoci_quadri(RO[-1], RP[-1], 512 // q)); print('luce pezzi', round(time.time() - t), 's')
+print('fatto', round(time.time() - T0, 1), 's')
