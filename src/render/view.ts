@@ -19,6 +19,7 @@ import { FILO, type CastAssets, type PropId } from './assets';
 import type { City } from './cityApi';
 import { Fiorini } from './fiorini';
 import { Marks } from './marks';
+import { DisegnoCorsie } from './corsie';
 import { Censor, FX, Particles } from './fx';
 import { scarto, type GameCamera } from './camera';
 import { calpestabile, creaComparse, scalino } from './comparse';
@@ -109,6 +110,7 @@ export class GameView {
   readonly store = new BoneStore();
   readonly mats = new CharMaterials(this.store);
   readonly marks = new Marks();
+  readonly corsie = new DisegnoCorsie();
   private fiorini = new Fiorini();
   readonly fx = new Particles();
   readonly censor = new Censor();
@@ -203,7 +205,7 @@ export class GameView {
     this.oste = new CharMesh(cast.oste.geo, this.mats, 1);
     this.osteRest = cast.oste.rest;
     attori.add(this.oste.group);
-    s.add(this.marks.mesh, this.fiorini.mesh, this.fx.mesh, this.censor.mesh);
+    s.add(this.corsie.mesh, this.marks.mesh, this.fiorini.mesh, this.fx.mesh, this.censor.mesh);
     dressHero(this.store, HERO);
     dressOste(this.store, OSTE);
     dressFilo(this.store, 8);
@@ -240,6 +242,7 @@ export class GameView {
     this.bump = -1;
     this.vxLiscia = 0;
     this.censor.hide();
+    this.corsie.reset();
     this.fx.clear();
   }
 
@@ -468,6 +471,7 @@ export class GameView {
     for (const id in this.props) this.props[id as PropId].end(this.shadows);
     this.oste.end(this.shadows && this.mode === 'won');
     this.marks.end();
+    this.corsie.update(sim, s, dt, time, this.preavviso, this.mode === 'run');
     this.fiorini.end();
     this.fx.update(dt);
     this.store.flush(this.palDirty);

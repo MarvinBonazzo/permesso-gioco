@@ -33,11 +33,10 @@ const TORRE = new THREE.Vector3(5.18, 41.9, -327.5), TORRE_LONTANA = 1.55;
 /** Il lastricato della piazza finiva prima delle case in fondo: qui continua per altri `m` metri, con lo stesso disegno e la luce del suo bordo. */
 function lembo(terra: THREE.BufferGeometry, lato: 1 | -1, m: number): THREE.BufferGeometry {
   const [P, T, L] = ['position', 'uv', 'uv1'].map((n) => terra.getAttribute(n));
-  const spigolo = (sx: number, sz: number): number => {
-    let i = 0;
-    for (let j = 1; j < P.count; j++) if (sx * (P.getX(j) - P.getX(i)) + sz * (P.getZ(j) - P.getZ(i)) > 0 && P.getZ(j) < -290) i = j;
-    return i;
-  };
+  // solo la piazza: partendo da un vertice del piazzale il lembo si stendeva su tutta la strada, sopra al lastricato vero
+  const piazza = Array.from({ length: P.count }, (_, i) => i).filter((i) => P.getZ(i) < -290);
+  const spigolo = (sx: number, sz: number): number =>
+    piazza.reduce((i, j) => (sx * (P.getX(j) - P.getX(i)) + sz * (P.getZ(j) - P.getZ(i)) > 0 ? j : i));
   // i due spigoli su quel lato e quello di fronte, per sapere quanto corre il disegno in un metro
   const a = spigolo(lato, 0.5), b = spigolo(lato, -0.5), c = spigolo(-lato, 0.5), k = (m * lato) / (P.getX(a) - P.getX(c));
   const p: number[] = [], t: number[] = [], l: number[] = [];

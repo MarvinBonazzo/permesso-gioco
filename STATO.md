@@ -21,6 +21,8 @@ Tutto quello che è stato chiesto finora è fatto e pubblicato:
 13. [x] Musica italiana che accelera (`src/audio/musica.ts`, melodie in notazione ABC) e Santa Lucia sul menu.
 14. [x] Nuovi modi di fare punti: `PUNTI` in `src/game/levels.ts`, fiorini in `course.ts`, premi in `sim.ts`.
 15. [x] Festa secondo i vestiti rimasti (`FESTA` in `src/app.ts`), schermata dei livelli sbloccati, nome con "Invio", classifica coi bottoni sotto, immagine da condividere senza sito.
+16. [x] Cinque corsie a terra con la scia che dice dove passare: logica in `src/game/corsie.ts`, disegno in `src/render/corsie.ts`, anticipo in `guida` di ogni livello.
+17. [x] Via il pavimento doppio all'inizio del percorso degli Uffizi, con una prova automatica che cerca le superfici doppie.
 
 ## Come si aggiunge un percorso
 Luogo: `blender/<luogo>.py` (modello e cottura) -> `blender/<luogo>_esporta.py` -> `node scripts/impacchetta.mjs <luogo>` -> `public/citta/<luogo>/`.

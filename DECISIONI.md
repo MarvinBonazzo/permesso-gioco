@@ -116,3 +116,13 @@ Scelte fatte senza chiedere, con il motivo in una riga.
 - **Sono solo un aspetto**: larghezza, velocità, mosse e difficoltà restano quelle del turista che c'è sotto. Così i giocatori finti valgono ancora e la stessa partita resta uguale per tutti.
 - **Con parsimonia**: circa uno su sei, mai due uguali a meno di 60 m. Se fossero dappertutto non farebbero più ridere.
 - **Leggeri**: da vicino hanno al massimo 3.000 triangoli e da lontano circa la metà, e i modelli che non sono in scena non vengono nemmeno scorsi. Col processore rallentato sei volte costano circa mezzo millisecondo a fotogramma.
+
+## Corsie a terra (24 dicembre 2026)
+- **Cinque corsie da un metro, appena visibili**: righe sottili, scia verde con le freccette dove conviene passare, velo rosso dove c'è qualcuno. Il movimento resta libero: le corsie si leggono, non comandano.
+- **La scia guarda dove saranno i turisti, non dove sono**: una guida che manda contro qualcuno sarebbe peggio di nessuna guida. Un giocatore finto che segue solo la scia arriva in fondo 180 volte su 180, con meno di mezzo urto a partita.
+- **I varchi si aprono in mezzo a una corsia**: prima capitavano in un punto qualsiasi e le righe avrebbero ingannato. Anche i fiorini stanno al centro delle corsie. La difficoltà è stata rimisurata: il bravo vince quanto prima in tutti e tre i percorsi (sul ponte le file sono un filo più distanti, perché ora si cambia sempre corsia intera).
+- **La scia compare sempre più tardi**: da 2,2 secondi nel primo livello a 1,15 nell'ultimo, così gli ultimi livelli restano di riflessi.
+
+## Pavimento doppio agli Uffizi (24 dicembre 2026)
+- **Il lembo di lastricato aggiunto in fondo alla piazza partiva dal vertice sbagliato** e si stendeva, stirato a righe, sopra tutto il piazzale. Il controllo dei muri doppi c'era, ma l'avevo passato prima di quella correzione: ora è una prova automatica (`tests/e2e/sfondo.spec.ts`) che gira su tutti e tre i percorsi.
+- **Testate dei marciapiedi in grigio pietra**: erano marroni e sembravano un difetto.

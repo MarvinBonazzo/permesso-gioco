@@ -69,7 +69,7 @@ export const TESTI = {
     { luogo: 'Via de’ Servi', titolo: 'Si fermano di botto!' },
     { luogo: 'Via de’ Servi', titolo: 'Bastoni e fidanzati!' },
     { luogo: 'Lungarno degli Uffizi', titolo: 'Eccoci sull’Arno!' },
-    { luogo: 'Lungarno degli Uffizi', titolo: 'Basta segni!' },
+    { luogo: 'Lungarno degli Uffizi', titolo: 'Ora si fa su i’ serio!' },
     { luogo: 'Verso Ponte Vecchio', titolo: 'Gl’è di là, grullo!' },
     { luogo: 'Piazzale degli Uffizi', titolo: 'Un son mica in coda!' },
     { luogo: 'Piazzale degli Uffizi', titolo: 'Occhio a’ furbi!' },
@@ -150,8 +150,8 @@ export const TESTI = {
   allenamentoFatto: 'Pezzo passato!',
   chiuso: 'Ci devi prima arrivare',
 
-  comandiPc: ['Trascina col mouse, oppure frecce o A / D'],
-  comandiTel: ['Tieni giù il dito e trascinalo di lato'],
+  comandiPc: ['Trascina col mouse, oppure frecce o A / D', 'Segui la scia verde: di lì si passa'],
+  comandiTel: ['Tieni giù il dito e trascinalo di lato', 'Segui la scia verde: di lì si passa'],
 
   schermoIntero: 'Schermo intero: Condividi, poi “Aggiungi alla schermata Home”',
 

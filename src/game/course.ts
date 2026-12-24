@@ -13,7 +13,7 @@
  * E dietro a un varco unico non c'è nessuno nascosto: vedi `STRETTOIA`.
  */
 import { Rng, clamp, lerp, smooth } from './rng';
-import { COURSE_LEN, LANE_HALF, LEVELS, MURO, PERCORSO, PLAYER, PORTA, STRETTOIA, levelAt, scegliPercorso, speedAt, type LevelDef, type Pattern, type PercorsoId } from './levels';
+import { CORSIE, COURSE_LEN, LANE_HALF, LEVELS, MURO, PERCORSO, PLAYER, PORTA, STRETTOIA, levelAt, scegliPercorso, speedAt, type LevelDef, type Pattern, type PercorsoId } from './levels';
 
 export const KINDS = [
   'selfie', 'mappa', 'gelato', 'trolley', 'cappellone', 'guida', 'fotografo',
@@ -408,16 +408,20 @@ function addMove(c: Ctx, t: TouristDef, from: number, endTau?: number, dur?: num
   t.moves.push({ from: to + d, to, x0: from, x1: t.x, warn: warnFor(c) });
 }
 
-/** Sceglie il centro del prossimo varco: raggiungibile, ma di solito diverso dal precedente. */
-function pickGolden(c: Ctx, gap: number): number {
+/** Il centro della corsia più vicina a x che può ospitare un varco largo `gap`; nelle corsie di bordo il varco grande si appoggia al muro. */
+function inCorsia(x: number, gap: number): number {
   const lim = LANE_HALF - gap / 2;
+  return clamp(CORSIE.reduce((a, b) => (Math.abs(b - x) < Math.abs(a - x) ? b : a)), -lim, lim);
+}
+
+/** Sceglie la corsia del prossimo varco: raggiungibile, ma di solito diversa dalla precedente. */
+function pickGolden(c: Ctx, gap: number): number {
   const reach = COMFORT * 0.8 * Math.max(0.25, c.dt - 0.18);
-  for (let i = 0; i < 24; i++) {
-    const x = c.rng.range(-lim, lim);
-    const d = Math.abs(x - c.prev);
-    if (d <= reach && (d > Math.min(0.95, reach * 0.6) || i > 14)) return x;
-  }
-  return clamp(c.prev + c.rng.range(-reach, reach) * 0.6, -lim, lim);
+  const posti = CORSIE.map((x) => inCorsia(x, gap)).filter((x) => Math.abs(x - c.prev) <= reach);
+  const altrove = posti.filter((x) => Math.abs(x - c.prev) > 0.6);
+  // dove le file sono fittissime cambiare corsia ogni volta sarebbe disumano: ogni tanto si resta dov'è
+  if (altrove.length && !c.rng.chance(reach < 1.65 ? 0.32 : 0.06)) return c.rng.pick(altrove);
+  return posti.length ? c.rng.pick(posti) : inCorsia(c.prev, gap);
 }
 
 /** Posizioni occupate ai due lati del varco. */
@@ -597,7 +601,7 @@ function buildWave(c: Ctx, pattern: Pattern, gap: number, xg: number): TouristDe
       const d = rng.range(0.6, 0.85);
       const warn = warnFor(c);
       const rowGap = 0.95;
-      const step = clamp(rng.range(-0.16, 0.16), -0.2, 0.2);
+      const step = rng.range(-0.05, 0.05); // il corridoio resta dentro la sua corsia
       for (let r = 0; r < rows; r++) {
         const sc = c.sc + r * rowGap;
         const gx = clamp(xg + step * r, -LANE_HALF + gap / 2, LANE_HALF - gap / 2);
@@ -634,8 +638,8 @@ function buildWave(c: Ctx, pattern: Pattern, gap: number, xg: number): TouristDe
       break;
     }
     case 'slalom': {
-      // due file ravvicinate con i varchi sfalsati
-      const shift = clamp(rng.sign() * rng.range(0.7, 1.05), -LANE_HALF + gap / 2 - xg, LANE_HALF - gap / 2 - xg);
+      // due file ravvicinate con i varchi sfalsati di una corsia
+      const verso = rng.sign(), shift = inCorsia(xg + (Math.abs(xg + verso) > 2.1 ? -verso : verso), gap) - xg;
       const back = c.v * Math.max(STRETTOIA.dietro + 0.06, 0.5 + Math.abs(shift) / COMFORT);
       for (const x of fillSides(c, xg, gap, lv.fill)) add(mk(c, walker(), x, { w, sc: c.sc }));
       for (const x of fillSides({ ...c, prev: xg }, xg + shift, gap, lv.fill)) {
@@ -770,13 +774,9 @@ function buildWave(c: Ctx, pattern: Pattern, gap: number, xg: number): TouristDe
     }
     case 'trappola': {
       // due porte, e dietro un calciante che all'ultimo corre a tapparne una: di solito la più comoda
-      const lim = LANE_HALF - gap / 2;
-      let falsa = NaN;
-      for (let i = 0; i < 20 && Number.isNaN(falsa); i++) {
-        const x = clamp(c.prev + rng.range(-0.5, 0.5) * (1 + i * 0.15), -lim, lim);
-        if (Math.abs(x - xg) > gap + 0.7) falsa = x;
-      }
-      if (Number.isNaN(falsa)) return [];
+      const altre = CORSIE.map((x) => inCorsia(x, gap)).filter((x) => Math.abs(x - xg) > gap + 0.7);
+      if (!altre.length) return [];
+      const falsa = altre.reduce((a, b) => (Math.abs(b - c.prev) < Math.abs(a - c.prev) ? b : a));
       for (const x of fillSides(c, xg, gap, 1, 0.31, 0.1)) {
         if (Math.abs(x - falsa) < gap / 2 + 0.29) continue;
         ts.push(mk(c, walker(), x, { w: 1.0 }));
@@ -873,7 +873,7 @@ export function generateCourse(seed: number): Course {
           const [a, b] = final ? MURO.finale : MURO.porta;
           gap = sub.range(a, b) + relax;
         }
-        xg = clamp(xg, -LANE_HALF + gap / 2, LANE_HALF - gap / 2);
+        xg = inCorsia(xg, gap);
         const tourists = buildWave(c, pattern, gap, xg);
         if (!tourists.length || !sempreAperta(tourists)) continue;
         const wave: WaveDef = {
@@ -963,8 +963,8 @@ function semina(seed: number, sets: Uint8Array[], safe: Float32Array, laundry: L
       for (let prova = 0; prova < 14; prova++) {
         const s = lerp(da, a, (g + rng.range(0.15, 0.85)) / quanti), k = Math.round(nominalTimeAt(s) / PATH_DT);
         if (k + PASSI * 2 + 15 >= safe.length || laundry.some((l) => Math.abs(l.s - s) < 7)) continue;
-        const x = safe[k] + rng.sign() * rng.range(0.6, 1.55), j = Math.round((x + LANE_HALF) / CELL);
-        if (Math.abs(x) > LANE_HALF - 0.42 || Math.abs(x - safe[k + PASSI * 2 + 15]) > 1.5) continue;
+        const x = Math.round(safe[k] + rng.sign() * rng.range(0.6, 1.55)), j = Math.round((x + LANE_HALF) / CELL);
+        if (Math.abs(x) > 2 || Math.abs(x - safe[k]) < 0.5 || Math.abs(x - safe[k + PASSI * 2 + 15]) > 1.5) continue;
         if (![0, 1, 2].every((i) => sets[k + i * PASSI][j]) || !tornabile(sets, safe, k + PASSI * 2, j)) continue;
         for (let i = 0; i < 3; i++) out.push({ s: NOMINAL_S[k + i * PASSI], x, gruppo });
         gruppo++;

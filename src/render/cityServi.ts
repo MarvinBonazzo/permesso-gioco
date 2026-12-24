@@ -26,6 +26,16 @@ function chiudi(tutte: DatiFacciata[]): DatiFacciata[] {
   });
 }
 
+/** Le testate dei marciapiedi agli incroci erano marroni come i portali, e in ombra quasi nere: qui prendono il grigio della pietra che hanno sopra. */
+function schiarisciTestate(kit: THREE.BufferGeometry): void {
+  const P = kit.getAttribute('position'), C = kit.getAttribute('color'), max = (v: number, t: number): number => Math.min(1, Math.max(0.42, v) * t);
+  for (let i = 0; i < P.count; i++) {
+    const x = Math.abs(P.getX(i)), z = P.getZ(i);
+    if (P.getY(i) > 0.14 || x > 4.77 || x < 2.5 || ![-90.987, -182.987].some((q) => Math.abs(z - q) < 0.004)) continue;
+    C.setXYZ(i, max(C.getX(i), 0.96), max(C.getY(i), 1.08), max(C.getZ(i), 1.3));
+  }
+}
+
 export async function creaServi(m: Magazzino): Promise<Luogo> {
   const [d, geo] = await Promise.all([m.json<Dati>('servi/dati.json'), m.modelli('servi/modelli.glb')]);
   const tipi = Object.keys(d.muri);
@@ -40,6 +50,7 @@ export async function creaServi(m: Magazzino): Promise<Luogo> {
   const dietro = fodera(case_.filter((f) => f.k !== 'volta'), (k) => geo[`f_${k}`]);
   for (const p of [...palazzi, dietro]) fisso(g, p);
   fisso(g, new THREE.Mesh(geo.strada, matTerra(strada, luceS, d.scala, S, d.terra)));
+  schiarisciTestate(geo.kit);
   fisso(g, new THREE.Mesh(geo.kit, matKit(kit, d.scala)));
   // il sottopasso (blender/servi.py, `botte`): dal Lungarno si vede solo quello, il resto della via coprirebbe le case
   const volta = primaQuesti(geo.kit, (tre) => tre.every((q) => q.x < BOTTE.x + 0.02 && Math.abs(q.z - BOTTE.z) < 2.75 && q.y < 5.4));
