@@ -2,11 +2,13 @@
 import * as S from './sintesi';
 import type { Premio } from '../game/sim';
 import type { Richiesta, Risposta } from './suoni.worker';
-import { accordo, ARRANGIAMENTI, FANFARA, FANFARA_ACCORDI, type Arrangiamento } from './musica';
+import { accordo, aria, entra, FANFARA, FANFARA_ACCORDI, SANTA_LUCIA, type Corsa } from './musica';
 
 type Nome = S.Suono;
-const CORDE: [Nome, number][] = [['corda60', 60], ['corda67', 67], ['corda74', 74], ['corda81', 81], ['corda88', 88]];
+const CORDE: [Nome, number][] = [['corda46', 46], ['corda53', 53], ['corda60', 60], ['corda67', 67], ['corda74', 74], ['corda81', 81], ['corda88', 88]];
 const VUOTO = 0.0001;
+/** la musica resta bassa, sotto a voci e passi; verso la fine si fa un po' più avanti */
+const PIANO = 0.24, FORTE = 0.32;
 
 export class GameAudio {
   muted = false;
@@ -25,10 +27,17 @@ export class GameAudio {
   private voce = 0;
   private attese = new Map<number, (o: S.Onda) => void>();
   private livello = 0;
-  private suonando = false;
+  private suonando: '' | 'corsa' | 'menu' = '';
   private passo = 0;
   private prossima = 0;
-  private arr: Arrangiamento = ARRANGIAMENTI[0];
+  private corsa: Corsa = aria(1).corsa;
+  private tono = aria(1).tono;
+  /** il tono nuovo entra alla prossima battuta */
+  private tonoDopo = this.tono;
+  /** a che punto del percorso si è, da 0 a 1: più avanti, più in fretta */
+  private avanti = 0;
+  /** la musica del menu ha il suo volume: sfuma mentre parte la corsa */
+  private salotto!: GainNode;
   private fermo = false;
   private folla: GainNode | null = null;
   private fiume: GainNode | null = null;
@@ -76,7 +85,8 @@ export class GameAudio {
     this.freno = c.createDelay(3);
     this.freno.delayTime.value = 0;
     this.freno.connect(this.uscita);
-    this.musica = g(0.42, this.freno);
+    this.musica = g(PIANO, this.freno);
+    this.salotto = g(0, this.uscita);
   }
 
   /** Si chiama appena il gioco è carico: i suoni si preparano mentre si guarda la schermata iniziale. */
@@ -181,80 +191,116 @@ export class GameAudio {
 
   level(n: number): void {
     this.livello = n;
+    const { corsa, tono } = aria(n);
+    if (corsa !== this.corsa) this.passo = 0;
+    this.corsa = corsa;
+    this.tonoDopo = tono;
     if (!this.c) return;
-    const nuovo = ARRANGIAMENTI[n] ?? ARRANGIAMENTI[0];
-    // cambia brano o tono: si riparte da capo, altrimenti si continua dalla stessa battuta, più in fretta
-    if (nuovo.brano !== this.arr.brano) this.passo = 0;
-    this.arr = nuovo;
     if (n > 1) this.fx('cassa', 0.7);
     if (n === 1) this.campane(3, 1.9);
     if (n === 4) this.campane(2, 1.6, 0.5);
   }
-  start(level: number): void {
+  start(level: number, avanti = 0): void {
     this.livello = level;
-    this.arr = ARRANGIAMENTI[level] ?? ARRANGIAMENTI[0];
+    this.avanti = avanti;
+    ({ corsa: this.corsa, tono: this.tono } = aria(level));
+    this.tonoDopo = this.tono;
     this.passo = 0;
     this.prossima = 0;
-    this.suonando = true;
+    this.suonando = 'corsa';
     if (!this.c) return;
     const t = this.c.currentTime;
+    this.salotto.gain.setTargetAtTime(0, t, 0.08);
     this.freno.delayTime.cancelScheduledValues(t);
     this.freno.delayTime.setValueAtTime(0, t);
     this.musica.gain.cancelScheduledValues(t);
-    this.musica.gain.setTargetAtTime(0.42, t, 0.03);
+    this.musica.gain.setTargetAtTime(PIANO, t, 0.03);
     this.vocine?.stop();
     this.vocine = null;
   }
   stop(): void {
-    this.suonando = false;
-    if (this.c) this.musica.gain.setTargetAtTime(0, this.c.currentTime, 0.12);
+    this.suonando = '';
+    if (!this.c) return;
+    this.musica.gain.setTargetAtTime(0, this.c.currentTime, 0.12);
+    this.salotto.gain.setTargetAtTime(0, this.c.currentTime, 0.2);
+  }
+  /** Schermata iniziale: una barcarola lenta, e la folla tace. */
+  menu(): void {
+    if (this.suonando === 'menu') return;
+    this.stop();
+    this.suonando = 'menu';
+    this.passo = 0;
+    this.prossima = 0;
   }
 
-  private corda(m: number, t: number, vol: number, dura: number): void {
+  private corda(m: number, t: number, vol: number, dura: number, dove: AudioNode = this.musica): void {
     let best = CORDE[0];
     for (const k of CORDE) if (Math.abs(k[1] - m) < Math.abs(best[1] - m)) best = k;
-    this.da(best[0], this.musica, vol, 2 ** ((m - best[1]) / 12), t, 0, dura);
+    this.da(best[0], dove, vol, 2 ** ((m - best[1]) / 12), t, 0, dura);
   }
-  /** suona un ottavo della partitura */
+  /** suona un ottavo della corsa: gli strumenti si aggiungono uno alla volta, man mano che ci si avvicina */
   private ottavo(p: number, t: number, d: number): void {
-    const a = this.arr, b = a.brano, n = b.canto[p % b.canto.length];
-    const [basso, quinta, voci] = b.accordi[Math.floor(p / 6) % b.accordi.length];
-    const e = p % 6, forte = e === 0 ? 1 : e === 3 ? 0.88 : 0.72;
+    const b = this.corsa.brano, k = this.avanti, e = p % 6, meta = Math.floor(p / 3);
+    if (e === 0) this.tono = this.tonoDopo;
+    const n = b.canto[p], tenuta = b.tenuta[p], tono = this.tono, forte = e === 0 ? 1 : e === 3 ? 0.88 : 0.72;
+    const acc = b.accordi[meta], [basso, quinta, voci] = acc, stesso = e >= 3 && b.accordi[meta - 1][0] === basso;
     if (n > 0) {
       let lunga = 1;
       while (lunga < 6 && b.canto[(p + lunga) % b.canto.length] === 0) lunga++;
-      const m = n + a.tono;
-      this.corda(m, t, 0.62 * forte, a.secco ? d * 0.6 : d * lunga);
-      // le note lunghe del mandolino si tengono vive ribattendole
-      if (lunga > 1 && !a.secco) for (let k = 1; k < lunga * 2; k++) this.corda(m, t + (k * d) / 2, 0.36 * forte, d * 0.6);
-      if (a.clarino) {
-        const giu = m > 79 ? m - 12 : m;
-        const [nome, base]: [Nome, number] = giu > 72 ? ['clarino79', 79] : ['clarino67', 67];
-        this.da(nome, this.musica, 0.24 * a.clarino * forte, 2 ** ((giu - base) / 12), t, 0, Math.min(0.5, d * lunga * (a.secco ? 0.35 : 0.85)));
+      const m = n + tono;
+      this.corda(m, t, 0.62 * forte, d * lunga);
+      if (lunga > 1) this.corda(m, t + d / 2, 0.3 * forte, d * 0.6);
+      const ottava = entra(k, 0.8);
+      if (ottava) this.corda(m + 12, t, 0.26 * ottava * forte, d * lunga);
+      const cl = entra(k, 0.32);
+      if (cl) {
+        const giu = m > 79 ? m - 12 : m, [nome, base]: [Nome, number] = giu > 72 ? ['clarino79', 79] : ['clarino67', 67];
+        this.da(nome, this.musica, 0.22 * cl * forte, 2 ** ((giu - base) / 12), t, 0, Math.min(0.5, d * lunga * 0.85));
       }
+    } else if (!n) {
+      // le note lunghe del mandolino si tengono vive ribattendole, e sotto un secondo mandolino corre sull'accordo
+      for (const mezzo of [0, 0.5]) this.corda(tenuta + tono, t + mezzo * d, 0.26, d * 0.6);
+      if (k > 0.2) this.corda(voci[e % 3] + tono + 12, t, 0.2, d * 0.8);
     }
-    if (e === 0 || e === 3) this.da('tuba', this.musica, 0.72, 2 ** (((e ? quinta : basso) + a.tono - 43) / 12), t, 0, d * 1.7);
-    else if (a.fisa && (e === 2 || e === 5 || (a.ritmo >= 2 && !a.secco))) for (const v of voci) this.da('ancia', this.musica, 0.13 * a.fisa * (e === 2 || e === 5 ? 1 : 0.6), 2 ** ((v + a.tono - 64) / 12), t, 0, d * 0.42);
-    if (a.ritmo >= 1) this.da('sonagli', this.musica, [0.4, 0.13, 0.24, 0.36, 0.13, 0.27][e], 1, t);
-    if (a.ritmo >= 2 && e === 3) this.da('mani', this.musica, 0.34, 1, t);
-    if (a.ritmo >= 3 && (e === 0 || e === 5)) this.da('cassa', this.musica, e ? 0.3 : 0.55, 1, t);
+    if (e === 0 || e === 3) this.da('tuba', this.musica, 0.7, 2 ** (((stesso ? quinta : basso) + tono - 43) / 12), t, 0, d * 1.7);
+    else if (e === 2 || e === 5 || k > 0.5) for (const v of voci) this.da('ancia', this.musica, (0.08 + 0.05 * k) * (e === 2 || e === 5 ? 1 : 0.55), 2 ** ((v + tono - 64) / 12), t, 0, d * 0.42);
+    const tamburello = entra(k, 0.05), mani = entra(k, 0.5), cassa = entra(k, 0.66);
+    if (tamburello) this.da('sonagli', this.musica, [0.4, 0.13, 0.24, 0.36, 0.13, 0.27][e] * tamburello, 1, t);
+    if (mani && e === 3) this.da('mani', this.musica, 0.34 * mani, 1, t);
+    if (cassa && (e === 0 || e === 3 || e === 5)) this.da('cassa', this.musica, (e ? 0.3 : 0.55) * cassa, 1, t);
+  }
+  /** Santa Lucia, piano piano: chitarra ad arpeggio, fisarmonica dolce e un mandolino che la segue da lontano */
+  private barcarola(p: number, t: number, d: number): void {
+    const b = SANTA_LUCIA, e = p % 6, n = b.canto[p], [basso, , voci] = b.accordi[Math.floor(p / 3)], g = this.salotto;
+    if (e === 0) this.corda(basso + 12, t, 0.5, d * 5, g);
+    else this.corda(voci[[0, 0, 1, 2, 1, 2][e]], t, e % 2 ? 0.2 : 0.26, d * 3, g);
+    if (n <= 0) return;
+    let lunga = 1;
+    while (lunga < 6 && b.canto[(p + lunga) % b.canto.length] === 0) lunga++;
+    this.da('mantice', g, 0.3, 2 ** ((n - 71) / 12), t, 0, d * lunga * 0.96);
+    this.corda(n, t + 0.02, 0.24, d * lunga + 0.3, g);
   }
   private batti(): void {
-    const c = this.c!;
-    if (!this.suoni.ancia || this.fermo || c.state !== 'running') return;
-    if (this.prossima < c.currentTime - 0.12) this.prossima = c.currentTime + 0.06;
+    const c = this.c!, menu = this.suonando === 'menu';
+    if (!this.suoni[menu ? 'mantice' : 'ancia'] || this.fermo || c.state !== 'running') return;
+    if (!this.prossima || this.prossima < c.currentTime - 0.12) {
+      // il menu aspetta un attimo: chi ha già premuto "Gioca" non deve sentirne un pezzetto
+      this.prossima = c.currentTime + (menu ? 0.6 : 0.06);
+      if (menu) this.salotto.gain.setTargetAtTime(0.42, c.currentTime + 0.5, 0.5);
+    }
     while (this.prossima < c.currentTime + 0.18) {
-      const d = 60 / (this.arr.tempo * 3);
-      this.ottavo(this.passo, this.prossima, d);
+      const { da, a } = this.corsa, d = menu ? 0.33 : 60 / ((da + (a - da) * this.avanti) * 3);
+      if (menu) this.barcarola(this.passo, this.prossima, d);
+      else this.ottavo(this.passo, this.prossima, d);
       this.prossima += d;
-      this.passo = (this.passo + 1) % 96;
+      this.passo = (this.passo + 1) % (menu ? SANTA_LUCIA : this.corsa.brano).canto.length;
     }
   }
   /** la musica rallenta di colpo fino a fermarsi, come un disco spento */
   private strozza(sec: number): void {
     const c = this.c!, t = c.currentTime, n = 48, curva = new Float32Array(n);
     for (let i = 0; i < n; i++) curva[i] = ((i / (n - 1)) ** 2 * sec) / 2;
-    this.suonando = false;
+    this.suonando = '';
     try {
       this.freno.delayTime.cancelScheduledValues(t);
       this.freno.delayTime.setValueCurveAtTime(curva, t, sec);
@@ -342,7 +388,7 @@ export class GameAudio {
   win(): void {
     const c = this.c;
     if (!c) return;
-    this.suonando = false;
+    this.suonando = '';
     const t = c.currentTime + 0.05, d = 0.145;
     this.musica.gain.cancelScheduledValues(t);
     this.musica.gain.setTargetAtTime(0.5, t, 0.02);
@@ -412,15 +458,15 @@ export class GameAudio {
 
   // ---------------------------------------------------------------- a ogni fotogramma
 
-  update(dt: number, s: { running: boolean; crowd: number; fiume: number }): void {
+  update(dt: number, s: { running: boolean; crowd: number; fiume: number; avanti: number }): void {
     const c = this.c;
     if (!c || c.state !== 'running') return;
+    if (s.running) this.avanti = s.avanti;
     if (this.suonando) this.batti();
     const t = c.currentTime;
-    {
-      this.folla?.gain.setTargetAtTime(s.running ? 0.16 + Math.min(0.42, s.crowd * 0.026) : 0.2, t, 0.5);
-      this.fiume?.gain.setTargetAtTime(s.fiume, t, 0.8);
-    }
+    if (this.suonando === 'corsa') this.musica.gain.setTargetAtTime(PIANO + (FORTE - PIANO) * this.avanti, t, 0.3);
+    this.folla?.gain.setTargetAtTime(s.running ? 0.16 + Math.min(0.42, s.crowd * 0.026) : this.suonando === 'menu' ? 0 : 0.2, t, 0.5);
+    this.fiume?.gain.setTargetAtTime(s.fiume, t, 0.8);
     if (!s.running) return;
     this.chiacchiera -= dt;
     if (this.chiacchiera <= 0) {

@@ -1,94 +1,111 @@
 /**
- * La musica: quattro danze in 6/8 scritte per il gioco, suonate da mandolino, fisarmonica, tuba e clarinetto.
- * Sotto c'è solo la partitura; chi suona è audio.ts.
+ * La musica: arie italiane di pubblico dominio, riarrangiate per mandolino, fisarmonica, tuba, clarinetto e tamburello.
+ * Le melodie sono scritte in notazione ABC (https://abcnotation.com), come girano fra i suonatori. Chi suona è audio.ts.
  */
-const NOTE: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
-/** "D5" -> 74; '-' tiene la nota di prima (0), '.' è pausa (-1) */
-function leggi(riga: string): number[] {
-  return riga.trim().split(/\s+/).map((t) => {
-    if (t === '-') return 0;
-    if (t === '.') return -1;
-    const m = /^([A-G])(#|b)?(\d)$/.exec(t)!;
-    return 12 * (Number(m[3]) + 1) + NOTE[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0);
-  });
+const GRADI: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+/** accordo -> [basso, quinta al basso, tre note a mezza altezza] */
+export type Accordo = [number, number, number[]];
+export function accordo(nome: string): Accordo {
+  const m = /^([A-G])(#?)(m?)(7?)$/.exec(nome)!, r = (GRADI[m[1]] + (m[2] ? 1 : 0)) % 12;
+  const giu = (n: number): number => 36 + (((n % 12) + 12) % 12), mezzo = (n: number): number => 56 + (((n - 56) % 12) + 12) % 12;
+  return [giu(r), giu(r + 7), [r, r + (m[3] ? 3 : 4), r + (m[4] ? 10 : 7)].map(mezzo).sort((a, b) => a - b)];
 }
-/** accordo -> [basso, quinta al basso, tre note] */
-const ACCORDI: Record<string, [number, number, number[]]> = {
-  G: [43, 38, [59, 62, 67]], C: [36, 43, [60, 64, 67]], D7: [38, 45, [60, 62, 66]], D: [38, 45, [57, 62, 66]], Em: [40, 47, [59, 64, 67]],
-  B7: [47, 42, [57, 63, 66]], A7: [45, 40, [61, 64, 67]], Am: [45, 40, [60, 64, 69]],
-  Dm: [38, 45, [57, 62, 65]], F: [41, 36, [57, 60, 65]], E7: [40, 47, [56, 62, 64]],
-};
+
 export interface Brano {
-  /** una nota ogni ottavo, 6 per battuta */
+  /** una casella per ottavo, sei per battuta: la nota, 0 se continua quella di prima, -1 se è pausa */
   canto: number[];
-  accordi: [number, number, number[]][];
+  /** la nota che sta suonando in quella casella, anche quando è tenuta */
+  tenuta: number[];
+  /** un accordo ogni mezza battuta */
+  accordi: Accordo[];
 }
-const brano = (righe: string[], accordi: string): Brano => ({ canto: leggi(righe.join(' ')), accordi: accordi.trim().split(/\s+/).map((a) => ACCORDI[a]) });
+/** Legge il poco di ABC che serve: note con durata in ottavi, alterazioni, legature, accordi fra virgolette. `diesis` = note alterate in chiave. */
+export function leggi(abc: string, diesis = ''): Brano {
+  const canto: number[] = [], tenuta: number[] = [], sigle: string[] = [];
+  let ora = 'C', legata = 0, fuori: Record<string, number> = {};
+  for (const m of abc.matchAll(/"([^"]+)"|\||([\^_=]?)([A-Ga-gz])([,']*)(\d*)(-?)/g)) {
+    if (m[0] === '|') {
+      if (canto.length % 6) throw new Error(`battuta storta: ${canto.length} ottavi`);
+      fuori = {};
+      continue;
+    }
+    if (m[1]) { ora = m[1]; continue; }
+    const lungo = Number(m[5] || 1), su = m[3].toUpperCase(), chi = m[3] + m[4];
+    if (m[2]) fuori[chi] = m[2] === '^' ? 1 : m[2] === '_' ? -1 : 0;
+    const n = m[3] === 'z' ? -1 : 60 + GRADI[su] + (m[3] === su ? 0 : 12) + (fuori[chi] ?? (diesis.includes(su) ? 1 : 0)) + [...m[4]].reduce((t, c) => t + (c === ',' ? -12 : 12), 0);
+    for (let i = 0; i < lungo; i++) {
+      sigle.push(ora);
+      canto.push(n < 0 ? -1 : i || legata === n ? 0 : n);
+      tenuta.push(n);
+    }
+    legata = m[6] ? n : 0;
+  }
+  const accordi: Accordo[] = [];
+  for (let i = 0; i < canto.length; i += 3) accordi.push(accordo(sigle[i]));
+  return { canto, tenuta, accordi };
+}
+/** Unisce i pezzi: ogni pezzo finisce con mezza battuta vuota "@", dove va la rincorsa di quello che viene dopo. */
+function cuci(pezzi: [corpo: string, rincorsa: string][]): string {
+  return pezzi.map(([corpo], i) => corpo.replace('@', pezzi[(i + 1) % pezzi.length][1])).join(' | ');
+}
 
-/** Via dei Servi: allegra, da banda di paese */
-export const PASSEGGIO = brano([
-  'D5 D5 D5 E5 D5 B4', 'D5 - B4 G4 - -', 'C5 C5 C5 D5 C5 A4', 'B4 - D5 B4 - -',
-  'E5 E5 E5 G5 E5 C5', 'D5 - B4 G4 - B4', 'A4 B4 C5 D5 E5 F#5', 'G5 - D5 G5 - -',
-  'B5 - G5 E5 - G5', 'A5 F#5 D#5 B4 - -', 'G5 - E5 B4 - E5', 'G5 F#5 E5 D5 - -',
-  'E5 - G5 C6 - G5', 'B5 - G5 D5 - G5', 'A5 G5 F#5 E5 D5 C#5', 'D5 D#5 E5 F5 F#5 -',
-], 'G G D7 G C G D7 G Em B7 Em Em C G A7 D7');
+// ------------------------------------------------------------------ Tarantella napoletana (tradizionale)
 
-/** Lungarno: più scura e affannata, i turisti ora arrivano a frotte */
-export const LUNGARNO = brano([
-  'E5 F#5 G5 E5 B4 E5', 'G5 F#5 E5 F#5 D#5 B4', 'E5 F#5 G5 E5 G5 B5', 'A5 G5 F#5 D#5 - B4',
-  'G5 E5 C5 E5 G5 C6', 'B5 G5 D5 G5 B5 D6', 'C6 A5 E5 F#5 D#5 B4', 'E5 - B4 E5 - -',
-  'G5 G5 G5 B5 - G5', 'F#5 F#5 F#5 A5 - F#5', 'E5 E5 E5 G5 - E5', 'D#5 F#5 A5 F#5 D#5 B4',
-  'E5 G5 B5 E6 - B5', 'C6 - G5 E5 G5 C6', 'B5 A5 G5 F#5 E5 D#5', 'E5 B4 D#5 E5 - -',
-], 'Em B7 Em B7 C G Am Em G D C B7 Em C B7 Em');
+const T1: [string, string] = ['"Am"e2e a2a | e2e e2e | "Dm"f2f fgf | "Am"f2e efe | "E7"e2d ded | "Am"d2c cdc | "E7"B2B c2B | "Am"A2z @', 'a2a'];
+const T2: [string, string] = ['"Am"cBc "Dm"dcB | "Am"cBc "Dm"dcB | "Am"cBA "E7"^GAB | "Am"A2z A2B | "Am"cBc "Dm"dcd | "Am"ede "Dm"fed | "Am"cBA "E7"^GAB | "Am"A2z @', 'A2B'];
+const T3: [string, string] = ['"C"cBc ece | g2g gag | "G7"g2f fgf | "C"f2e "G7"GAB | "C"cBc ece | g2g g^fg | "G7"bag fed | "C"c2z @', 'GAB'];
+const T4: [string, string] = ['"C"g2g a2g | "G7"f2e d2e | f2f g2f | "C"e2d c2e | "A7"g2g a2g | "Dm"f2e d2e | "G7"fgf e2d | "C"c2z @', 'e2f'];
+export const TARANTELLA = leggi(cuci([T1, T1, T2, T2, T3, T3, T4, T4]));
 
-/** Uffizi e Signoria: un ballo di corte, col giro della Follia, ballato di corsa */
-export const PIAZZALE = brano([
-  'D5 - F5 A5 G5 F5', 'E5 - C#5 A4 - C#5', 'D5 E5 F5 G5 F5 D5', 'E5 - C5 G4 - C5',
-  'F5 - A5 C6 A5 F5', 'G5 - E5 C5 - E5', 'F5 E5 D5 A5 F5 D5', 'E5 - - C#5 - A4',
-  'D5 D5 D5 F5 - D5', 'C#5 C#5 C#5 E5 - C#5', 'D5 F5 A5 D6 - A5', 'C6 - G5 E5 G5 C6',
-  'A5 C6 A5 F5 A5 C6', 'G5 - E5 G5 F5 E5', 'E5 F5 E5 C#5 B4 C#5', 'D5 - A4 D5 - -',
-], 'Dm A7 Dm C F C Dm A7 Dm A7 Dm C F C A7 Dm');
+// ------------------------------------------------------------------ Funiculì funiculà (Luigi Denza, 1880)
 
-/** Ponte Vecchio al tramonto: l'ultima corsa */
-export const PONTE = brano([
-  'A4 C5 E5 A5 - E5', 'G#5 - E5 D5 B4 G#4', 'A4 C5 E5 A5 B5 C6', 'B5 A5 G#5 E5 - -',
-  'A5 F5 C5 F5 A5 C6', 'G5 E5 C5 E5 G5 C6', 'A5 F5 D5 F5 E5 D5', 'E5 - G#5 B5 - -',
-  'C6 C6 C6 A5 - E5', 'B5 B5 B5 G5 - D5', 'A5 A5 A5 F5 - C5', 'G#5 B5 D6 B5 G#5 E5',
-  'A5 - C6 F5 A5 C6', 'G5 - C6 E5 G5 C6', 'D6 C6 B5 A5 G#5 B5', 'A5 E5 G#5 A5 - -',
-], 'Am E7 Am E7 F C Dm E7 Am G F E7 F C E7 Am');
+export const FUNICULI = leggi(`
+"G"g6- | g2g f2f | d2d e2e | B3 B3- | B2B "D7"A2G | "G"G6 | z2B "D7"A2G | "G"G6 | G2z z2d |
+"G"g6- | g2g f2f | d2d e2e | B3 B3- | B2B "D7"A2G | "G"G6 | z2B "D7"A2G | "G"G6 | G2z z2B |
+"Bm"B6- | B2B "F#7"^c2^c | "Bm"B2B "F#7"^c2^c | "Bm"B3 B3- | B2F "F#7"F2F | "Bm"F6 | z2F "F#7"F2F | "Bm"F6 | F2z z2d |
+"D"d6- | d2d "A7"e2e | "D"d2d "A7"e2e | "D"d3 d3- | d2A "A7"A2A | "D"A6 | z2A "A7"A2A | "D"A6 | A2z z3 |
+${`"D7"f3 ez2 | f3 ez2 | g2f e2g | f6 | f3 ez2 | f3 ez2 | g2f e2g | "G"d2B B2B |
+"B7"B2B B2B | "Em"B2B B2B | "B7"B2B B2B | "Em"g6 | "C"a2g e2g | "G"d2B B2c | "D7"d2c B2A | "G"G3 z3 |`.repeat(2).replace(/z3 \|$/, 'z2d |')}`, 'F');
 
-export interface Arrangiamento {
+// ------------------------------------------------------------------ Quadriglia napoletana (tradizionale)
+
+const Q1: [string, string] = ['"G"d2B BAG | d2B BAG | "D7"F2F E2E | "G"D2B Bc^c | "G"d2B BAG | d2B BAG | "D7"FED CB,A, | "G"G,2@', 'B Bc^c'];
+const Q2: [string, string] = ['"D7"f2f e2e | "G"d2z gag | "D7"fgf efe | "G"d2B Bc^c | "G"d2B BAG | d2B BAG | "D7"FED CB,A, | "G"G,2@', 'z gag'];
+const Q3: [string, string] = ['"C"G2E E=F^F | G2E cdc | "G7"BcB ABA | "C"G2E E=F^F | "C"G2E E=F^F | G2E cdc | "G7"BAG =FED | "C"C2@', 'E E=F^F'];
+export const QUADRIGLIA = leggi(cuci([Q1, Q1, Q2, Q2, Q3, Q3]), 'F');
+
+// ------------------------------------------------------------------ Santa Lucia (aria napoletana, Teodoro Cottrau, 1849): lenta, per il menu
+
+const S1 = '"C"G2 G3 c | "G7"cB B4 | "F"F2 F3 A | "C"AG G4 | "A7"E2 A2 G2 | "Dm"G_G F4 | "G7"F2 E2 D2 | "C"A2 G4 |';
+const S2 = (coda: string): string => `"C"e2 d2 c2 | "G7"BA d4 | "F"d2 c2 A2 | "C"^FG c4 | "C"ec cG GE | "Dm"Fd d4 | ${coda} |`;
+export const SANTA_LUCIA = leggi(`${S1} ${S1} ${S2('"G7"d2 A3 B | "G7"d2 "C"c4')} ${S2('"G7"d2 e3 d | "G7"d2 "C"c4')} "C"z6`);
+
+// ------------------------------------------------------------------ chi suona cosa
+
+/** Un percorso, un'aria: parte tranquilla e accelera di continuo fino al traguardo; a ogni livello sale di tono. */
+export interface Corsa {
   brano: Brano;
-  /** battiti (ottavi puntati) al minuto */
-  tempo: number;
-  /** semitoni in più */
-  tono: number;
-  fisa: number;
-  clarino: number;
-  /** 0 niente, 1 sonagli, 2 anche battimani, 3 anche grancassa */
-  ritmo: 0 | 1 | 2 | 3;
-  /** note corte, in punta di piedi */
-  secco: boolean;
+  /** battiti (ottavi puntati) al minuto alla partenza e all'arrivo */
+  da: number;
+  a: number;
+  /** semitoni in più, livello per livello: si comincia bassi */
+  toni: number[];
 }
-/** indice = livello; 0 è la schermata iniziale */
-export const ARRANGIAMENTI: Arrangiamento[] = [
-  { brano: PASSEGGIO, tempo: 96, tono: 0, fisa: 0.35, clarino: 0, ritmo: 0, secco: false },
-  { brano: PASSEGGIO, tempo: 116, tono: 0, fisa: 0.6, clarino: 0, ritmo: 1, secco: false },
-  { brano: PASSEGGIO, tempo: 125, tono: 0, fisa: 0.8, clarino: 0.6, ritmo: 1, secco: false },
-  { brano: PASSEGGIO, tempo: 135, tono: 2, fisa: 0.9, clarino: 0.8, ritmo: 2, secco: false },
-  { brano: LUNGARNO, tempo: 143, tono: 0, fisa: 0.9, clarino: 0.7, ritmo: 2, secco: false },
-  { brano: LUNGARNO, tempo: 150, tono: 0, fisa: 0.35, clarino: 0.45, ritmo: 1, secco: true },
-  { brano: LUNGARNO, tempo: 165, tono: 2, fisa: 1, clarino: 1, ritmo: 3, secco: false },
-  { brano: PIAZZALE, tempo: 156, tono: 0, fisa: 0.6, clarino: 0.8, ritmo: 2, secco: false },
-  { brano: PIAZZALE, tempo: 164, tono: 0, fisa: 0.35, clarino: 0.5, ritmo: 1, secco: true },
-  { brano: PIAZZALE, tempo: 175, tono: 2, fisa: 1, clarino: 1, ritmo: 3, secco: false },
-  { brano: PONTE, tempo: 168, tono: 0, fisa: 0.8, clarino: 0.8, ritmo: 2, secco: false },
-  { brano: PONTE, tempo: 177, tono: 0, fisa: 0.4, clarino: 0.6, ritmo: 1, secco: true },
-  { brano: PONTE, tempo: 188, tono: 2, fisa: 1, clarino: 1, ritmo: 3, secco: false },
+export const CORSE: { livelli: [number, number]; corsa: Corsa }[] = [
+  { livelli: [1, 6], corsa: { brano: TARANTELLA, da: 94, a: 178, toni: [-7, -6, -5, -4, -3, -2] } },
+  { livelli: [7, 9], corsa: { brano: FUNICULI, da: 106, a: 186, toni: [-6, -4, -2] } },
+  { livelli: [10, 12], corsa: { brano: QUADRIGLIA, da: 116, a: 196, toni: [-3, -1, 1] } },
 ];
+/** l'aria e il tono di un livello */
+export function aria(livello: number): { corsa: Corsa; tono: number } {
+  const r = CORSE.find((c) => livello >= c.livelli[0] && livello <= c.livelli[1]) ?? CORSE[0];
+  return { corsa: r.corsa, tono: r.corsa.toni[livello - r.livelli[0]] ?? r.corsa.toni[0] };
+}
+/** quanto si sente ogni strumento a che punto del percorso (0-1): si aggiungono uno alla volta */
+export const entra = (k: number, da: number, in_ = 0.08): number => Math.max(0, Math.min(1, (k - da) / in_));
+
 /** Fanfara dell'arrivo: [ottavi dall'inizio, nota, durata in ottavi] */
 export const FANFARA: [number, number, number][] = [
   [0, 67, 1], [1, 71, 1], [2, 74, 1], [3, 79, 3], [6, 76, 1], [7, 76, 1], [8, 79, 1], [9, 83, 3], [12, 81, 1], [13, 79, 1], [14, 78, 1], [15, 79, 6],
 ];
 export const FANFARA_ACCORDI: [number, string][] = [[0, 'G'], [3, 'G'], [6, 'C'], [9, 'G'], [12, 'D7'], [15, 'G']];
-export const accordo = (n: string): [number, number, number[]] => ACCORDI[n];

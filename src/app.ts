@@ -318,7 +318,7 @@ export class App {
     this.intro = 1;
     this.ui.hideCards();
     this.ui.show('title');
-    this.audio.stop();
+    this.audio.menu();
     const r = this.primato;
     this.ui.setRecord(r.games ? (r.wins ? `${TESTI.record}: ${r.bestPoints} punti, ${r.bestWorn} vestiti su 6` : `${TESTI.record}: ${Math.floor(r.bestMeters)} metri su ${COURSE_LEN}`) : '');
     setTimeout(() => this.prepara(), 500);
@@ -378,7 +378,7 @@ export class App {
     this.ui.setWorn(worn, false);
     this.ui.show(null);
     this.audio.unlock();
-    this.audio.start(this.sim.level.id);
+    this.audio.start(this.sim.level.id, this.sim.s / COURSE_LEN);
     this.drain();
   }
 
@@ -667,7 +667,7 @@ export class App {
     this.ui.updateBubble(real);
     this.controls.scale = this.metersPerPixel();
 
-    this.audio.update(real, { running: this.state === 'run', crowd: sim.tourists.length, fiume: this.fiume(s) });
+    this.audio.update(real, { running: this.state === 'run', crowd: sim.tourists.length, fiume: this.fiume(s), avanti: Math.min(1, s / COURSE_LEN) });
     view.shadows = this.quality.shadows;
     ({ extras: view.vita, vicino: view.vicino, lontano: view.lontano } = this.quality.step);
     if (!draw) return;

@@ -102,6 +102,19 @@ export function ancia(midi: number, sec = 0.9): Onda {
   }
   return chiudi(o, 0.8, 0.05);
 }
+/** Fisarmonica dolce, per le note lunghe: due lamelle appena scordate, attacco lento, niente spigoli. */
+export function mantice(midi: number, sec: number): Onda {
+  const o = vuota(sec), f = hz(midi), lp = new Filtro(1500, 0.6);
+  let a = 0, b = 0.3;
+  for (let i = 0; i < o.length; i++) {
+    const t = i / FREQ;
+    a = (a + (f * 0.9985) / FREQ) % 1;
+    b = (b + (f * 1.0025) / FREQ) % 1;
+    const x = Math.sin(TAU * a) + Math.sin(TAU * b) + 0.4 * (Math.sin(2 * TAU * a) + Math.sin(2 * TAU * b)) + 0.22 * Math.sin(3 * TAU * a) + 0.1 * Math.sin(5 * TAU * b);
+    o[i] = lp.passa(x).basso * Math.min(1, t / 0.07) * Math.exp(-t * 0.35);
+  }
+  return chiudi(o, 0.8, 0.25);
+}
 /** Basso tuba: fondamentale tonda con un po' di fiato in cima. */
 export function tuba(midi: number, sec = 0.55): Onda {
   const o = vuota(sec), f = hz(midi);
@@ -259,16 +272,18 @@ export function coulisse(da: number, a: number, sec: number): Onda {
   }
   return chiudi(o, 0.6);
 }
-/** Suole che frenano sulla pietra. */
-export function frenata(): Onda {
-  const o = vuota(0.26), f = new Filtro(1900, 7);
-  let ph = 0;
+/** Botto di fuoco d'artificio lontano: colpo sordo e poi lo scoppiettio delle scintille. */
+export function botto(): Onda {
+  const o = vuota(1.5), f = new Filtro(700, 0.7), g = new Filtro(3200, 1.2);
+  let ph = 0, crepa = 0;
   for (let i = 0; i < o.length; i++) {
-    const t = i / FREQ, k = i / o.length;
-    ph = (ph + (1250 - 420 * k + 60 * Math.sin(TAU * 33 * t)) / FREQ) % 1;
-    o[i] = (f.passa((ph < 0.5 ? 1 : -1) * 0.5 + rumore() * 0.6).banda) * Math.sin(Math.PI * k ** 0.5);
+    const t = i / FREQ;
+    ph += (44 + 90 * Math.exp(-t * 22)) / FREQ;
+    if (t > 0.12 && caso() < 0.0022 * Math.exp(-(t - 0.12) * 2.2)) crepa = 0.5 + 0.5 * caso();
+    crepa *= 0.9965;
+    o[i] = Math.sin(TAU * ph) * Math.exp(-t * 7) + f.passa(rumore()).basso * 1.1 * Math.exp(-t * 9) + g.passa(rumore()).banda * crepa * 0.5;
   }
-  return chiudi(o, 0.5);
+  return chiudi(o, 0.9, 0.2);
 }
 /** Campanellino per la schivata al pelo. */
 export function tin(midi: number): Onda {
@@ -439,12 +454,12 @@ export const SUONI = {
   corda74: () => corda(74), tuba: () => tuba(43), ancia: () => ancia(64), corda67: () => corda(67), corda81: () => corda(81, 0.9),
   passo0: () => passo(false, 0), passo1: () => passo(false, 1), passo2: () => passo(false, 2),
   botta, sproing: () => sproing(), stoffa, tin: () => tin(84), su: () => fruscio(700, 2600, 0.2),
-  frena: frenata, sonagli, mani: battimano, cassa: grancassa,
-  corda60: () => corda(60, 1.3), corda88: () => corda(88, 0.7), clarino67: () => clarino(67), clarino79: () => clarino(79, 0.6),
+  sonagli, mani: battimano, cassa: grancassa,
+  corda60: () => corda(60, 1.3), corda53: () => corda(53, 1.5), corda46: () => corda(46, 1.8), mantice: () => mantice(71, 2.4), corda88: () => corda(88, 0.7), clarino67: () => clarino(67), clarino79: () => clarino(79, 0.6),
   nudo0: () => passo(true, 0), nudo1: () => passo(true, 1), nudo2: () => passo(true, 2), bucato, scatto,
   riso0: () => risata(150, 'a', 9, 0.165, 1), riso1: () => risata(270, 'a', 11, 0.14, 1.17), riso2: () => risata(330, 'i', 12, 0.12, 1.2, 1),
   riso3: () => risata(112, 'o', 7, 0.2, 0.94), riso4: () => risata(235, 'e', 10, 0.15, 1.1, 0.5),
   trombone: () => trombone(58, 0.42, 0.4), giu: () => coulisse(1250, 260, 0.75), campana: () => campana(233), piccione,
-  folla: () => folla(), applausi: () => applausi(), fiume: () => fiume(),
+  folla: () => folla(), applausi: () => applausi(), botto, fischio: () => coulisse(420, 1700, 0.55), fiume: () => fiume(),
 } satisfies Record<string, () => Onda>;
 export type Suono = keyof typeof SUONI;
