@@ -178,14 +178,65 @@ button:focus-visible { outline: 3px solid var(--ocra); outline-offset: 3px; }
 .vinto dd { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
 .vinto .nuovo { color: var(--giglio); font-weight: 700; }
 .vinto .fila { flex-wrap: nowrap; }
-.vinto .avanti { font: 400 calc(var(--u) * 1.3)/1 'Permesso Grido', sans-serif; min-height: 54px; padding: .35em .8em .45em; }
-.vinto .avanti small { display: block; font: 700 calc(var(--u) * .95)/1.1 'Barlow Condensed', sans-serif; white-space: nowrap; }
+.avanti { font: 400 calc(var(--u) * 1.3)/1 'Permesso Grido', sans-serif !important; min-height: 54px !important; padding: .35em .8em .45em !important; }
+.avanti small { display: block; font: 700 calc(var(--u) * .95)/1.1 'Barlow Condensed', sans-serif; white-space: nowrap; }
 .vinto .piccola { gap: 8px; margin-top: 12px; }
 .vinto .piccola .bottone { font-size: calc(var(--u) * 1.08); min-height: 44px; padding: .45em .7em .55em; }
-.vinto .aperti { position: absolute; left: 50%; top: 0; width: max-content; background: var(--giglio); color: var(--carta); border: 3px solid var(--inchiostro); padding: .22em .7em .3em; font: 700 calc(var(--u) * 1.25)/1.1 'Barlow Condensed', sans-serif; transform: translate(-50%, var(--su, -62%)) rotate(-1.6deg); animation: apre .5s .7s cubic-bezier(.2,1.7,.4,1) both; }
-@keyframes apre { from { transform: translate(-50%, var(--su, -62%)) rotate(8deg) scale(0); } }
+.addosso .vestiti { position: static; justify-content: center; }
+.vinto .addosso { margin: 10px 0 2px; }
+.vinto .addosso .vestiti i { width: calc(var(--u) * 1.9); height: calc(var(--u) * 1.9); }
+.vinto .addosso .via .f { fill: rgba(28,16,11,.07); stroke: rgba(28,16,11,.4); }
+.vinto .punti { font-size: calc(var(--u) * 1.3); font-weight: 700; line-height: 1.1; }
+.vinto .punti b { font: 400 calc(var(--u) * 2.5)/1 'Permesso Grido', sans-serif; font-variant-numeric: tabular-nums; }
+/* prima il nome, poi i bottoni */
+.vinto .chiede .fila, .vinto .scheda:not(.chiede) > .salta { display: none; }
+.vinto .salta { display: block; margin: -4px auto -8px; min-height: 44px; padding: 0 1.4em; font-weight: 700; font-size: calc(var(--u) * 1.1); text-decoration: underline; text-underline-offset: .2em; }
 
-/* il soprannome: si sceglie a ogni partita */
+/* appena arrivato: scritta, vestiti rimasti e, per chi è arrivato bene, i raggi */
+.festa { justify-content: flex-start; overflow: hidden; }
+.festa .su { position: relative; margin-top: 7vh; display: grid; justify-items: center; }
+.festa h1 { font-size: min(calc(var(--u) * 5.4), 15vw, 142vw / var(--n)); text-transform: uppercase; animation: schianto .5s cubic-bezier(.2,1.3,.4,1) both; }
+.festa .vestiti { gap: calc(var(--u) * .3); margin: calc(var(--u) * .7) 0; }
+.festa .vestiti i { width: calc(var(--u) * 2.7); height: calc(var(--u) * 2.7); animation: spunta .4s calc(.3s + var(--i) * .11s) cubic-bezier(.2,1.7,.4,1) both; }
+@keyframes spunta { from { transform: scale(0) rotate(-40deg); } }
+.festa .via .f { fill: rgba(28,16,11,.5); stroke: var(--carta); }
+.festa p { font: 700 min(calc(var(--u) * 1.7), 5.8vw)/1.1 'Barlow Condensed', sans-serif; background: var(--viola); border: 3px solid var(--inchiostro); padding: .22em .65em .3em; transform: rotate(-1.4deg); animation: spunta .4s 1s cubic-bezier(.2,1.5,.4,1) both; }
+.festa .raggi { display: none; position: absolute; left: 50%; top: calc(7vh + var(--u) * 5); width: 190vmax; height: 190vmax; margin: -95vmax 0 0 -95vmax; background: repeating-conic-gradient(rgba(255,210,63,.5) 0 9deg, transparent 9deg 18deg); -webkit-mask: radial-gradient(closest-side, #000 8%, transparent 52%); mask: radial-gradient(closest-side, #000 8%, transparent 52%); animation: gira 26s linear infinite; }
+@keyframes gira { to { transform: rotate(1turn); } }
+.f6 .raggi, .f5 .raggi { display: block; }
+.f5 .raggi { opacity: .5; }
+.f6 h1 { color: var(--ocra); font-size: min(calc(var(--u) * 6.6), 17.5vw, 142vw / var(--n)); }
+.f6 .vestiti i { width: calc(var(--u) * 3.1); height: calc(var(--u) * 3.1); }
+.f5 h1 { color: var(--ocra); }
+.f3 h1 { font-size: min(calc(var(--u) * 4.6), 13vw); }
+.f2 h1, .f1 h1 { font-size: min(calc(var(--u) * 3.8), 11vw); }
+.f2 .vestiti i, .f1 .vestiti i { width: calc(var(--u) * 2.1); height: calc(var(--u) * 2.1); }
+.f1 p { background: var(--giglio); }
+
+/* i percorsi appena aperti: due foto, e i lucchetti che saltano via */
+.aperti > h1 { color: var(--ocra); font-size: min(calc(var(--u) * 4.2), 12vw) !important; animation: schianto .5s cubic-bezier(.2,1.3,.4,1) both; }
+.aperti > p { font-weight: 700; font-size: calc(var(--u) * 1.4); }
+.nuovi { display: flex; gap: 18px; justify-content: center; margin: 4px 0 24px; width: min(760px, 100%); }
+.nuovi .nuovo { position: relative; flex: 1 1 0; background: var(--carta); color: var(--inchiostro); border: 4px solid var(--inchiostro); box-shadow: 0 6px 0 var(--inchiostro); text-align: left; animation: sale .5s calc(.1s + var(--i) * .15s) cubic-bezier(.2,1.2,.4,1) both; }
+.nuovi img { display: block; width: 100%; aspect-ratio: 3 / 2; object-fit: cover; animation: accende .5s calc(.5s + var(--i) * .5s) both; }
+@keyframes accende { from { filter: grayscale(1) brightness(.45); } }
+.nuovi i { position: absolute; left: 50%; top: 33%; width: calc(var(--u) * 4.4); height: calc(var(--u) * 4.4); margin: calc(var(--u) * -2.2); color: var(--ocra); animation: salta 1s calc(.45s + var(--i) * .5s) cubic-bezier(.4,0,.8,.6) both; filter: drop-shadow(0 3px 0 var(--inchiostro)); }
+.nuovi svg { width: 100%; height: 100%; }
+@keyframes salta { 0% { transform: none; } 12% { transform: rotate(-14deg) scale(1.12); } 24% { transform: rotate(14deg) scale(1.12); } 36% { transform: translateY(-30%) rotate(-10deg) scale(1.2); opacity: 1; } 100% { transform: translateY(190%) rotate(70deg) scale(.8); opacity: 0; } }
+.nuovi div div { padding: .5em .75em .65em; font-weight: 700; line-height: 1.12; }
+.nuovi b { display: block; font: 400 calc(var(--u) * 1.4)/1.02 'Permesso Grido', sans-serif; color: var(--viola); margin-bottom: .18em; }
+@media (max-width: 560px) and (orientation: portrait) {
+  .nuovi { flex-direction: column; width: min(330px, 100%); gap: 14px; }
+  .nuovi img { aspect-ratio: 2 / 1; }
+}
+/* percorso aperto e mai provato */
+.percorsi .etichetta { position: absolute; right: 0; top: 0; background: var(--giglio); color: var(--carta); font: 700 calc(var(--u) * .85)/1 'Barlow Condensed', sans-serif; padding: .22em .5em .3em; }
+@media (max-width: 560px) {
+  .percorsi:has(.etichetta) button { padding-top: 1.65em; }
+  .percorsi .etichetta { left: 0; text-align: center; }
+}
+
+/* il nome: si scrive a ogni partita */
 .soprannome { width: min(520px, 100%); pointer-events: auto; }
 .soprannome form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 9px; align-items: end; text-align: left; }
 .soprannome label { grid-column: 1 / -1; font-weight: 700; font-size: calc(var(--u) * 1.2); line-height: 1.1; }
@@ -201,7 +252,7 @@ button:focus-visible { outline: 3px solid var(--ocra); outline-offset: 3px; }
 .vinto .soprannome:empty { display: none; }
 /* sul telefono, mentre si scrive, la tastiera copre mezzo schermo: la scheda sale in cima e resta solo il campo */
 .vinto.scrive { justify-content: flex-start; }
-.vinto.scrive :is(dl, .fila, .aperti) { display: none; }
+.vinto.scrive :is(dl, .addosso, .salta) { display: none; }
 
 .pannello { justify-content: center; background: rgba(46,15,82,.86); pointer-events: auto; }
 .pannello > h1 { font-size: min(calc(var(--u) * 3), 10vw); margin-bottom: .5em; }
@@ -230,7 +281,11 @@ button:focus-visible { outline: 3px solid var(--ocra); outline-offset: 3px; }
 .classifica li.salto { display: block; text-align: center; padding: 0 0 .3em; }
 .classifica .io { display: grid; gap: 8px; justify-items: center; width: 100%; }
 .classifica .io > p { font-weight: 700; font-size: 1.15em; }
-.classifica .fatto { color: var(--ocra); }
+.classifica .fatto { color: var(--ocra); font-size: min(calc(var(--u) * 1.7), 7vw); }
+.classifica .io > .grido { font-weight: 400; }
+.classifica > .fila { gap: 10px; }
+.classifica > .fila .bottone { min-height: 48px; }
+.classifica > .fila > .bottone:not(.due) { font-size: calc(var(--u) * 1.4); }
 @media (max-width: 560px) {
   /* telefono in verticale: tre percorsi in fila, col nome su due righe; tre livelli per riga */
   .percorsi { flex-wrap: nowrap; gap: 8px; width: 100%; }
@@ -264,11 +319,20 @@ button:focus-visible { outline: 3px solid var(--ocra); outline-offset: 3px; }
   .titolo .giu { gap: 9px; }
   .perso .grido { font-size: min(calc(var(--u) * 3.7), 8.6vw); }
   .perso .riga { margin-top: .6em; }
-  .vinto .scheda { width: min(380px, 47vw); padding: 9px 14px 12px; --su: -88%; }
+  .vinto .scheda { width: min(380px, 47vw); padding: 9px 14px 12px; }
   .vinto h1 { font-size: min(calc(var(--u) * 1.75), 3.1vw); }
   .vinto dl { margin: 6px 0 8px; gap: 0 14px; font-size: calc(var(--u) * 1.05); }
+  .vinto .addosso { margin: 5px 0 0; }
+  .vinto .addosso .vestiti i { width: calc(var(--u) * 1.5); height: calc(var(--u) * 1.5); }
+  .vinto .punti b { font-size: calc(var(--u) * 1.9); }
+  .vinto .salta { min-height: 34px; margin: -3px auto -6px; }
+  .festa .su { margin-top: 3vh; }
+  .festa h1, .f6 h1 { font-size: min(calc(var(--u) * 4.4), 10vw); }
+  .aperti > h1 { font-size: calc(var(--u) * 2.6) !important; margin-bottom: .2em; }
+  .aperti > p { margin-bottom: .5em; }
+  .nuovi { width: min(500px, 100%); margin-bottom: 14px; }
+  .nuovi img { aspect-ratio: 21 / 10; }
   .vinto .soprannome { margin: 0 -6px 9px; padding: 6px 9px; }
-  .vinto .soprannome small { font-size: calc(var(--u) * .86); }
   .vinto .soprannome :is(input, .bottone) { min-height: 42px; }
   .vinto .fila { gap: 8px; }
   .vinto .bottone, .vinto .avanti { min-height: 44px; }
@@ -278,7 +342,7 @@ button:focus-visible { outline: 3px solid var(--ocra); outline-offset: 3px; }
   .classifica.on { display: grid; grid-template: auto auto 1fr auto auto / minmax(0, 5fr) minmax(0, 6fr); gap: 8px 18px; align-items: start; justify-items: center; padding-bottom: calc(var(--sab) + 14px); }
   .classifica .tavola { display: contents; }
   .classifica > h1 { font-size: calc(var(--u) * 2); margin: 0; }
-  .classifica .percorsi, .classifica .io, .classifica .nota, .classifica > h1, .classifica > .bottone { grid-column: 1; }
+  .classifica .percorsi, .classifica .io, .classifica .nota, .classifica > h1, .classifica > .fila { grid-column: 1; }
   .classifica .lista { grid-column: 2; grid-row: 1 / -1; align-self: stretch; max-height: calc(100vh - var(--sat) - var(--sab) - 34px); max-height: calc(100dvh - var(--sat) - var(--sab) - 34px); }
   .tasti { flex-direction: row; }
 }
@@ -290,7 +354,6 @@ button:focus-visible { outline: 3px solid var(--ocra); outline-offset: 3px; }
   .vinto dl { margin: 4px 0 6px; gap: 0 14px; line-height: 1.15; }
   .vinto .soprannome { margin-bottom: 7px; padding: 4px 8px 5px; }
   .vinto .soprannome form { gap: 3px 8px; }
-  .vinto .soprannome small { font-size: calc(var(--u) * .8); }
   .vinto .soprannome :is(input, .bottone) { min-height: 38px; }
   .vinto .bottone, .vinto .avanti { min-height: 40px; padding-block: .25em .35em; }
   .vinto .piccola { margin-top: 8px; }
@@ -299,7 +362,7 @@ button:focus-visible { outline: 3px solid var(--ocra); outline-offset: 3px; }
 @media (max-aspect-ratio: 1/1) and (max-height: 720px) {
   /* telefono in verticale con le barre del browser: scheda più bassa, così si vede ancora chi mangia */
   .vinto { padding-bottom: calc(var(--sab) + 16px); }
-  .vinto .scheda { padding: 12px 18px 14px; --su: -76%; }
+  .vinto .scheda { padding: 12px 18px 14px; }
   .vinto h1 { font-size: min(calc(var(--u) * 1.62), 5.5vw); }
   .vinto dl { margin: 8px 0 10px; gap: 1px 1.2em; }
   .vinto .soprannome { margin-bottom: 11px; padding: 7px 10px; }

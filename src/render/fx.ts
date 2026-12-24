@@ -1,7 +1,7 @@
 /** Particelle (stelle d'urto, polvere, coriandoli, lampi) e mosaico della censura. */
 import * as THREE from 'three';
 
-const MAX = 160;
+const MAX = 420;
 export const FX = { star: 0, puff: 1, confetti: 2, flash: 3, drop: 4, heart: 5 } as const;
 
 const VERT = /* glsl */ `

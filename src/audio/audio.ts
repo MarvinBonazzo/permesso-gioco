@@ -385,13 +385,27 @@ export class GameAudio {
     this.da('piccione', this.effetti, 0.5, 1, t + 4.6, -0.4);
     this.da('piccione', this.effetti, 0.35, 1.06, t + 7.2, -0.4);
   }
-  win(): void {
+  /** un fuoco d'artificio: prima sale fischiando, poi scoppia */
+  botto(lato: number): void {
+    this.fx('botto', 0.34 + Math.random() * 0.16, 0.8 + Math.random() * 0.45, 0, lato);
+    if (Math.random() < 0.3) this.fx('fischio', 0.1, 0.9 + Math.random() * 0.4, 0, -lato);
+  }
+  /** due lucchetti che si aprono e un accordo che sale */
+  aperti(): void {
+    for (const [i, fra] of [0.45, 0.95].entries()) {
+      this.fx('scatto', 0.7, 0.7, fra);
+      [0, 4, 7, 12].forEach((n, k) => this.fx('tin', 0.34, 2 ** ((n + i * 5) / 12), fra + 0.08 + k * 0.07));
+    }
+    this.fx('mani', 0.5, 1, 1.5);
+  }
+  /** L'arrivo: fanfara per tutti, ma applausi, campane e grida secondo i vestiti rimasti. */
+  win(addosso: number): void {
     const c = this.c;
     if (!c) return;
     this.suonando = '';
     const t = c.currentTime + 0.05, d = 0.145;
     this.musica.gain.cancelScheduledValues(t);
-    this.musica.gain.setTargetAtTime(0.5, t, 0.02);
+    this.musica.gain.setTargetAtTime(0.38, t, 0.02);
     for (const [q, n, l] of FANFARA) {
       this.da('clarino79', this.musica, 0.5, 2 ** ((n - 79) / 12), t + q * d, 0, Math.min(0.5, l * d * 0.85));
       this.corda(n + 12 > 91 ? n : n + 12, t + q * d, 0.5, l * d);
@@ -403,10 +417,14 @@ export class GameAudio {
       this.da('cassa', this.musica, 0.6, 1, t + q * d);
       for (const x of v) this.da('ancia', this.musica, 0.2, 2 ** ((x - 64) / 12), t + q * d, 0, 0.32);
     }
-    this.da('applausi', this.voci, 0.75, 1, t + 0.7);
-    this.da('applausi', this.voci, 0.45, 0.93, t + 3.6);
+    this.da('applausi', this.voci, 0.12 + addosso * 0.11, 1, t + 0.7);
+    if (addosso >= 3) this.da('applausi', this.voci, 0.1 + addosso * 0.07, 0.93, t + 3.6);
+    if (addosso === 6) this.da('applausi', this.voci, 0.45, 1.06, t + 6.4);
+    // in mutande applaudono in pochi, e il trombone ci scherza su
+    if (addosso === 1) [0, -2].forEach((n, i) => this.da('trombone', this.effetti, 0.2, 2 ** (n / 12), t + 2.6 + i * 0.36));
+    if (addosso >= 5) for (let i = 0; i < 7; i++) this.vocina(['Bravo!', 'Uau!', 'Evviva!', 'Olè!'][i % 4], 0.9 + i * 0.33);
     // campane a festa
-    for (let i = 0; i < 9; i++) this.da('campana', this.fondo, 0.34, [1, 1.26, 1.5, 0.84][i % 4], t + 2.4 + i * 0.46, 0.3 - (i % 3) * 0.3);
+    for (let i = 0; i < [0, 0, 0, 3, 5, 9, 15][addosso]; i++) this.da('campana', this.fondo, 0.34, [1, 1.26, 1.5, 0.84][i % 4], t + 2.4 + i * 0.46, 0.3 - (i % 3) * 0.3);
     // un morso, e il mugolio di chi ha fame
     window.setTimeout(() => this.parla('Mmmm… bono!', 118, 0.12, 0.9), 2700);
   }

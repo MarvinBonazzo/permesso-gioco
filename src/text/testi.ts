@@ -26,25 +26,23 @@ export const TESTI = {
   } as Record<PercorsoId, { nome: string; nota: string }>,
   /** sul titolo, finché non si è finito il primo percorso */
   chiusi: 'Arriva in fondo e s’apron altri due percorsi',
-  /** la prima volta che si arriva */
-  apertura: 'Si son aperti altri due percorsi!',
+  /** la prima volta che si arriva in fondo al primo percorso */
+  apertura: { titolo: 'Livelli sbloccati!', sotto: 'Si son aperti altri due percorsi', continua: 'Continua', livelli: (da: number, a: number): string => `Livelli ${da}-${a}` },
+  nuovo: 'Nuovo!',
   classifica: {
     titolo: 'Classifica',
     invito: 'Mettiti in classifica',
     aspetta: 'Un attimo, si conta…',
     vuota: 'Un c’è ancora nessuno: tu saresti i’ primo!',
     zitta: 'La classifica ora un risponde. I punti restan qui: riprova fra poco.',
-    prima: 'A fine partita tu scegli i’ soprannome e tu condividi i punti.',
+    prima: 'A fine partita tu scrivi i’ nome e tu ci metti i tu’ punti.',
     /** a ogni partita */
-    nome: 'Stavolta icché tu ti chiami?',
-    esempio: 'Soprannome',
-    manda: 'Condividi',
+    nome: 'Com’ell’è il tuo nome?',
+    esempio: 'Nome',
+    manda: 'Invio',
+    salta: 'Salta',
     attimo: 'Un attimo…',
-    /** questa si scrive in italiano piano: deve capirla chiunque */
-    avviso: 'Lo vedono tutti e poi non si può togliere: meglio un soprannome, mai nome e cognome.',
     fatto: (nome: string, posto: string): string => `${nome}, tu sei ${posto}!`,
-    /** con quel soprannome c'era già una partita migliore */
-    meglio: (nome: string, punti: string, posto: string): string => `${nome} aveva già fatto ${punti} punti e restan quelli: ${posto}.`,
     questi: (punti: string): string => `Tu hai fatto ${punti} punti.`,
     errori: {
       corto: 'Troppo corto: almeno due lettere.',
@@ -60,8 +58,7 @@ export const TESTI = {
   },
   scegli: 'Percorso',
   prossimo: 'Avanti',
-  foto: 'Foto',
-  condividiFoto: 'Condividi la foto',
+  condividi: 'Condividi',
   record: 'Record',
   caricamento: 'Si scalda i’ brodo…',
   attesa: 'Un attimo: c’è coda a i’ sottopasso…',
@@ -119,6 +116,17 @@ export const TESTI = {
 
   /** al primo morso */
   vittoria: ['Bono! E l’è ancora caldo!', 'Dammene un artro!', 'Altro che Paradiso!'],
+  /** la festa appena arrivato, secondo i vestiti rimasti: indice = vestiti addosso, 1..6 */
+  festa: [
+    ['', ''],
+    ['Per un soffio!', 'In mutande, ma arrivato'],
+    ['Arrivato!', 'Scalzo e a petto nudo, ma arrivato'],
+    ['Bravo!', 'A petto nudo, ma con le scarpe'],
+    ['Bravo davvero!', 'In camicia: la giacca l’ha un turista'],
+    ['Bravissimo!', 'Ti manca solo la sciarpa'],
+    ['Perfetto!', 'Tutto addosso: un signore'],
+  ],
+  festaIntatto: ['Imprendibile!', 'Un t’ha toccato nessuno!'],
   /** titolo finale secondo i vestiti rimasti: indice = vestiti addosso, 1..6 */
   titoli: [
     '',
@@ -131,6 +139,8 @@ export const TESTI = {
   ],
   vestitiRimasti: 'Vestiti addosso',
   schivate: 'Per un pelo',
+  fiorini: 'Fiorini',
+  dribblati: 'Dribblati',
   serie: 'Serie migliore',
   punti: 'Punti',
   tempo: 'Tempo',
@@ -145,8 +155,8 @@ export const TESTI = {
 
   schermoIntero: 'Schermo intero: Condividi, poi “Aggiungi alla schermata Home”',
 
-  condivisione: (vinto: boolean, metri: number, titolo: string): string =>
-    vinto ? `Son arrivato a i’ lampredotto! ${titolo}.` : `M’hanno spogliato a ${metri} metri da i’ lampredotto. Permesso!`,
+  condivisione: (vinto: boolean, metri: number, titolo: string, punti: string, posto: string): string =>
+    `${vinto ? `Son arrivato a i’ lampredotto! ${titolo}.` : `M’hanno spogliato a ${metri} metri da i’ lampredotto.`} ${punti} punti${posto ? `, ${posto} in classifica` : ''}. Permesso!`,
   salvata: 'Foto salvata!',
   telefono: 'Aprilo sul telefono',
   contestoPerso: 'Un attimo, si riaccende…',

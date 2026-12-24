@@ -583,7 +583,8 @@ export function laughPose(p: Pose, rest: Rest, t: number, style: LaughStyle, see
   ground(p, rest, max(0, q) * 0.02);
 }
 
-export function clapPose(p: Pose, rest: Rest, t: number, seed: number): void {
+/** `gioia` da 0 a 1: applausi composti, poi salti, poi braccia al cielo */
+export function clapPose(p: Pose, rest: Rest, t: number, seed: number, gioia = 0): void {
   p.reset();
   const f = 11 + (seed % 5);
   const c = Math.abs(sin(t * f + seed));
@@ -594,7 +595,12 @@ export function clapPose(p: Pose, rest: Rest, t: number, seed: number): void {
   p.scale(B.mouth, 1.4, 3.4 + q, 1);
   p.scale(B.root, 1 - q * 0.02, 1 + q * 0.03, 1 - q * 0.02);
   p.add(B.head, -0.08, 0, q * 0.1);
-  ground(p, rest, max(0, sin(t * 7.3 + seed)) * 0.09);
+  if (gioia > 0.6 && (seed * 7) % 10 < gioia * 6) {
+    // ola: braccia in alto che sventolano
+    p.rot(B.armL, -2.75, -0.35 + q * 0.2, 0.3 + q * 0.25).rot(B.foreL, -0.3, 0, 0);
+    p.rot(B.armR, -2.75, 0.35 + q * 0.2, -0.3 + q * 0.25).rot(B.foreR, -0.3, 0, 0);
+  }
+  ground(p, rest, max(0, sin(t * 7.3 + seed)) * (0.06 + 0.24 * gioia * gioia));
 }
 
 /** Al banchino: panino in mano, morso e sospiro di felicità. */

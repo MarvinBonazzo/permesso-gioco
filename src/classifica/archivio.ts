@@ -1,13 +1,13 @@
 /**
  * La classifica di tutti, senza un server nostro: chi finisce una partita la firma col soprannome che vuole e la affida a più archivi pubblici
  * (rete Nostr, https://github.com/nostr-protocol/nips, messaggi di tipo 30078). Chi guarda la classifica li interroga tutti e mette insieme le risposte.
- * La chiave nasce sul telefono la prima volta e resta lì: così lo stesso soprannome sullo stesso telefono migliora il suo posto invece di averne due.
+ * La chiave nasce sul telefono la prima volta e resta lì. Ogni partita mandata è una scheda a sé: chi ha lo stesso nome di un altro resta un altro.
  */
 import { schnorr, hashes } from '@noble/secp256k1';
 import { sha256 } from '@noble/hashes/sha2.js';
 import { bytesToHex, hexToBytes, utf8ToBytes } from '@noble/hashes/utils.js';
 import type { PercorsoId } from '../game/levels';
-import { casella, chiaveNome, etichetta, idVoce, leggiVoce, ordina, scheda, scriviVoce, type Impresa, type Voce } from './regole';
+import { casella, etichetta, leggiVoce, ordina, scheda, scriviVoce, type Impresa, type Voce } from './regole';
 
 hashes.sha256 = sha256;
 
@@ -87,20 +87,20 @@ export const chiavePubblica = (i: Io): string => bytesToHex(schnorr.getPublicKey
 // ------------------------------------------------------------------ firme
 
 const impronta = (m: Omit<Messaggio, 'id' | 'sig'>): Uint8Array => sha256(utf8ToBytes(JSON.stringify([0, m.pubkey, m.created_at, m.kind, m.tags, m.content])));
-function firma(i: Io, percorso: PercorsoId, nome: string, v: Impresa, dal: number): Messaggio {
-  const d = casella(percorso, nome), ora = Math.max(Math.floor(Date.now() / 1000), (i.firmate[d]?.created_at ?? 0) + 1);
+function firma(i: Io, percorso: PercorsoId, partita: string, nome: string, v: Impresa): Messaggio {
+  const d = casella(percorso, partita), ora = Math.max(Math.floor(Date.now() / 1000), (i.firmate[d]?.created_at ?? 0) + 1);
   const m = {
     pubkey: chiavePubblica(i),
     created_at: ora,
     kind: TIPO,
     tags: [['d', d], ['t', etichetta(percorso)], ['alt', 'Punteggio di Permesso!, un gioco da browser']],
-    content: scriviVoce(nome, v, Math.min(dal, ora)),
+    content: scriviVoce(nome, v),
   };
   const id = impronta(m);
   return { ...m, id: bytesToHex(id), sig: bytesToHex(schnorr.sign(id, hexToBytes(i.chiave))) };
 }
 const casellaDi = (m: Messaggio): string => String(m.tags.find((t) => t[0] === 'd')?.[1] ?? '');
-/** le prime schede non avevano il soprannome nella casella: valgono ancora */
+/** le prime schede non avevano niente dopo il percorso, poi c'era il soprannome: valgono ancora tutte */
 const delPercorso = (m: Messaggio, p: PercorsoId): boolean => casellaDi(m) === scheda(p) || casellaDi(m).startsWith(`${scheda(p)}/`);
 /** la firma torna? (un archivio potrebbe raccontare bugie) */
 export function autentico(m: Messaggio): boolean {
@@ -208,16 +208,16 @@ export async function scarica(percorso: PercorsoId, strada?: (c: Classifica) => 
   const fai = (): Classifica => {
     const lette: Voce[] = [], dette = new Map<string, Messaggio>();
     for (const m of mess.values()) {
-      const v = leggiVoce(m.pubkey, m.created_at, m.content, percorso);
+      const v = leggiVoce(m.pubkey, m.created_at, m.content, percorso, m.id);
       if (!v) continue;
       lette.push(v);
-      dette.set(`${idVoce(v)}/${v.punti}`, m);
+      dette.set(v.id, m);
     }
     // le firme si controllano solo a chi si vede in cima: sul telefono ognuna costa qualche millisecondo
     const buone: Voce[] = [];
     for (const v of ordina(lette)) {
       if (buone.length < 60) {
-        const m = dette.get(`${idVoce(v)}/${v.punti}`)!;
+        const m = dette.get(v.id)!;
         if (!controllate.has(m.id)) controllate.set(m.id, autentico(m));
         if (!controllate.get(m.id)) continue;
       }
@@ -251,24 +251,21 @@ const controllate = new Map<string, boolean>();
 export interface Consegna {
   /** almeno un archivio l'ha presa */
   presa: boolean;
-  /** con lo stesso soprannome c'era già una partita migliore: resta quella, e questi sono i suoi punti */
-  meglio: number | null;
+  /** la riga di questa partita in classifica */
+  id: string;
 }
-/** Firma la partita col soprannome scelto e la consegna a tutti gli archivi. Se nessuno risponde resta qui, pronta per la prossima volta. */
-export async function pubblica(percorso: PercorsoId, nome: string, v: Impresa): Promise<Consegna> {
+/** quante schede proprie si tengono da parte, per rimetterle negli archivi che le hanno perse */
+const MIE = 60;
+/** Firma la partita col nome scelto e la consegna a tutti gli archivi. Riprovando con la stessa partita la riga resta una. */
+export async function pubblica(percorso: PercorsoId, partita: string, nome: string, v: Impresa): Promise<Consegna> {
   const i = await questoTelefono();
   i.nome = nome;
-  let prima: Messaggio | null = null, punti = 0, dal = Infinity;
-  for (const m of Object.values(i.firmate)) {
-    const w = delPercorso(m, percorso) ? leggiVoce(m.pubkey, m.created_at, m.content, percorso) : null;
-    if (!w || chiaveNome(w.nome) !== chiaveNome(nome)) continue;
-    dal = Math.min(dal, w.dal);
-    if (w.punti > punti) [punti, prima] = [w.punti, m];
-  }
-  // la stessa partita non si rifirma: si riprova a consegnarla
-  const m = prima && punti >= v.punti ? prima : firma(i, percorso, nome, v, dal);
-  i.firmate[casellaDi(m)] = m;
+  const d = casella(percorso, partita), gia = i.firmate[d];
+  // la stessa partita con lo stesso nome non si rifirma: si riprova a consegnarla
+  const m = gia && gia.content === scriviVoce(nome, v) ? gia : firma(i, percorso, partita, nome, v);
+  i.firmate[d] = m;
+  i.firmate = Object.fromEntries(Object.entries(i.firmate).sort((a, b) => b[1].created_at - a[1].created_at).slice(0, MIE));
   ricorda();
   const esiti = await Promise.all(archivi().map((u) => consegna(u, m)));
-  return { presa: esiti.some(Boolean), meglio: punti > v.punti ? punti : null };
+  return { presa: esiti.some(Boolean), id: m.id };
 }

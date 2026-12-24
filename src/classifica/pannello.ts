@@ -1,9 +1,9 @@
 /** La schermata della classifica e l'invio dei punti. Si carica solo quando serve. */
 import type { PercorsoId } from '../game/levels';
 import { TESTI } from '../text/testi';
-import { Soprannome, type Esito } from '../ui/soprannome';
+import { Soprannome, type Esito, type Riga } from '../ui/soprannome';
 import { chiavePubblica, chiSono, pubblica, scarica, type Classifica } from './archivio';
-import { chiaveNome, idVoce, nomiMostrati, type Impresa, type Voce } from './regole';
+import type { Impresa, Voce } from './regole';
 
 const T = TESTI.classifica;
 
@@ -20,23 +20,30 @@ const punti = (n: number): string => String(n).replace(/\B(?=(\d{3})+$)/g, '.');
 const viste = new Map<PercorsoId, Classifica>();
 let giro = 0;
 
-/** Mette in classifica la partita col soprannome scelto e dice a che posto è arrivata. */
-export async function condividi(percorso: PercorsoId, nome: string, v: Impresa): Promise<Esito> {
-  const c = await pubblica(percorso, nome, v);
+/** la riga dell'ultima partita mandata: resta sempre in vista */
+let ultima = '';
+/** Mette in classifica la partita col nome scelto e dice a che posto è arrivata. */
+export async function condividi(percorso: PercorsoId, partita: string, nome: string, v: Impresa): Promise<Esito> {
+  const c = await pubblica(percorso, partita, nome, v);
   if (!c.presa) return { ok: false, testo: T.errori.rete };
-  const l = await scarica(percorso), io = await chiSono();
+  const l = await scarica(percorso);
   if (l.risposte) viste.set(percorso, l);
-  const k = `${chiavePubblica(io!)}/${chiaveNome(nome)}`, n = l.voci.findIndex((x) => idVoce(x) === k);
-  const posto = T.posto(Math.max(n, 0) + 1, Math.max(l.voci.length, 1));
-  return { ok: true, posto, testo: c.meglio === null ? T.fatto(nome, posto) : T.meglio(nome, punti(c.meglio), posto) };
+  ultima = c.id;
+  const n = Math.max(l.voci.findIndex((x) => x.id === c.id), 0), posto = T.posto(n + 1, Math.max(l.voci.length, 1));
+  // le prime tre righe, o le prime due più questa: finiscono sull'immagine da condividere
+  const quali = n < 3 ? [0, 1, 2] : [0, 1, n];
+  const podio: Riga[] = quali.filter((i) => l.voci[i]).map((i) => ({ n: i + 1, nome: l.voci[i].nome, punti: l.voci[i].punti, ora: i === n }));
+  return { ok: true, posto, podio, testo: T.fatto(nome, posto) };
 }
 
 export interface Apertura {
   /** quale classifica si vede per prima, e fra quali si può scegliere */
   percorso: PercorsoId;
   aperti: readonly PercorsoId[];
-  /** punti della partita appena finita, se è ancora da condividere */
+  /** punti della partita appena finita, se è ancora da mandare */
   punti: number | null;
+  /** la partita è appena andata in classifica: com'è finita */
+  fatto?: string;
   manda: (nome: string) => Promise<Esito>;
 }
 export async function apri(box: HTMLElement, o: Apertura): Promise<void> {
@@ -54,24 +61,24 @@ export async function apri(box: HTMLElement, o: Apertura): Promise<void> {
   });
 
   const disegna = (c: Classifica): void => {
-    // le righe di questo telefono sono colorate; quella col soprannome di adesso resta sempre in vista
-    const mia = io ? chiavePubblica(io) : '', ora = io ? `${mia}/${chiaveNome(io.nome)}` : '';
-    const nomi = nomiMostrati(c.voci);
+    // le righe di questo telefono sono colorate; quella della partita appena mandata resta sempre in vista
+    const mia = io ? chiavePubblica(io) : '';
     const riga = (v: Voce, i: number): void => {
-      const r = el('li', v.chi !== mia ? '' : idVoce(v) === ora ? 'mia ora' : 'mia', '', lista);
+      const r = el('li', v.chi !== mia ? '' : v.id === ultima ? 'mia ora' : 'mia', '', lista);
       el('b', '', String(i + 1), r);
-      el('span', 'nome', nomi.get(idVoce(v))!, r);
+      el('span', 'nome', v.nome, r);
       el('span', 'come', (v.vestiti ? T.arrivato(v.vestiti) : T.metri(v.metri)) + (v.tel ? T.telefono : ''), r);
       el('strong', '', punti(v.punti), r);
     };
     lista.replaceChildren();
     c.voci.slice(0, 50).forEach(riga);
-    const n = c.voci.findIndex((v) => idVoce(v) === ora);
+    const n = c.voci.findIndex((v) => v.id === ultima);
     if (n >= 50) { el('li', 'salto', '…', lista); riga(c.voci[n], n); }
     nota.textContent = c.voci.length ? '' : c.risposte ? T.vuota : T.zitta;
   };
 
-  if (o.punti === null) el('p', '', T.prima, sopra);
+  if (o.fatto) el('p', 'fatto grido', o.fatto, sopra);
+  else if (o.punti === null) el('p', '', T.prima, sopra);
   else {
     el('p', '', T.questi(punti(o.punti)), sopra);
     new Soprannome(sopra, async (nome) => {

@@ -2,6 +2,7 @@
 import type { App } from '../app';
 import { COURSE_LEN, PERCORSO } from '../game/levels';
 import { TESTI } from '../text/testi';
+import type { Riga } from './soprannome';
 
 const W = 1080;
 const H = 1350;
@@ -10,6 +11,7 @@ const GRIDO = "'Permesso Grido', 'Arial Black', sans-serif";
 const TESTO = "'Barlow Condensed', 'Arial Narrow', sans-serif";
 
 type C2 = CanvasRenderingContext2D;
+const mille = (n: number): string => String(n).replace(/\B(?=(\d{3})+$)/g, '.');
 
 /** scritta a contorno spesso, centrata, girata di qualche grado; si restringe se non ci sta */
 function grida(c: C2, testo: string, x: number, y: number, corpo: number, colore: string, giro = -3, largo = W - 90): void {
@@ -65,8 +67,8 @@ function righe(c: C2, testo: string, corpo: number, largo: number): string[] {
 }
 
 export function componi(app: App): HTMLCanvasElement {
-  const vinto = app.state === 'won';
   const sim = app.sim;
+  const vinto = sim.state === 'won';
   const tela = app.scatta(W, H, vinto ? 0.13 : 0.1);
   const c = tela.getContext('2d')!;
   // un velo in alto e in basso, perché le scritte si leggano su qualunque sfondo
@@ -84,33 +86,61 @@ export function componi(app: App): HTMLCanvasElement {
   nastro(c, (chi ? `${chi}  •  ` : '') + TESTI.percorsi[PERCORSO.id].nome, W / 2, 240, 40, VIOLA, CARTA, -4);
   if (vinto) {
     const rr = righe(c, TESTI.titoli[sim.worn].toUpperCase(), 92, W - 130);
-    rr.forEach((r, i) => grida(c, r, W / 2, H - 205 - (rr.length - 1 - i) * 92, 92, CARTA, -2));
-    nastro(c, `${sim.worn} vestiti su 6  •  ${sim.nears} per un pelo  •  ${app.score()} punti`, W / 2, H - 118, 46, VIOLA);
+    rr.forEach((r, i) => grida(c, r, W / 2, H - 180 - (rr.length - 1 - i) * 92, 92, CARTA, -2));
+    nastro(c, `${sim.worn} vestiti su 6  •  ${sim.nears} per un pelo  •  ${mille(app.score())} punti`, W / 2, H - 92, 48, VIOLA);
   } else {
     const m = Math.max(1, Math.ceil(COURSE_LEN - sim.s));
     grida(c, 'T’HANNO VISTO', W / 2, H - 300, 128, '#fff', -3);
     grida(c, 'I’ PIPINO!', W / 2, H - 178, 128, '#fff', -3);
-    nastro(c, TESTI.sconfittaSotto(m), W / 2, H - 100, 50, GIGLIO);
+    nastro(c, `${TESTI.sconfittaSotto(m)}  •  ${mille(app.score())} punti`, W / 2, H - 92, 48, GIGLIO);
   }
-  if (location.protocol === 'https:') {
-    c.font = `700 32px ${TESTO}`;
-    c.textAlign = 'center';
-    c.fillStyle = CARTA;
-    c.fillText((location.host + location.pathname).replace(/\/(index\.html)?$/, ''), W / 2, H - 24);
-  }
+  return app.esito?.podio?.length ? conPodio(tela, app.esito.podio, app.esito.posto ?? '') : tela;
+}
+
+/** Sotto alla scena, i primi della classifica e la riga di questa partita. */
+function conPodio(scena: HTMLCanvasElement, podio: Riga[], posto: string): HTMLCanvasElement {
+  const RIGA = 82, TESTA = 96, tela = document.createElement('canvas'), c = tela.getContext('2d')!;
+  tela.width = W;
+  tela.height = H + TESTA + podio.length * RIGA + 24;
+  c.fillStyle = CARTA;
+  c.fillRect(0, 0, W, tela.height);
+  c.drawImage(scena, 0, 0);
+  c.fillStyle = NERO;
+  c.fillRect(0, H, W, 8);
+  c.textBaseline = 'middle';
+  c.fillStyle = VIOLA;
+  c.font = `400 50px ${GRIDO}`;
+  c.fillText(TESTI.classifica.titolo, 48, H + 56);
+  c.textAlign = 'right';
+  c.font = `700 44px ${TESTO}`;
+  c.fillText(posto, W - 48, H + 56);
+  podio.forEach((r, i) => {
+    const y = H + TESTA + i * RIGA;
+    if (r.ora) {
+      c.fillStyle = OCRA;
+      c.fillRect(0, y, W, RIGA);
+    }
+    c.textAlign = 'left';
+    c.fillStyle = VIOLA;
+    c.font = `400 44px ${GRIDO}`;
+    c.fillText(`${r.n}°`, 48, y + RIGA / 2 + 2);
+    c.fillStyle = NERO;
+    c.font = `700 50px ${TESTO}`;
+    c.fillText(r.nome, 176, y + RIGA / 2 + 2);
+    c.textAlign = 'right';
+    c.fillText(mille(r.punti), W - 48, y + RIGA / 2 + 2);
+  });
   return tela;
 }
 
 export async function shareResult(app: App): Promise<void> {
   await Promise.all([document.fonts.load(`400 90px ${GRIDO}`), document.fonts.load(`700 40px ${TESTO}`)]).catch(() => undefined);
-  const vinto = app.state === 'won';
-  const testo = TESTI.condivisione(vinto, Math.max(1, Math.ceil(COURSE_LEN - app.sim.s)), TESTI.titoli[app.sim.worn] ?? '');
+  const testo = TESTI.condivisione(app.sim.state === 'won', Math.max(1, Math.ceil(COURSE_LEN - app.sim.s)), TESTI.titoli[app.sim.worn] ?? '', mille(app.score()), app.esito?.posto ?? '');
   const tela = componi(app);
   const blob = await new Promise<Blob | null>((ok) => tela.toBlob(ok, 'image/jpeg', 0.9));
   if (!blob) return;
   const file = new File([blob], 'permesso.jpg', { type: 'image/jpeg' });
-  const url = location.protocol === 'https:' ? location.href.split(/[?#]/)[0] : '';
-  const dati: ShareData = { files: [file], text: url ? `${testo} ${url}` : testo };
+  const dati: ShareData = { files: [file], text: testo };
   const dito = matchMedia('(pointer: coarse)').matches;
   if (dito && navigator.canShare?.(dati)) {
     try {

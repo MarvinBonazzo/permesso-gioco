@@ -5,6 +5,10 @@ import { TESTI } from '../text/testi';
 import { ICONS, LUCCHETTO, PAUSE, PEPERONE, RITRATTO, SOUND_OFF, SOUND_ON } from './icons';
 import { Soprannome, type Esito } from './soprannome';
 import CREDITS from '../../CREDITS.md?raw';
+import FOTO_SIGNORIA from '../assets/percorsi/signoria.webp';
+import FOTO_PONTE from '../assets/percorsi/ponte.webp';
+
+const FOTO: Partial<Record<PercorsoId, string>> = { signoria: FOTO_SIGNORIA, ponte: FOTO_PONTE };
 
 const COLORS: Record<Garment, string> = {
   sciarpa: '#a44cff', giacca: '#e0202b', camicia: '#8fc6f6', scarpe: '#ffffff', pantaloni: '#3f70c4', mutande: '#ffffff',
@@ -17,6 +21,10 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, html = '
   parent?.append(e);
   return e;
 }
+/** le sei icone dei vestiti, piene quelle che ha addosso */
+const vestiti = (addosso: number): string =>
+  `<div class="vestiti">${GARMENTS.map((g, i) => `<i class="${i < GARMENTS.length - addosso ? 'via' : ''}" style="--c:${COLORS[g]};--i:${i}">${ICONS[g]}</i>`).join('')}</div>`;
+const mille = (n: number): string => String(n).replace(/\B(?=(\d{3})+$)/g, '.');
 function retrigger(e: Element, cls = 'on'): void {
   e.classList.remove(cls);
   void (e as HTMLElement).offsetWidth;
@@ -31,11 +39,9 @@ export interface WinData {
   points: number;
   time: number;
   record: boolean;
-  /** il percorso dopo, se c'è */
-  next?: PercorsoId;
-  /** la prima volta che si arriva: si sono appena aperti gli altri percorsi */
-  aperti: boolean;
-  /** partita vera: si può mettere in classifica col soprannome che si vuole */
+  fiorini: number;
+  dribblati: number;
+  /** partita vera: si può mettere in classifica col nome che si vuole */
   condividi: boolean;
 }
 
@@ -47,7 +53,10 @@ export class Ui {
   private meterBox: HTMLElement;
   private rotte!: HTMLElement;
   private chiusi!: HTMLElement;
-  private avanti!: HTMLButtonElement;
+  /** "Avanti" al percorso dopo: sulla scheda dell'arrivo e sotto la classifica */
+  private avanti: HTMLButtonElement[] = [];
+  /** i bottoni sotto alla classifica, secondo da dove ci si arriva */
+  private sotto!: Record<'riprova' | 'allenamento' | 'condividi' | 'esci' | 'indietro', HTMLButtonElement>;
   /** il soprannome da scegliere all'arrivo */
   soprannome!: Soprannome;
   /** il bottone della classifica dopo una sconfitta */
@@ -64,7 +73,7 @@ export class Ui {
   private bubbleT = 0;
   private lastMeters = -1;
 
-  on: Partial<Record<'play' | 'retry' | 'next' | 'mute' | 'pause' | 'resume' | 'home' | 'training' | 'credits' | 'share' | 'board' | 'back', () => void>> & { level?: (n: number) => void; route?: (id: PercorsoId) => void; nick?: (nome: string) => Promise<Esito> } = {};
+  on: Partial<Record<'play' | 'retry' | 'next' | 'mute' | 'pause' | 'resume' | 'home' | 'training' | 'credits' | 'share' | 'board' | 'back' | 'skip' | 'opened', () => void>> & { level?: (n: number) => void; route?: (id: PercorsoId) => void; nick?: (nome: string) => Promise<Esito> } = {};
 
   constructor() {
     const v = el('div', 'vestiti', '', this.hud);
@@ -144,10 +153,10 @@ export class Ui {
     const lf = l.querySelector('.fila')!;
     this.btn(lf, TESTI.riprova, 'bottone', () => this.on.retry?.(), 'riprova');
     this.posto = this.btn(lf, TESTI.classifica.titolo, 'bottone due', () => this.on.board?.(), 'classifica');
-    this.btn(lf, TESTI.foto, 'bottone due', () => this.on.share?.(), 'condividi').setAttribute('aria-label', TESTI.condividiFoto);
+    this.btn(lf, TESTI.condividi, 'bottone due', () => this.on.share?.(), 'condividi');
     this.btn(lf, TESTI.esci, 'bottone due', () => this.on.home?.(), 'esci');
 
-    const w = mk('won', 'vinto', `<div class="scheda"><p class="aperti">${TESTI.apertura}</p><h1></h1><dl></dl><div class="fila"></div><div class="fila piccola"></div></div>`);
+    const w = mk('won', 'vinto', `<div class="scheda"><h1></h1><div class="addosso"></div><p class="punti"></p><dl></dl><div class="fila"></div><div class="fila piccola"></div></div>`);
     const [wf, wp] = w.querySelectorAll('.fila');
     const nessuno: Esito = { ok: false, testo: TESTI.classifica.errori.rete };
     // mentre si scrive, sul telefono la tastiera copre mezzo schermo: la scheda sale in cima e resta solo il campo
@@ -156,11 +165,25 @@ export class Ui {
       if (!si) scrollTo(0, 0);
     });
     wf.before(this.soprannome.box);
+    wf.before(this.btn(this.soprannome.box.parentElement!, TESTI.classifica.salta, 'salta', () => this.on.skip?.(), 'salta'));
     this.btn(wf, TESTI.rigioca, 'bottone', () => this.on.retry?.(), 'rigioca');
-    this.avanti = this.btn(wf, '', 'bottone due avanti', () => this.on.next?.(), 'avanti');
+    this.avanti.push(this.btn(wf, '', 'bottone due avanti', () => this.on.next?.(), 'avanti'));
     this.btn(wp, TESTI.classifica.titolo, 'bottone due', () => this.on.board?.(), 'classifica');
-    this.btn(wp, TESTI.foto, 'bottone due', () => this.on.share?.(), 'condividi').setAttribute('aria-label', TESTI.condividiFoto);
+    this.btn(wp, TESTI.condividi, 'bottone due', () => this.on.share?.(), 'condividi');
     this.btn(wp, TESTI.allenamento, 'bottone due', () => this.on.training?.(), 'allenamento');
+
+    // appena arrivato: la festa, più grande quanti più vestiti sono rimasti
+    mk('festa', 'festa', '<div class="raggi"></div><div class="su"><h1 class="grido"></h1><div class="addosso"></div><p></p></div>');
+
+    // la prima volta: si vede quali altri percorsi si sono aperti
+    const ap = mk('aperti', 'pannello aperti', `<h1 class="grido">${TESTI.apertura.titolo}</h1><p>${TESTI.apertura.sotto}</p><div class="nuovi"></div>`);
+    for (const r of PERCORSI) {
+      if (!FOTO[r.id]) continue;
+      const q = TESTI.percorsi[r.id], n = r.livelli;
+      const c = el('div', 'nuovo', `<img src="${FOTO[r.id]}" alt="" decoding="async"><i>${LUCCHETTO}</i><div><b>${q.nome}</b><span>${TESTI.apertura.livelli(n[0].id, n[n.length - 1].id)} · ${q.nota}</span></div>`, ap.querySelector('.nuovi')!);
+      c.style.setProperty('--i', String(PERCORSI.indexOf(r) - 1));
+    }
+    this.btn(ap, TESTI.apertura.continua, 'bottone', () => this.on.opened?.(), 'continua');
 
     const p = mk('pause', 'pannello', `<h1 class="grido">${TESTI.pausa}</h1><div class="fila"></div>`);
     const pf = p.querySelector('.fila')!;
@@ -173,7 +196,16 @@ export class Ui {
 
     const k = mk('board', 'pannello classifica', `<h1 class="grido">${TESTI.classifica.titolo}</h1><div class="tavola"></div>`);
     this.tavola = k.querySelector('.tavola')!;
-    this.btn(k, TESTI.indietro, 'bottone due', () => this.on.back?.(), 'indietro');
+    const kf = el('div', 'fila', '', k);
+    const riprova = this.btn(kf, TESTI.rigioca, 'bottone', () => this.on.retry?.(), 'rigioca');
+    this.avanti.push(this.btn(kf, '', 'bottone due avanti', () => this.on.next?.(), 'avanti'));
+    this.sotto = {
+      riprova,
+      allenamento: this.btn(kf, TESTI.allenamento, 'bottone due', () => this.on.training?.(), 'allenamento'),
+      condividi: this.btn(kf, TESTI.condividi, 'bottone due', () => this.on.share?.(), 'condividi'),
+      esci: this.btn(kf, TESTI.esci, 'bottone due', () => this.on.home?.(), 'esci'),
+      indietro: this.btn(kf, TESTI.indietro, 'bottone due', () => this.on.back?.(), 'indietro'),
+    };
 
     const c = mk('credits', 'pannello crediti', `<h1 class="grido">${TESTI.crediti}</h1><div class="testo"></div>`);
     c.querySelector('.testo')!.innerHTML = markdown(CREDITS);
@@ -193,6 +225,25 @@ export class Ui {
     for (const [k, s] of this.screens) s.classList.toggle('on', k === name);
     this.hud.classList.toggle('on', name === null || name === 'lost');
     this.root.dataset.schermo = name ?? 'gioco';
+  }
+  /** La classifica: dal titolo si torna indietro, dopo una partita ci sono sotto i bottoni per andare avanti. */
+  board(da: 'title' | 'lost' | 'won'): void {
+    const b = this.sotto, fine = da !== 'title';
+    for (const k of ['riprova', 'allenamento', 'condividi', 'esci'] as const) b[k].hidden = !fine;
+    b.indietro.hidden = fine;
+    b.riprova.textContent = da === 'lost' ? TESTI.riprova : TESTI.rigioca;
+    this.avanti[1].hidden = da !== 'won' || this.avanti[0].hidden;
+    this.show('board');
+  }
+  /** la scritta della festa: `addosso` vestiti rimasti, `intatto` se nessuno l'ha mai toccato */
+  festa(addosso: number, intatto: boolean): void {
+    const s = this.screens.get('festa')!, [grido, riga] = intatto ? TESTI.festaIntatto : TESTI.festa[addosso];
+    s.className = `schermo festa f${addosso}`;
+    s.querySelector('h1')!.textContent = grido;
+    s.style.setProperty('--n', String(Math.max(...grido.split(' ').map((p) => p.length)))); // la parola più lunga deve starci anche sul telefono
+    s.querySelector('.addosso')!.innerHTML = vestiti(addosso);
+    s.querySelector('p')!.textContent = riga;
+    this.show('festa');
   }
   /** a che altezza comincia la scritta di una schermata (0 = in cima, 1 = in fondo) */
   cima(name: string): number {
@@ -326,25 +377,37 @@ export class Ui {
   }
 
   /** Finché non si è arrivati in fondo una volta il percorso è uno solo: niente da scegliere, e si dice come aprire gli altri. */
-  setAperti(ids: readonly PercorsoId[]): void {
+  setAperti(ids: readonly PercorsoId[], nuovi: readonly PercorsoId[]): void {
     this.rotte.hidden = ids.length < 2;
     this.chiusi.hidden = !this.rotte.hidden;
     for (const p of PERCORSI) this.rotte.querySelector<HTMLElement>(`[data-id=percorso-${p.id}]`)!.hidden = !ids.includes(p.id);
+    for (const b of this.rotte.querySelectorAll('.etichetta')) b.remove();
+    for (const id of nuovi) el('em', 'etichetta', TESTI.nuovo, this.rotte.querySelector(`[data-id=percorso-${id}]`)!);
   }
 
   won(d: WinData): void {
     const s = this.screens.get('won')!;
-    this.avanti.hidden = !d.next;
-    if (d.next) this.avanti.innerHTML = `${TESTI.prossimo}<small>${TESTI.percorsi[d.next].nome}</small>`;
-    s.querySelector<HTMLElement>('.aperti')!.hidden = !d.aperti;
+    this.chiede(d.condividi);
     if (d.condividi) this.soprannome.pronto(); else this.soprannome.vuoto();
     s.querySelector('h1')!.textContent = d.title;
     const row = (k: string, v: string): string => `<div><dt>${k}</dt><dd>${v}</dd></div>`;
     s.querySelector('dl')!.innerHTML =
-      row(TESTI.vestitiRimasti, `${d.worn} su 6`) + row('Percorso', '100%') + row(TESTI.schivate, String(d.nears)) +
-      row(TESTI.serie, String(d.streak)) + row(TESTI.tempo, `${Math.floor(d.time / 60)}:${String(Math.floor(d.time % 60)).padStart(2, '0')}`) +
-      row(TESTI.punti, `${d.points}${d.record ? ` <span class="nuovo">${TESTI.record}!</span>` : ''}`);
+      row('Percorso', '100%') + row(TESTI.tempo, `${Math.floor(d.time / 60)}:${String(Math.floor(d.time % 60)).padStart(2, '0')}`) +
+      row(TESTI.schivate, String(d.nears)) + row(TESTI.serie, String(d.streak)) + row(TESTI.fiorini, String(d.fiorini)) + row(TESTI.dribblati, String(d.dribblati));
+    s.querySelector('.addosso')!.innerHTML = vestiti(d.worn);
+    s.querySelector('.punti')!.innerHTML = `<b>${mille(d.points)}</b> ${TESTI.punti.toLowerCase()}${d.record ? ` <span class="nuovo">${TESTI.record}!</span>` : ''}`;
     this.show('won');
+  }
+  /** prima il nome, poi i bottoni: finché c'è il modulo il resto aspetta */
+  chiede(si: boolean): void {
+    this.screens.get('won')!.querySelector('.scheda')!.classList.toggle('chiede', si);
+  }
+  /** il percorso dopo, se c'è */
+  setProssimo(id?: PercorsoId): void {
+    for (const b of this.avanti) {
+      b.hidden = !id;
+      if (id) b.innerHTML = `${TESTI.prossimo}<small>${TESTI.percorsi[id].nome}</small>`;
+    }
   }
   /** cosa dice il bottone della classifica dopo una sconfitta: l'invito a metterci i punti, poi il posto */
   setPosto(testo: string): void {

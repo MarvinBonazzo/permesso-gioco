@@ -1,15 +1,18 @@
-/** Il modulino del soprannome: si sceglie a ogni partita, nella scheda dell'arrivo oppure in cima alla classifica. */
+/** Il modulino del nome: si sceglie a ogni partita, nella scheda dell'arrivo oppure in cima alla classifica. */
 import { controllaNome, NOME_MAX, pulisciNome } from '../classifica/regole';
 import { TESTI } from '../text/testi';
 
 const T = TESTI.classifica;
 
+/** una riga della classifica, per l'immagine da condividere */
+export interface Riga { n: number; nome: string; punti: number; ora: boolean }
 /** com'è andata: la riga da mostrare al posto del modulo, oppure perché non è partito */
 export interface Esito {
   ok: boolean;
   testo: string;
   /** "3° su 120" */
   posto?: string;
+  podio?: Riga[];
 }
 
 /** l'ultimo soprannome usato su questo telefono: si ritrova già scritto, da confermare o cambiare */
@@ -51,7 +54,6 @@ export class Soprannome {
 
   vuoto(): void {
     this.box.replaceChildren();
-    this.box.style.minHeight = '';
     this.campo = null;
     this.fatto = '';
   }
@@ -68,9 +70,10 @@ export class Soprannome {
     campo.setAttribute('autocapitalize', 'words');
     const b = el('button', 'bottone', T.manda, f);
     b.type = 'submit';
-    const avviso = el('small', '', T.avviso, f);
-    const dico = (t: string): void => { avviso.textContent = t; avviso.classList.add('male'); };
-    campo.addEventListener('input', () => { avviso.textContent = T.avviso; avviso.classList.remove('male'); });
+    const avviso = el('small', 'male', '', f);
+    avviso.hidden = true;
+    const dico = (t: string): void => { avviso.textContent = t; avviso.hidden = false; };
+    campo.addEventListener('input', () => { avviso.hidden = true; });
     let t = 0;
     campo.addEventListener('focus', () => { clearTimeout(t); campo.select(); this.scrive(true); });
     // un attimo di ritardo: se la scheda si rimettesse a posto subito, il dito che va sul bottone lo mancherebbe
@@ -101,8 +104,6 @@ export class Soprannome {
   condivisa(nome: string, testo: string): void {
     if (!this.campo) return;
     this.campo.blur();
-    // la scheda resta alta uguale, così i bottoni sotto non si spostano
-    this.box.style.minHeight = `${this.box.offsetHeight}px`;
     this.campo = null;
     this.fatto = nome;
     this.box.replaceChildren();

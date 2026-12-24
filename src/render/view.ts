@@ -101,6 +101,9 @@ const APPESO: Record<Garment, number> = { sciarpa: 0.04, giacca: 0.2, camicia: 0
 /** da che altezza parte ogni vestito quando vola via */
 const PARTE: Record<Garment, number> = { sciarpa: 1.2, giacca: 0.95, camicia: 0.95, scarpe: 0.15, pantaloni: 0.5, mutande: 0.62 };
 
+const ORO = [0xffd23f, 0xffb81c, 0xfff3b0], FESTOSI = [0xffb81c, 0x8b3fd1, 0xd6281f, 0xffffff, 0x3aa17e], FUOCHI = [0xffb81c, 0xff5964, 0xb05cff, 0x4fd1ff, 0x5fe08a];
+const p3dSu = new THREE.Vector3(), p3dDx = new THREE.Vector3();
+
 export class GameView {
   readonly scene = new THREE.Scene();
   readonly store = new BoneStore();
@@ -1025,7 +1028,7 @@ export class GameView {
         });
         if (go > 0 && go < 0.75 && mv > 1) yaw = Math.atan2(e.x1 - e.x0, e.z1 - e.z0);
       } else if (laugh) laughPose(p, rest, T + e.seed, e.style, e.seed);
-      else clapPose(p, rest, T, e.seed);
+      else clapPose(p, rest, T, e.seed, this.gioia);
       let dy = yaw - e.yaw;
       while (dy > Math.PI) dy -= Math.PI * 2;
       while (dy < -Math.PI) dy += Math.PI * 2;
@@ -1098,12 +1101,41 @@ export class GameView {
   }
   private pigeonDone = false;
 
-  confetti(): void {
-    const c = [0xffb81c, 0x8b3fd1, 0xd6281f, 0xffffff, 0x3aa17e];
-    const a = Math.random() * 6.28;
-    this.fx.emit(FX.confetti, this.hero.x + Math.sin(a) * 1.8, 3.2 + Math.random(), this.hero.z + Math.cos(a) * 1.8, {
-      life: 3.2, s: 0.055, g: 1.6, drag: 0.9, vx: (Math.random() - 0.5) * 1.5, vz: (Math.random() - 0.5) * 1.5, vr: 5, color: c[(Math.random() * c.length) | 0],
-    });
+  /** quanto esulta il pubblico: 0 batte le mani, 1 salta con le braccia al cielo */
+  private gioia = 0;
+  /** il primo momento della festa: chi arriva vestito fa scintille, chi arriva in mutande una nuvoletta */
+  botta(addosso: number): void {
+    this.gioia = [0, 0, 0.1, 0.3, 0.5, 0.75, 1][addosso];
+    const h = this.hero;
+    if (addosso >= 3) this.fx.burst(FX.star, h.x, 1.3, h.z, addosso * 7, 2.2 + addosso * 0.45, addosso === 6 ? ORO : FESTOSI, { life: 1, s: 0.15, g: 3.5 });
+    else this.fx.burst(FX.puff, h.x, 0.7, h.z, 5, 1.1, [0xffffff], { life: 0.8, s: 0.28, ds: 0.6 });
+    if (addosso === 6) this.flash = 1;
+  }
+  /** Un coriandolo: per chi è mezzo svestito cade lì attorno, per chi è vestito piove su tutta la scena. D'oro solo a chi ha tutto. */
+  coriandolo(cam: THREE.PerspectiveCamera, addosso: number): void {
+    const c = addosso === 6 && Math.random() < 0.7 ? ORO : FESTOSI, colore = c[(Math.random() * c.length) | 0];
+    const moto = { life: 3.2, s: 0.055, g: 1.6, drag: 0.9, vx: (Math.random() - 0.5) * 1.5, vz: (Math.random() - 0.5) * 1.5, vr: 5, color: colore };
+    if (addosso < 4 || Math.random() < 0.4) {
+      const a = Math.random() * 6.28;
+      this.fx.emit(FX.confetti, this.hero.x + Math.sin(a) * 1.8, 3.2 + Math.random(), this.hero.z + Math.cos(a) * 1.8, moto);
+      return;
+    }
+    v3.set(Math.random() * 2.2 - 1.1, 1.08, 0.5).unproject(cam).sub(cam.position).normalize().multiplyScalar(3 + Math.random() * 4).add(cam.position);
+    this.fx.emit(FX.confetti, v3.x, v3.y, v3.z, { ...moto, life: 4 });
+  }
+  /** Un fuoco d'artificio sopra alla gente, sempre dentro l'inquadratura. Dice da che parte è, per il suono. */
+  fuoco(cam: THREE.PerspectiveCamera, addosso: number): number {
+    const lato = Math.random() * 1.7 - 0.85, lontano = 9 + Math.random() * 6, grande = 0.75 + addosso * 0.07;
+    v3.set(lato, 0.25 + Math.random() * 0.62, 0.5).unproject(cam).sub(cam.position).normalize().multiplyScalar(lontano).add(cam.position);
+    const { x, y, z } = v3, su = p3dSu.setFromMatrixColumn(cam.matrixWorld, 1), destra = p3dDx.setFromMatrixColumn(cam.matrixWorld, 0);
+    const c = addosso === 6 && Math.random() < 0.6 ? ORO : [FUOCHI[(Math.random() * FUOCHI.length) | 0], 0xffffff];
+    this.fx.emit(FX.flash, x, y, z, { life: 0.3, s: 1.5 * grande, rot: 0, color: c[0] });
+    for (let i = 0; i < 30; i++) {
+      // due corone, una larga e una stretta
+      const a = (i / 15) * Math.PI * 2 + Math.random() * 0.2, k = (i < 15 ? 5.4 : 3.1) * grande * (0.9 + Math.random() * 0.2), co = Math.cos(a) * k, se = Math.sin(a) * k;
+      this.fx.emit(FX.star, x, y, z, { vx: destra.x * co + su.x * se, vy: destra.y * co + su.y * se, vz: destra.z * co + su.z * se, drag: 2.4, g: 1.3, life: 1 + Math.random() * 0.5, s: 0.13 * grande, color: c[i % c.length] });
+    }
+    return lato;
   }
 
   /** Prepara i colori fissi (panino, piccione). */

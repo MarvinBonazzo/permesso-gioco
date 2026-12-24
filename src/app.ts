@@ -32,6 +32,16 @@ const CHIESTO = PERCORSI.find((p) => p.id === params.get('percorso'))?.id ?? (pa
 /** partite truccate dall'indirizzo (prove, allenamenti, aiuti): non valgono per la classifica */
 const TRUCCATA = ['bot', 'seed', 'level', 'speed', 'vestiti', 'fino'].some((k) => params.has(k));
 
+/** la festa all'arrivo secondo i vestiti rimasti: coriandoli e fuochi al secondo, e quanto dura prima dei punti */
+const FESTA = [
+  { coriandoli: 0, fuochi: 0, dura: 2.6 },
+  { coriandoli: 1.2, fuochi: 0, dura: 2.8 },
+  { coriandoli: 9, fuochi: 0, dura: 2.9 },
+  { coriandoli: 18, fuochi: 0.5, dura: 3.1 },
+  { coriandoli: 26, fuochi: 1.2, dura: 3.4 },
+  { coriandoli: 34, fuochi: 2.1, dura: 3.8 },
+  { coriandoli: 46, fuochi: 3.6, dura: 4.6 },
+] as const;
 /** quando capitano insieme, la scritta del premio che pesa di più vince */
 const PESO: Record<Premio, number> = { fiorino: 1, infilata: 4, calciante: 5, tris: 6, pieno: 7, pulito: 8, intatto: 9 };
 
@@ -206,15 +216,20 @@ export class App {
     };
     u.level = (n) => this.start(n);
     u.back = () => this.indietro();
-    u.board = () => {
-      this.daDove = this.state === 'lost' || this.state === 'won' ? this.state : 'title';
-      this.state = 'menu';
-      this.ui.show('board');
-      void import('./classifica/pannello')
-        .then((m) => m.apri(this.ui.tavola, { percorso: this.partita?.percorso ?? this.percorso, aperti: this.percorsi, punti: this.partita?.v.punti ?? null, manda: this.manda }))
-        .catch(() => { this.ui.tavola.textContent = TESTI.classifica.zitta; });
+    u.board = () => this.classifica();
+    // dalla scheda dell'arrivo: mandato il nome si vede la classifica, coi bottoni sotto
+    u.nick = async (nome) => {
+      const r = await this.manda(nome);
+      if (r.ok && this.state === 'won') this.classifica(r.testo);
+      return r;
     };
-    u.nick = this.manda;
+    u.skip = () => {
+      this.partita = null;
+      this.ui.chiede(false);
+      this.ui.soprannome.vuoto();
+      this.classifica();
+    };
+    u.opened = () => this.scheda();
     u.share = () => void this.share();
     this.controls.onAnyPress = () => this.audio.unlock();
     this.controls.onKey = (code) => {
@@ -229,11 +244,15 @@ export class App {
         if (focused && code === 'Space') return;
         if (this.state === 'title') this.start();
         else if (this.state === 'lost' && this.lostShown) this.start(this.training || undefined);
+        else if (this.state === 'won' && this.ui.isOpen('aperti')) this.scheda();
         else if (this.state === 'won' && this.wonShown) this.start(this.training || undefined);
         else if (this.state === 'paused') this.resume();
       }
     };
-    addEventListener('pointerdown', () => this.audio.unlock(), { capture: true });
+    addEventListener('pointerdown', () => {
+      this.audio.unlock();
+      if (this.state === 'won' && this.endT > 1.4) this.salta = true; // chi ha fretta tocca e la festa lascia il posto ai punti
+    }, { capture: true });
   }
 
   /** Sul telefono le barre del browser rubano spazio e pollice: dove si può (Android) si va a schermo intero. */
@@ -248,6 +267,16 @@ export class App {
     this.audio.setMuted(this.save.muted);
     this.ui.setMuted(this.save.muted);
     store(this.save);
+  }
+
+  private classifica(fatto?: string): void {
+    this.daDove = this.state === 'lost' || this.state === 'won' ? this.state : 'title';
+    this.state = 'menu';
+    this.ui.setProssimo(this.training ? undefined : this.dopo);
+    this.ui.board(this.daDove);
+    void import('./classifica/pannello')
+      .then((m) => m.apri(this.ui.tavola, { percorso: this.partita?.percorso ?? this.percorso, aperti: this.percorsi, punti: this.partita?.v.punti ?? null, fatto, manda: this.manda }))
+      .catch(() => { this.ui.tavola.textContent = TESTI.classifica.zitta; });
   }
 
   /** Chi non è mai arrivato in fondo ha solo il primo percorso; poi si aprono anche gli altri. */
@@ -301,7 +330,8 @@ export class App {
     this.daDove = 'title';
     if (this.city.ready(inizio(this.percorso))) this.applica(this.percorso);
     this.ui.setPercorso(this.percorso);
-    this.ui.setAperti(this.percorsi);
+    // i percorsi aperti e mai provati si fanno notare
+    this.ui.setAperti(this.percorsi, sbloccati(this.save) ? this.percorsi.filter((p) => !primato(this.save, p).games) : []);
     this.partita = null;
     this.state = 'title';
     this.training = 0;
@@ -362,6 +392,8 @@ export class App {
     this.lostShown = this.laughed = this.wonShown = this.annusato = this.brindato = false;
     this.partita = null;
     this.nome = '';
+    this.esito = null;
+    this.salta = this.festeggiato = this.contato = false;
     this.cam.front = 0;
     this.cam.frontSpin = 0;
     this.cam.pull = 0;
@@ -528,7 +560,7 @@ export class App {
     this.controls.enabled = false;
     this.view.setMode('won', this.sim);
     this.ui.setMeters(0);
-    this.audio.win();
+    this.audio.win(this.sim.worn);
     this.ui.hideCards();
     this.registra();
   }
@@ -539,11 +571,12 @@ export class App {
   }
 
   /** la partita appena finita, finché non la si mette in classifica col soprannome scelto */
-  private partita: { percorso: PercorsoId; v: Impresa } | null = null;
-  /** il soprannome di questa partita: finisce anche sulla foto */
+  private partita: { percorso: PercorsoId; id: string; v: Impresa } | null = null;
+  /** il nome di questa partita e com'è finita in classifica: vanno anche sull'immagine da condividere */
   private nome = '';
+  esito: Esito | null = null;
   get chi(): string {
-    return this.nome || (this.state === 'won' ? this.ui.soprannome.nome : '');
+    return this.nome || (this.sim.state === 'won' ? this.ui.soprannome.nome : '');
   }
   /** la schermata da cui si è aperta la classifica: "Indietro" ci riporta, così "Riprova" resta a portata di dito */
   private daDove: 'title' | 'lost' | 'won' = 'title';
@@ -553,17 +586,19 @@ export class App {
     this.partita = null;
     if (this.training || this.bot || TRUCCATA) return;
     const s = this.sim, vinto = s.state === 'won';
-    this.partita = { percorso: PERCORSO.id, v: { punti: this.score(), metri: Math.min(COURSE_LEN, Math.floor(s.s)), vestiti: vinto ? s.worn : 0, tempo: Math.round(s.t * 10) / 10, tel: this.dito } };
+    this.partita = { percorso: PERCORSO.id, id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), v: { punti: this.score(), metri: Math.min(COURSE_LEN, Math.floor(s.s)), vestiti: vinto ? s.worn : 0, tempo: Math.round(s.t * 10) / 10, tel: this.dito } };
     if (!credibile(this.partita.v, PERCORSO.id)) this.partita = null; // zero punti: non c'è niente da condividere
     else this.ui.setPosto(TESTI.classifica.invito);
   }
   private manda = async (nome: string): Promise<Esito> => {
     const p = this.partita;
     if (!p) return { ok: false, testo: TESTI.classifica.errori.rete };
-    const r = await (await import('./classifica/pannello')).condividi(p.percorso, nome, p.v);
+    const r = await (await import('./classifica/pannello')).condividi(p.percorso, p.id, nome, p.v);
     if (r.ok && this.partita === p) {
       this.partita = null;
       this.nome = nome;
+      this.esito = r;
+      this.ui.chiede(false);
       this.ui.setPosto(`${TESTI.classifica.titolo}: ${r.posto}`);
       this.ui.soprannome.condivisa(nome, r.testo); // mandata dalla classifica: il modulo sulla scheda dell'arrivo non serve più
     }
@@ -700,6 +735,7 @@ export class App {
       return;
     }
     let x = 0, y = 0;
+    if (this.state === 'won' && !this.wonShown && !alto) y = -0.13; // sullo schermo largo la scritta della festa sta sopra la testa
     if (this.state === 'won' && this.wonShown) {
       if (!alto) x = 0.15;
       else if (this.ui.scrive) y = c.spostaY;
@@ -763,28 +799,58 @@ export class App {
     const t = (this.endT += real);
     this.cam.festa = ease((t - 0.2) / (PERCORSO.id === 'duomo' ? 1.2 : 1.6)); // dove c'è da girargli intorno ci mette un po' di più
     this.cam.festaSpin = Math.sin(t * 0.4) * 0.09;
-    if (t > 0.6 && t < 4 && Math.random() < real * 26) this.view.confetti();
+    const sim = this.sim, addosso = sim.worn, f = FESTA[addosso];
+    // la festa: più vestiti ha addosso, più scoppia; dopo, piano, continua dietro alla scheda
+    if (t > 0.55) {
+      const k = t < f.dura ? 1 : t < 16 ? 0.35 : 0;
+      if (Math.random() < real * f.coriandoli * k) this.view.coriandolo(this.cam.cam, addosso);
+      if (Math.random() < real * f.fuochi * k) this.audio.botto(this.view.fuoco(this.cam.cam, addosso));
+    }
+    if (!this.festeggiato && t > 0.55) {
+      this.festeggiato = true;
+      this.ui.festa(addosso, !sim.hits && !this.training);
+      this.view.botta(addosso);
+      if (addosso >= 5) for (let i = 0; i < addosso - 3; i++) this.audio.botto(this.view.fuoco(this.cam.cam, addosso));
+    }
     if (!this.brindato && t > 0.75) {
       this.brindato = true;
       this.lineAt = (Math.random() * TESTI.vittoria.length) | 0;
       this.say(TESTI.vittoria, 1.5);
     }
-    if (!this.wonShown && t > 2.6) {
-      if (this.cam.portrait) this.ui.hideCards(); // la scheda finale prende il suo posto
-      this.wonShown = true;
-      const sim = this.sim;
-      const points = this.score();
-      const r = this.primato, record = !this.training && points > r.bestPoints, chiusi = this.percorsi.length < PERCORSI.length;
-      if (!this.training) {
-        r.games++;
-        r.wins++;
-        r.bestMeters = COURSE_LEN;
-        r.bestPoints = Math.max(points, r.bestPoints);
-        r.bestWorn = Math.max(sim.worn, r.bestWorn);
-        store(this.save);
-      }
-      this.ui.won({ title: TESTI.titoli[sim.worn], worn: sim.worn, nears: sim.nears, streak: sim.bestStreak, points, time: sim.t, record, next: this.training ? undefined : this.dopo, aperti: chiusi && this.percorsi.length === PERCORSI.length, condividi: !!this.partita });
+    if (!this.contato && (t > f.dura || (this.salta && t > 1.5))) {
+      this.contato = true;
+      this.conta();
     }
+  }
+  private salta = false;
+  private festeggiato = false;
+  private contato = false;
+  private record = false;
+  /** Finita la festa si aggiornano i primati; se si sono appena aperti gli altri percorsi, prima si fa vedere quello. */
+  private conta(): void {
+    const sim = this.sim, points = this.score(), r = this.primato, chiusi = this.percorsi.length < PERCORSI.length;
+    this.record = !this.training && points > r.bestPoints;
+    if (!this.training) {
+      r.games++;
+      r.wins++;
+      r.bestMeters = COURSE_LEN;
+      r.bestPoints = Math.max(points, r.bestPoints);
+      r.bestWorn = Math.max(sim.worn, r.bestWorn);
+      store(this.save);
+    }
+    if (this.cam.portrait) this.ui.hideCards(); // la scheda finale prende il suo posto
+    if (chiusi && this.percorsi.length === PERCORSI.length) {
+      this.ui.hideCards();
+      this.ui.show('aperti');
+      this.audio.aperti();
+    } else this.scheda();
+  }
+  /** la scheda dell'arrivo: punti, nome da scrivere e poi i bottoni */
+  private scheda(): void {
+    const sim = this.sim;
+    this.wonShown = true;
+    this.ui.setProssimo(this.training ? undefined : this.dopo);
+    this.ui.won({ title: TESTI.titoli[sim.worn], worn: sim.worn, nears: sim.nears, streak: sim.bestStreak, points: this.score(), time: sim.t, record: this.record, fiorini: sim.premi.fiorino, dribblati: sim.premi.calciante, condividi: !!this.partita });
   }
 
   /** Fotografa la scena a una misura qualsiasi: serve per l'immagine da condividere. */

@@ -16,17 +16,15 @@ export interface Voce extends Impresa {
   nome: string;
   /** secondi dal 1970 */
   quando: number;
-  /** da quando quel telefono usa questo soprannome */
-  dal: number;
+  /** il messaggio firmato: ogni partita ha il suo */
+  id: string;
 }
 /** cambia se cambiano le regole dei punti: una classifica nuova, senza mischiare */
 export const VERSIONE = 1;
 export const etichetta = (p: PercorsoId): string => `permesso${VERSIONE}${p}`;
 export const scheda = (p: PercorsoId): string => `permesso-gioco/${VERSIONE}/${p}`;
-/** il soprannome si sceglie a ogni partita: ognuno ha il suo posto, anche sullo stesso telefono */
-export const casella = (p: PercorsoId, nome: string): string => `${scheda(p)}/${chiaveNome(nome)}`;
-/** la stessa persona: stesso telefono e stesso soprannome */
-export const idVoce = (v: { chi: string; nome: string }): string => `${v.chi}/${chiaveNome(v.nome)}`;
+/** ogni partita ha la sua casella: due partite con lo stesso nome restano due righe, di chiunque siano */
+export const casella = (p: PercorsoId, partita: string): string => `${scheda(p)}/${partita}`;
 
 export const NOME_MIN = 2, NOME_MAX = 14;
 const liscia = (s: string): string => s.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -70,39 +68,21 @@ export function credibile(v: Impresa, percorso: PercorsoId): boolean {
 }
 
 /** Dal testo di un messaggio firmato a una voce della classifica; null se qualcosa non torna. */
-export function leggiVoce(chi: string, quando: number, testo: string, percorso: PercorsoId): Voce | null {
+export function leggiVoce(chi: string, quando: number, testo: string, percorso: PercorsoId, id = ''): Voce | null {
   try {
     if (testo.length > 400) return null;
     const d = JSON.parse(testo) as Record<string, unknown>;
     if (typeof d.nome !== 'string' || controllaNome(d.nome) !== 'ok') return null;
-    const dal = typeof d.dal === 'number' && Number.isInteger(d.dal) && d.dal > 0 && d.dal < quando ? d.dal : quando;
-    const v: Voce = { chi, quando, dal, nome: pulisciNome(d.nome), punti: d.punti as number, metri: d.metri as number, vestiti: d.vestiti as number, tempo: d.tempo as number, tel: d.tel === true };
+    const v: Voce = { chi, quando, id, nome: pulisciNome(d.nome), punti: d.punti as number, metri: d.metri as number, vestiti: d.vestiti as number, tempo: d.tempo as number, tel: d.tel === true };
     return credibile(v, percorso) ? v : null;
   } catch {
     return null;
   }
 }
-export const scriviVoce = (nome: string, v: Impresa, dal?: number): string =>
-  JSON.stringify({ nome, punti: v.punti, metri: v.metri, vestiti: v.vestiti, tempo: Math.round(v.tempo * 10) / 10, tel: v.tel, dal });
+export const scriviVoce = (nome: string, v: Impresa): string =>
+  JSON.stringify({ nome, punti: v.punti, metri: v.metri, vestiti: v.vestiti, tempo: Math.round(v.tempo * 10) / 10, tel: v.tel });
 
 /** prima chi ha più punti; a pari punti chi ci ha messo meno, poi chi è arrivato prima in classifica */
 export const confronta = (a: Voce, b: Voce): number => b.punti - a.punti || a.tempo - b.tempo || a.quando - b.quando || (a.chi < b.chi ? -1 : 1);
-/** Mette insieme le risposte dei vari archivi: di ogni soprannome di ogni telefono vale una voce sola, la migliore. */
-export function ordina(voci: Iterable<Voce>): Voce[] {
-  const per = new Map<string, Voce>();
-  for (const v of voci) {
-    const k = idVoce(v), c = per.get(k);
-    if (!c) per.set(k, v);
-    else per.set(k, { ...(confronta(v, c) < 0 ? v : c), dal: Math.min(v.dal, c.dal) });
-  }
-  return [...per.values()].sort(confronta);
-}
-/** Due telefoni con lo stesso soprannome: chi l'ha usato per primo resta pulito, agli altri si aggiunge una sigla presa dalla chiave. */
-export function nomiMostrati(voci: Voce[]): Map<string, string> {
-  const primi = new Map<string, Voce>();
-  for (const v of voci) {
-    const k = chiaveNome(v.nome), c = primi.get(k);
-    if (!c || v.dal < c.dal) primi.set(k, v);
-  }
-  return new Map(voci.map((v) => [idVoce(v), primi.get(chiaveNome(v.nome)) === v ? v.nome : `${v.nome} ·${v.chi.slice(0, 3)}`]));
-}
+/** La classifica: ogni partita mandata è una riga, anche quando il nome è lo stesso. */
+export const ordina = (voci: Iterable<Voce>): Voce[] => [...voci].sort(confronta);
