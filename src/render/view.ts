@@ -20,12 +20,12 @@ import { Marks } from './marks';
 import { Censor, FX, Particles } from './fx';
 import { scarto, type GameCamera } from './camera';
 import { calpestabile, creaComparse } from './comparse';
+import { alBanchino, arrivo } from './arrivo';
 
 const HERO = 0;
 const OSTE = 11;
 const STRIDE = 1.25;
-/** dove si mangia: davanti allo spigolo del banchino, al sole */
-export const TAVOLA = { x: 30.6, z: 9.25, yaw: Math.PI - 1.16 };
+/** chi cuoce, dietro al banco (misure del Lungarno, si veda arrivo.ts) */
 const BANCO = { x: 27.75, z: 11.15 };
 /** posti di chi applaude: (verso destra, verso il fondo) visti dalla camera della vittoria */
 const PLATEA: readonly [number, number][] = [
@@ -299,8 +299,9 @@ export class GameView {
     this.palDirty = true;
     this.actors.clear();
     this.extras = [];
-    const hx = laugh ? this.hero.x : TAVOLA.x;
-    const hz = laugh ? this.hero.z : TAVOLA.z;
+    const T = arrivo();
+    const hx = laugh ? this.hero.x : T.x;
+    const hz = laugh ? this.hero.z : T.z;
     // posti sul cerchio: il davanti resta aperto per la camera
     const camA = Math.atan2(fw.x, fw.z) + scarto(sim.x);
     const n = list.length;
@@ -310,12 +311,13 @@ export class GameView {
       for (const [r, m, vuoto] of [[1.75, 11, 0.72], [2.75, 13, 0.95], [3.7, 15, 1.05], [4.6, 17, 1.1]]) {
         for (let i = 0; i < m && slots.length < n; i++) {
           const a = camA + vuoto + ((Math.PI * 2 - 2 * vuoto) * (i + 0.5)) / m;
-          if (calpestabile(f.world, sim.s, hx + Math.sin(a) * r, hz + Math.cos(a) * r)) slots.push({ a, r });
+          const qx = hx + Math.sin(a) * r, qz = hz + Math.cos(a) * r;
+          if (calpestabile(f.world, sim.s, qx, qz) && this.city.libero(f.world, qx, qz)) slots.push({ a, r });
         }
       }
     } else {
       // platea: mezza luna aperta verso la camera, senza coprire il banchino né Ponte Vecchio
-      const vx = Math.sin(TAVOLA.yaw), vz = Math.cos(TAVOLA.yaw);
+      const vx = Math.sin(T.yaw), vz = Math.cos(T.yaw);
       for (const [d, l] of PLATEA) {
         const x = vz * d - vx * l, z = -vx * d - vz * l;
         slots.push({ a: Math.atan2(x, z), r: Math.hypot(x, z) });
@@ -366,8 +368,8 @@ export class GameView {
     this.hero.set(w.x, 0, w.z);
     if (this.mode === 'won') {
       // gli ultimi passi li fa da solo, fino al banco
-      const k = 1 - (1 - Math.min(1, this.modeT / 0.75)) ** 2;
-      this.hero.set(w.x + (TAVOLA.x - w.x) * k, 0, w.z + (TAVOLA.z - w.z) * k);
+      const k = 1 - (1 - Math.min(1, this.modeT / 0.75)) ** 2, T = arrivo();
+      this.hero.set(w.x + (T.x - w.x) * k, 0, w.z + (T.z - w.z) * k);
     }
     this.heroYaw = f.yaw;
     this.city.show(f.world);
@@ -391,8 +393,8 @@ export class GameView {
     this.drawCloths(sim, dt, time, f.world);
     if (this.mode !== 'won') this.drawLaundry(sim, s, time, dt);
     this.drawComparse(run, s, f, dt, time);
-    if (f.world === 'lungarno') this.drawOste(time);
-    this.city.folla(this.hero.x, this.mode === 'lost' ? clamp((this.modeT - 0.5) / 0.55, 0, 1) : 0);
+    if (f.world === arrivo().mondo) this.drawOste(time);
+    this.city.folla(this.hero.x, this.hero.z, this.mode === 'lost' ? clamp((this.modeT - 0.5) / 0.55, 0, 1) : 0);
 
     for (const k of KINDS) this.kinds[k].end(false);
     this.folla.end(this.shadows);
@@ -453,22 +455,23 @@ export class GameView {
   private osteA = { sun: 0.12 };
   /** Dietro al banco c'è chi cuoce: rimesta da solo, e alla fine fa festa anche lui. */
   private drawOste(time: number): void {
-    if (Math.abs(this.hero.x - BANCO.x) > 70) return;
-    let x = BANCO.x, y = 0.06, z = BANCO.z, yaw = Math.PI, festa = 0;
+    const T = arrivo(), b = alBanchino(T, BANCO.x, BANCO.z);
+    if (Math.hypot(this.hero.x - b.x, this.hero.z - b.z) > 70) return;
+    let { x, z } = b, y = 0.06, yaw = Math.PI + T.giro, festa = 0;
     if (this.mode === 'won') {
       // salta il banco a piè pari e atterra accanto a lui
       const k = clamp((this.modeT - 0.35) / 0.6, 0, 1);
-      const vx = Math.sin(TAVOLA.yaw), vz = Math.cos(TAVOLA.yaw);
-      const a = { x: TAVOLA.x - vz * 1.12 - vx * 0.42, z: TAVOLA.z + vx * 1.12 - vz * 0.42 };
+      const vx = Math.sin(T.yaw), vz = Math.cos(T.yaw);
+      const a = { x: T.x - vz * 1.12 - vx * 0.42, z: T.z + vx * 1.12 - vz * 0.42 };
       x += (a.x - x) * k;
       z += (a.z - z) * k;
       y = 0.06 * (1 - k) + Math.sin(k * Math.PI) * 1.35;
-      yaw += (TAVOLA.yaw - 0.25 - yaw) * k;
+      yaw += (T.yaw - 0.25 - yaw) * k;
       festa = ease(this.modeT / 0.35);
     }
     ostePose(this.pose, this.osteRest, time, festa);
     solve(this.pose, this.osteRest, x, y, z, yaw, 1.06, this.store.data, this.store.rowOffset(OSTE));
-    this.osteA.sun += ((this.mode === 'won' ? this.city.sunAt('lungarno', x, z) : 0.12) - this.osteA.sun) * 0.2;
+    this.osteA.sun += ((this.mode === 'won' ? this.city.sunAt(T.mondo, x, z) : 0.12) - this.osteA.sun) * 0.2;
     this.oste.push(OSTE, this.osteA.sun);
   }
 
@@ -538,8 +541,7 @@ export class GameView {
       frameAt(qs, f);
       if (f.world !== world) continue;
       // chi arriva dopo il dietrofront non si deve vedere prima
-      if (qs > 462 && s < 458.5) continue;
-      if (qs < 460 && s > 466) continue;
+      if (world === 'lungarno' && ((qs > 462 && s < 458.5) || (qs < 460 && s > 466))) continue;
       const a = this.actor(d);
       if (!a) continue;
       a.seen = this.stamp;
@@ -703,7 +705,10 @@ export class GameView {
     } else if (this.mode === 'won') {
       const T = this.modeT;
       const gira = ease((T - 0.45) / 0.4);
-      yaw += (TAVOLA.yaw - yaw) * gira;
+      let dy = arrivo().yaw - yaw;
+      while (dy > Math.PI) dy -= Math.PI * 2;
+      while (dy < -Math.PI) dy += Math.PI * 2;
+      yaw += dy * gira;
       if (T < 0.62) {
         this.heroPh += dt * 13 * (1 - T);
         heroPose(p, this.heroRest, { ph: this.heroPh, t: time, lost, brake: 0, vx: 0, bump: -1, bumpSide: 1 });
@@ -832,7 +837,7 @@ export class GameView {
       // nella scena di sconfitta la corda passerebbe davanti alla camera
       if (this.mode === 'lost' && Math.abs(ds) < 10) continue;
       const f = frameAt(l.def.s, this.tmpF);
-      if (f.world !== this.frame.world || (l.def.s > 460 && s < 458.5)) continue;
+      if (f.world !== this.frame.world || (f.world === 'lungarno' && l.def.s > 460 && s < 458.5)) continue;
       const w = toWorld(f, l.def.x);
       const sun = this.city.sunAt(f.world, w.x, w.z);
       // preso il vestito, la corda scatta in su e vibra
@@ -1006,6 +1011,6 @@ export class GameView {
     return cameraYaw(s);
   }
   static readonly swap = SWAP_S;
-  static readonly levels = LEVELS;
+  static get levels(): typeof LEVELS { return LEVELS; }
   static readonly nb = NB;
 }

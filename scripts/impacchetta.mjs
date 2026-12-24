@@ -35,6 +35,7 @@ export const LISTE = {
     ...['uffizi', 'pv', 'gen', 'case', 'nord', 'lan'].map((k) => [`f_${k}`, [`${T}f_${k}.png`, 'e', 205]]),
     ['strada', [`${T}strada_uff.png`, 'e', 220]],
     ['pezzi', [`${T}pezzi.png`, 'e', 235]],
+    ['banchino', [`${T}banchino.png`, 'e', 215]],
     ['luce_f', ['.cache/uscita/uffizi/luce_f.png', 'e', 200]],
     ['luce_s', ['.cache/uscita/uffizi/luce_s.png', 'e', 230]],
   ]),

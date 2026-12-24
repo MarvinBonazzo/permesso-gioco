@@ -1,5 +1,5 @@
 /**
- * La musica: due tarantelle in 6/8 scritte per il gioco, suonate da mandolino, fisarmonica, tuba e clarinetto.
+ * La musica: quattro danze in 6/8 scritte per il gioco, suonate da mandolino, fisarmonica, tuba e clarinetto.
  * Sotto c'è solo la partitura; chi suona è audio.ts.
  */
 const NOTE: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
@@ -16,6 +16,7 @@ function leggi(riga: string): number[] {
 const ACCORDI: Record<string, [number, number, number[]]> = {
   G: [43, 38, [59, 62, 67]], C: [36, 43, [60, 64, 67]], D7: [38, 45, [60, 62, 66]], D: [38, 45, [57, 62, 66]], Em: [40, 47, [59, 64, 67]],
   B7: [47, 42, [57, 63, 66]], A7: [45, 40, [61, 64, 67]], Am: [45, 40, [60, 64, 69]],
+  Dm: [38, 45, [57, 62, 65]], F: [41, 36, [57, 60, 65]], E7: [40, 47, [56, 62, 64]],
 };
 export interface Brano {
   /** una nota ogni ottavo, 6 per battuta */
@@ -40,6 +41,22 @@ export const LUNGARNO = brano([
   'E5 G5 B5 E6 - B5', 'C6 - G5 E5 G5 C6', 'B5 A5 G5 F#5 E5 D#5', 'E5 B4 D#5 E5 - -',
 ], 'Em B7 Em B7 C G Am Em G D C B7 Em C B7 Em');
 
+/** Uffizi e Signoria: un ballo di corte, col giro della Follia, ballato di corsa */
+export const PIAZZALE = brano([
+  'D5 - F5 A5 G5 F5', 'E5 - C#5 A4 - C#5', 'D5 E5 F5 G5 F5 D5', 'E5 - C5 G4 - C5',
+  'F5 - A5 C6 A5 F5', 'G5 - E5 C5 - E5', 'F5 E5 D5 A5 F5 D5', 'E5 - - C#5 - A4',
+  'D5 D5 D5 F5 - D5', 'C#5 C#5 C#5 E5 - C#5', 'D5 F5 A5 D6 - A5', 'C6 - G5 E5 G5 C6',
+  'A5 C6 A5 F5 A5 C6', 'G5 - E5 G5 F5 E5', 'E5 F5 E5 C#5 B4 C#5', 'D5 - A4 D5 - -',
+], 'Dm A7 Dm C F C Dm A7 Dm A7 Dm C F C A7 Dm');
+
+/** Ponte Vecchio al tramonto: l'ultima corsa */
+export const PONTE = brano([
+  'A4 C5 E5 A5 - E5', 'G#5 - E5 D5 B4 G#4', 'A4 C5 E5 A5 B5 C6', 'B5 A5 G#5 E5 - -',
+  'A5 F5 C5 F5 A5 C6', 'G5 E5 C5 E5 G5 C6', 'A5 F5 D5 F5 E5 D5', 'E5 - G#5 B5 - -',
+  'C6 C6 C6 A5 - E5', 'B5 B5 B5 G5 - D5', 'A5 A5 A5 F5 - C5', 'G#5 B5 D6 B5 G#5 E5',
+  'A5 - C6 F5 A5 C6', 'G5 - C6 E5 G5 C6', 'D6 C6 B5 A5 G#5 B5', 'A5 E5 G#5 A5 - -',
+], 'Am E7 Am E7 F C Dm E7 Am G F E7 F C E7 Am');
+
 export interface Arrangiamento {
   brano: Brano;
   /** battiti (ottavi puntati) al minuto */
@@ -62,6 +79,12 @@ export const ARRANGIAMENTI: Arrangiamento[] = [
   { brano: LUNGARNO, tempo: 143, tono: 0, fisa: 0.9, clarino: 0.7, ritmo: 2, secco: false },
   { brano: LUNGARNO, tempo: 150, tono: 0, fisa: 0.35, clarino: 0.45, ritmo: 1, secco: true },
   { brano: LUNGARNO, tempo: 165, tono: 2, fisa: 1, clarino: 1, ritmo: 3, secco: false },
+  { brano: PIAZZALE, tempo: 156, tono: 0, fisa: 0.6, clarino: 0.8, ritmo: 2, secco: false },
+  { brano: PIAZZALE, tempo: 164, tono: 0, fisa: 0.35, clarino: 0.5, ritmo: 1, secco: true },
+  { brano: PIAZZALE, tempo: 175, tono: 2, fisa: 1, clarino: 1, ritmo: 3, secco: false },
+  { brano: PONTE, tempo: 168, tono: 0, fisa: 0.8, clarino: 0.8, ritmo: 2, secco: false },
+  { brano: PONTE, tempo: 177, tono: 0, fisa: 0.4, clarino: 0.6, ritmo: 1, secco: true },
+  { brano: PONTE, tempo: 188, tono: 2, fisa: 1, clarino: 1, ritmo: 3, secco: false },
 ];
 /** Fanfara dell'arrivo: [ottavi dall'inizio, nota, durata in ottavi] */
 export const FANFARA: [number, number, number][] = [

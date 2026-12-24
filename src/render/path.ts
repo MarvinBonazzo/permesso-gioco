@@ -7,9 +7,11 @@
  *                   sinistra verso est, a 460 m dietrofront e si torna verso ovest,
  *                   con Ponte Vecchio davanti.
  */
-import { PERCORSO } from '../game/levels';
+import { PERCORSO, type PlaceId } from '../game/levels';
 
 export type WorldId = 'servi' | 'lungarno' | 'uffizi';
+/** la scena in cui sta un pezzo di percorso */
+export const mondoDi = (p: PlaceId): WorldId => (p === 'servi' ? 'servi' : p === 'uffizi' || p === 'signoria' ? 'uffizi' : 'lungarno');
 
 export interface Frame {
   world: WorldId;

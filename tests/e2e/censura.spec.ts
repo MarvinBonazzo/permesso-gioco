@@ -6,12 +6,12 @@ import { apri, expect, test } from './base';
  * Prova di geometria: ogni vertice del corpo legato al bacino (più l'attaccatura delle gambe) sta dentro il rettangolo del mosaico.
  * Prova sui pixel: dentro il rettangolo ci sono solo i colori del mosaico. In più, un foglio di provini da guardare.
  */
-const POSTI = [60, 200, 350, 480, 570];
+const POSTI = { duomo: [60, 200, 350, 480, 570], signoria: [60, 300, 420, 470] };
 
-test('il mosaico copre sempre', async ({ page }, info) => {
-  await apri(page, 'q=media');
-  await page.waitForFunction(() => window.permesso.city.ready('lungarno'), null, { timeout: 40_000 });
-  const esito = await page.evaluate(async (posti) => {
+for (const percorso of ['duomo', 'signoria'] as const) test(`il mosaico copre sempre: ${percorso}`, async ({ page }, info) => {
+  await apri(page, `q=media&percorso=${percorso}`);
+  await page.waitForFunction((w) => window.permesso.city.ready(w), percorso === 'duomo' ? 'lungarno' : 'uffizi', { timeout: 40_000 });
+  const esito = await page.evaluate(async ({ posti, lungo }) => {
     const g = window.permesso, view = g.view;
     g.renderer.setAnimationLoop(null);
     document.getElementById('ui')!.style.display = 'none';
@@ -75,7 +75,7 @@ test('il mosaico copre sempre', async ({ page }, info) => {
       let n = 0;
       while (g.sim.s < dove && n++ < 60000) g.tick(1 / 60, false);
       // vicino all'arrivo non c'è posto per sei urti: ci si arriva già in mutande
-      if (dove > 500) { g.sim.worn = 1; view.reset(1); }
+      if (dove > lungo - 100) { g.sim.worn = 1; view.reset(1); }
       g.bot = { think: (sim: any) => { let x = null, d = 1e9; for (const t of sim.tourists) { const q = t.s - sim.s; if (q > 0 && q < d) { d = q; x = t.x; } } return { target: x, dir: 0, brake: false }; } };
       while (g.state === 'run' && n++ < 90000) g.tick(1 / 60, false);
       if (g.state !== 'lost') { fuori.push(`${dove} m: non ha perso`); continue; }
@@ -105,9 +105,9 @@ test('il mosaico copre sempre', async ({ page }, info) => {
     const c2 = foglio.getContext('2d')!;
     provini.forEach((k, i) => c2.drawImage(k, (i % col) * cw, Math.floor(i / col) * ch));
     return { punti: punti.length, fotogrammi, angoli, pixel, margine, fuori: fuori.slice(0, 5), macchie: macchie.slice(0, 5), nFuori: fuori.length, nMacchie: macchie.length, foglio: foglio.toDataURL('image/jpeg', 0.85) };
-  }, POSTI);
+  }, { posti: POSTI[percorso], lungo: percorso === 'duomo' ? 600 : 500 });
   mkdirSync('shots', { recursive: true });
-  writeFileSync(`shots/censura-${info.project.name}.jpg`, Buffer.from(esito.foglio.split(',')[1], 'base64'));
+  writeFileSync(`shots/censura-${percorso}-${info.project.name}.jpg`, Buffer.from(esito.foglio.split(',')[1], 'base64'));
   console.log(info.project.name, JSON.stringify({ ...esito, foglio: undefined }));
   expect(esito.punti).toBeGreaterThan(80);
   expect(esito.fuori).toEqual([]);

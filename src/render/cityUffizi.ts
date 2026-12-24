@@ -1,30 +1,37 @@
 /** Piazzale degli Uffizi e piazza della Signoria: due ali di campate uguali, poi Loggia dei Lanzi, Palazzo Vecchio e la piazza. */
 import * as THREE from 'three';
-import { matKit, matTerra } from './cityMat';
+import { matKit, matTerra, type TintaTerra } from './cityMat';
 import { MappaSole, type Magazzino } from './cityLoad';
 import { creaFacciate, fisso, type DatiFacciata, type Luogo } from './facciate';
+import { transenneUffizi } from './transenne';
+import type { LightRig } from './charMaterial';
 
 type Mappa = { x0: number; z0: number; passo: number; w: number; h: number; d: string };
 interface Dati {
   scala: number;
   S: [number, number, number];
+  terra?: TintaTerra;
   campate: { n: number; z0: number; passo: number };
   tipi: Record<string, { img: string; muro: number[] }>;
   facciate: DatiFacciata[];
   sole: Mappa;
   sole2: Mappa;
+  /** cavalletti e ombrelloni: x, z, raggio */
+  ingombri: [number, number, number][];
 }
+/** statue e fontana della piazza */
+const STATUE: readonly [number, number, number][] = [[1.9, -315.2, 1.7], [0.3, -325.5, 1.7], [-9, -363, 4.2], [-15, -384, 2.6]];
 
 /** campate disegnate con tutti i dettagli: una alle spalle, le altre davanti */
 const DIETRO = 1, VICINE = 6;
 /** base della torre: da lontano si ingrandisce, così domina il piazzale come dal vero */
 const TORRE = new THREE.Vector3(5.18, 41.9, -327.5), TORRE_LONTANA = 1.55;
 
-export async function creaUffizi(m: Magazzino): Promise<Luogo> {
+export async function creaUffizi(m: Magazzino, luce: LightRig): Promise<Luogo> {
   const [d, geo] = await Promise.all([m.json<Dati>('uffizi/dati.json'), m.modelli('uffizi/modelli.glb')]);
   const tipi = Object.keys(d.tipi);
-  const [luceF, luceS, strada, pezzi, ...foto] = await Promise.all([
-    m.tex('uffizi/luce_f'), m.tex('uffizi/luce_s'), m.tex('uffizi/strada', true), m.tex('uffizi/pezzi'),
+  const [luceF, luceS, strada, pezzi, banchino, ...foto] = await Promise.all([
+    m.tex('uffizi/luce_f'), m.tex('uffizi/luce_s'), m.tex('uffizi/strada', true), m.tex('uffizi/pezzi'), m.tex('uffizi/banchino'),
     ...tipi.map((k) => m.tex(d.tipi[k].img)),
   ]);
   const g = new THREE.Group();
@@ -80,8 +87,11 @@ export async function creaUffizi(m: Magazzino): Promise<Luogo> {
     }
   };
   campate(108);
-  fisso(g, new THREE.Mesh(geo.strada, matTerra(strada, luceS, d.scala, S)));
+  fisso(g, new THREE.Mesh(geo.strada, matTerra(strada, luceS, d.scala, S, d.terra)));
   fisso(g, new THREE.Mesh(geo.kit, mk));
+  const mb = matKit(banchino, d.scala);
+  fisso(g, new THREE.Mesh(geo.banco, mb));
+  fisso(g, new THREE.Mesh(geo.quadri, mb));
   const torre = new THREE.Mesh(geo.torre, mk);
   torre.frustumCulled = false;
   g.add(torre);
@@ -90,9 +100,15 @@ export async function creaUffizi(m: Magazzino): Promise<Luogo> {
 
   const s1 = new MappaSole(d.sole), s2 = new MappaSole(d.sole2);
   const sole = (x: number, z: number): number => (z > -297.2 ? s1 : s2).at(x, z);
+  const transenne = await transenneUffizi(luce, sole, 500);
+  g.add(transenne.group);
+  const ingombri = [...d.ingombri, ...STATUE];
   return {
     group: g, S, sole,
+    folla: transenne.folla,
+    libero: (x, z) => !ingombri.some(([a, b, r]) => (x - a) ** 2 + (z - b) ** 2 < (r + 0.25) ** 2),
     update(_dt, _t, s, cam) {
+      transenne.aggiorna(s, cam);
       campate(cam.position.z);
       const k = THREE.MathUtils.lerp(TORRE_LONTANA, 1, THREE.MathUtils.smoothstep(s, 40, 372));
       torre.scale.setScalar(k);

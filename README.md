@@ -4,9 +4,14 @@
 
 Si apre dal browser, su PC e telefono, senza installare niente.
 
-Un fiorentino, seicento metri di turisti e un panino al lampredotto che si fredda. A ogni urto si perde un vestito: al sesto, *t'hanno visto i' pipino*.
+Un fiorentino, centinaia di metri di turisti e un panino al lampredotto che si fredda. A ogni urto si perde un vestito: al sesto, *t'hanno visto i' pipino*.
 
-Gioco 3D da browser, per PC e telefono, in due luoghi di Firenze: via dei Servi con la Cupola in fondo e il Lungarno davanti agli Uffizi, guardato in tutti e due i versi.
+## Percorsi
+
+| Percorso | Livelli | Dove |
+|---|---|---|
+| Duomo e Lungarno | 1-6 | via dei Servi con la Cupola in fondo, poi il Lungarno davanti agli Uffizi, guardato in tutti e due i versi |
+| Uffizi e Signoria | 7-9 | il piazzale degli Uffizi, Palazzo Vecchio, la Loggia dei Lanzi e piazza della Signoria |
 
 ## Giocare
 
@@ -16,6 +21,16 @@ Dal [link](https://marvinbonazzo.github.io/permesso-gioco/), oppure senza intern
 |---|---|---|
 | Di lato | trascina col mouse, frecce, A/D | trascina il dito |
 | Freno | S, freccia giù | dito verso il basso |
+
+## Classifica
+
+Dopo una partita si può scegliere un soprannome e mettere i punti nella classifica che vedono tutti. Il nome resta legato al telefono (o al computer) e non si può più cambiare.
+
+Non c'è un server: ogni telefono firma i suoi punti con una chiave nata lì dentro e li affida a cinque archivi pubblici della rete [Nostr](https://github.com/nostr-protocol/nips). Per questo:
+
+- chi cancella i dati del browser, o ne usa un altro, risulta un giocatore nuovo;
+- un nome pubblicato non si può cancellare con certezza: meglio un soprannome che nome e cognome. Per nasconderlo dalla classifica del gioco basta aggiungere la sua chiave a `ESCLUSI` in `src/classifica/archivio.ts`;
+- i punteggi impossibili vengono scartati, ma chi sa programmare può inventarne uno credibile.
 
 ## Sviluppo
 

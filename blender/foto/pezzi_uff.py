@@ -34,6 +34,10 @@ def fai_statue():
             out.append(dict(est=bool(est), p=[[round((x - cx) * mpp, 4), round((y1 - y) * mpp, 4)] for x, y in c], uv=[[(ax + (x - x0) * s) / LATO[0], 1 - (ay + (y - y0) * s) / LATO[1]] for x, y in c]))
         SAG[k] = out; print(k, (ax, ay, w, ah), [len(o['p']) for o in out]); ax += w + 6; riga = max(riga, ah)
 
+def chiaro(im, meta=.25, k=.45):
+    """pezzi fotografati nell'ombra della loggia: stesso disegno, ma col chiaro vero della pietra serena"""
+    a = (im.astype(np.float32) / 255) ** 2.2; l = a.mean(-1, keepdims=True) + 2e-3; t = a / l; t = 1 + (t - t.mean((0, 1))) * .4
+    return (np.clip(meta * (l / l.mean()) ** k * t * np.array([1.01, 1., .97]), 0, 1) ** (1 / 2.2) * 255).astype(np.uint8)
 def zona(nome, im, x, y, w, h):
     A[y:y + h, x:x + w] = cv2.resize(im, (w, h), interpolation=cv2.INTER_AREA); PIENO[y:y + h, x:x + w] = True; m = 1.5; Z[nome] = [(x + m) / LATO[0], 1 - (y + h - m) / LATO[1], (x + w - m) / LATO[0], 1 - (y + m) / LATO[1]]
 
@@ -44,7 +48,7 @@ if __name__ == '__main__':
     u = cv2.imread('.cache/tex/f_uffizi.png'); s = 93; T = lambda u0, v0, u1, v1: u[int((16.3 - v1) * s):int((16.3 - v0) * s), int(u0 * s):int(u1 * s)]
     c = T(.34, 6.0, .66, 10.3); c = np.hstack([c, c[:, ::-1]]); zona('colonna', c, 1032, 4, 128, 512)                     # pietra serena della lesena
     p = leggi(F + 'Francesco_Ferrucci_Uffizzi_Florence.jpg'); h, w = p.shape[:2]; b = np.hstack([p[int(.22 * h):int(.98 * h), int(.01 * w):int(.125 * w)], p[int(.22 * h):int(.98 * h), int(.885 * w):int(.995 * w)]]); zona('bugna', b, 1168, 4, 230, 512)      # conci del pilastro
-    zona('porta', np.tile(np.array([[[26, 38, 52]]], np.uint8), (64, 32, 1)), 1672, 4, 64, 128); zona('intonaco', T(4.75, 12.2, 6.6, 12.72), 1406, 4, 256, 128); zona('cornice', T(1.6, 1.5, 9.4, 1.85), 1406, 140, 416, 32); zona('fascia', T(1.6, .06, 9.4, 1.46), 1406, 180, 416, 80)
+    zona('porta', np.tile(np.array([[[26, 38, 52]]], np.uint8), (64, 32, 1)), 1672, 4, 64, 128); zona('intonaco', T(4.75, 12.2, 6.6, 12.72), 1406, 4, 256, 128); zona('cornice', chiaro(T(1.6, 1.5, 9.4, 1.85)), 1406, 140, 416, 32); zona('fascia', chiaro(T(1.6, .06, 9.4, 1.46), .2), 1406, 180, 416, 80)
     # gronde, coppi e metalli vengono dall'atlante comune: così il piazzale usa un'immagine sola
     kit = cv2.imread('.cache/tex/kit.png'); kz = json.load(open('.cache/tex/kit.json')); KW = kit.shape[1]
     for n, *q in (('gronda', 1032, 524, 780, 120), ('coppo', 1032, 652, 128, 128), ('trave', 1168, 652, 64, 128), ('grondaia', 1240, 652, 56, 128), ('rame', 1304, 652, 56, 128), ('muro', 1368, 652, 128, 128), ('ferro', 1504, 652, 64, 64)):

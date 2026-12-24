@@ -13,6 +13,8 @@
     "serve": "node scripts/serve.mjs"
   },
   "dependencies": {
+    "@noble/hashes": "^2.5.1",
+    "@noble/secp256k1": "^3.3.0",
     "meshoptimizer": "^1.3.0",
     "qrcode-generator": "^2.0.4",
     "three": "^0.188.0"

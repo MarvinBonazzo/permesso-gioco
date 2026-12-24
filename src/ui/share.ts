@@ -1,6 +1,6 @@
 /** Immagine da condividere, fatta sul momento: la scena com'è adesso, più il risultato. */
 import type { App } from '../app';
-import { COURSE_LEN } from '../game/levels';
+import { COURSE_LEN, PERCORSO } from '../game/levels';
 import { TESTI } from '../text/testi';
 
 const W = 1080;
@@ -64,6 +64,15 @@ function righe(c: C2, testo: string, corpo: number, largo: number): string[] {
   return out;
 }
 
+/** il nome scelto per la classifica, se c'è */
+function nome(): string {
+  try {
+    return String((JSON.parse(localStorage.getItem('permesso.io') ?? 'null') as { nome?: string } | null)?.nome ?? '');
+  } catch {
+    return '';
+  }
+}
+
 export function componi(app: App): HTMLCanvasElement {
   const vinto = app.state === 'won';
   const sim = app.sim;
@@ -80,6 +89,8 @@ export function componi(app: App): HTMLCanvasElement {
   velo(0, 230, 0.42);
   velo(H, H - 470, 0.6);
   grida(c, TESTI.titolo, W / 2, 168, 132, OCRA, -4);
+  const chi = nome();
+  nastro(c, (chi ? `${chi}  •  ` : '') + TESTI.percorsi[PERCORSO.id].nome, W / 2, 240, 40, VIOLA, CARTA, -4);
   if (vinto) {
     const rr = righe(c, TESTI.titoli[sim.worn].toUpperCase(), 92, W - 130);
     rr.forEach((r, i) => grida(c, r, W / 2, H - 205 - (rr.length - 1 - i) * 92, 92, CARTA, -2));

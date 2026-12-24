@@ -33,7 +33,7 @@ export class Controls {
 
   constructor(private el: HTMLElement) {
     addEventListener('keydown', (e) => {
-      if (e.repeat) return;
+      if (e.repeat || e.target instanceof HTMLInputElement) return; // si sta scrivendo il nome
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code) && this.enabled) e.preventDefault();
       this.onAnyPress?.();
       this.keys.add(e.code);

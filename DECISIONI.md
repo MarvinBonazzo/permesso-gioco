@@ -13,6 +13,20 @@ Scelte fatte senza chiedere, con il motivo in una riga.
 - **Difficoltà molto alta**: l'utente l'ha chiesta due volte. Il giocatore finto bravo vince circa 2 volte su 100 (non più 1 su 10), quello perfetto sempre e senza urti.
 - **Aiuti solo sul telefono**: dito più sensibile, visuale più alta, tempo più lento del 12% e segni a terra un po' più lunghi; su PC nessun aiuto.
 
+## Percorso nuovo: Uffizi e Signoria (24 dicembre 2026)
+- **Un percorso a parte, da scegliere sul titolo**, e non altri 500 m in coda al primo: chi perde al livello 8 riparte dal 7, e chi è alle prime armi resta sul più facile. Record, allenamento e classifica sono separati.
+- **Il piazzale è lungo il triplo del vero**: a 8-9 metri al secondo quello vero durerebbe un quarto di minuto. Si vede sempre Palazzo Vecchio in fondo, ingrandito da lontano come faceva la Cupola.
+- **Prima in ombra, poi la piazza in pieno sole**: fa capire al volo che si è cambiato livello.
+- **Livelli misurati con i giocatori finti**: quello perfetto arriva sempre senza urti, quello bravo circa una volta su cento.
+
+## Classifica
+- **Rete Nostr invece di un server**: gli altri archivi gratuiti chiedono un account o una chiave segreta, che in un sito pubblico chiunque potrebbe leggere. Qui ogni punteggio è firmato dal telefono e copiato in cinque archivi diversi: se uno chiude, restano gli altri.
+- **Il telefono si riconosce da una chiave tenuta in due memorie del browser**: un sito non può leggere il numero di serie o altri dati veri del telefono, ed è giusto così.
+- **Il nome si sceglie una volta sola**, è unico, da 2 a 14 lettere, senza parolacce né numeri di telefono; prima di confermare c'è scritto che lo vedono tutti.
+- **Ci si collega agli archivi solo se si apre la classifica o se si è iscritti**: chi non vuole partecipare non manda niente a nessuno.
+- **Punti: 20 al metro, 100-500 a sfiorata, 10.000 per l'arrivo, 2.000 a vestito.** Prima una lunga serie di sfiorate valeva più di arrivare in fondo.
+- **Contano solo le partite vere**: niente allenamenti, niente indirizzi truccati.
+
 ## Gioco
 - **Arrivo al banchino sulla terrazza degli Uffizi, con Ponte Vecchio davanti**: con due soli luoghi non si attraversa il ponte, ma lo si vede per tutto il livello finale.
 - **Il dietrofront ("Gl'è di là, grullo!")**: serve a guardare il Lungarno da tutte e due le parti e fa ridere.

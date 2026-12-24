@@ -37,6 +37,15 @@ def riempi(a, vuoto, passi=24):
         s = cv2.filter2D(a * w[..., None], -1, k, borderType=cv2.BORDER_REPLICATE); n = cv2.filter2D(w, -1, k, borderType=cv2.BORDER_REPLICATE); q = (w == 0) & (n > 0); a[q] = s[q] / n[q][:, None]; w[q] = 1
     return a
 
+LUMA = np.array([.2126, .7152, .0722], np.float32)
+def terra(s, scala):
+    """Luce del terreno: nella texture va solo quanta ce n'è, in grigio (compressa a colori farebbe macchie verdi e viola); la tinta, che dipende solo
+    da ombra o sole, si rimette nel gioco. Restituisce immagine e tinte."""
+    l = np.maximum((s @ LUMA), 1e-4); c = s / l[..., None]; m = lambda q: [round(float(v), 3) for v in c[q].mean(0)]
+    return codifica(np.repeat(l[..., None], 3, -1), scala), dict(ombra=m((l > .1) & (l < .6)), sole=m(l > 2.5))
+def schiarisci(L, forza=.5, neutro=.35):
+    """l'ombra di una strada stretta vista dall'occhio, non dalla macchina fotografica: un po' più chiara e meno blu"""
+    L = np.asarray(L, np.float32); l = np.maximum(L @ LUMA, 1e-5)[..., None]; w = np.exp(-l / .6); return (L * (1 - neutro * w) + l * neutro * w) * (1 + forza * w)
 def codifica(a, scala):
     """luce lineare -> sRGB 8 bit con rumore sotto il mezzo livello, per non fare gradini"""
     a = np.clip(a / scala, 0, 1); s = np.where(a <= .0031308, a * 12.92, 1.055 * a ** (1 / 2.4) - .055) * 255; r = np.random.default_rng(1).random(s.shape[:2]) - .5

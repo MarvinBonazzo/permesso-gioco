@@ -3,7 +3,7 @@
  * muove protagonista e turisti, e segnala cosa è successo in `events`.
  */
 import {
-  COURSE_LEN, GARMENTS, LANE_HALF, LEVELS, PLAYER, levelAt, livello, speedAt, type Garment, type LevelDef,
+  COURSE_LEN, GARMENTS, LANE_HALF, LEVELS, PLAYER, levelAt, livello, puntiPelo, speedAt, type Garment, type LevelDef,
 } from './levels';
 import {
   HORIZON, ownTau, touristBoxes, touristS, touristX, type Box, type Course, type LaundryDef, type TouristDef, type WaveDef,
@@ -247,7 +247,7 @@ export class Sim {
       this.streak++;
       this.streakT = 4;
       this.bestStreak = Math.max(this.bestStreak, this.streak);
-      this.points += 100 * this.streak;
+      this.points += puntiPelo(this.streak);
       this.events.push({ type: 'near', tourist: q, streak: this.streak, side: Math.sign(q.x - this.x) || 1, clear: q.minClear });
     } else this.events.push({ type: 'pass', tourist: q });
   }

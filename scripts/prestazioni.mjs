@@ -1,16 +1,16 @@
 /**
  * Tempo di calcolo per fotogramma, col processore rallentato per somigliare a un telefono.
- *   node scripts/prestazioni.mjs [rallentamento=4] [tel|pc] [metri,metri,...]
+ *   node scripts/prestazioni.mjs [rallentamento=4] [tel|pc] [metri,metri,...] [duomo|signoria]
  */
 import { chromium } from '@playwright/test';
 import { serve } from './statico.mjs';
-const [rate = '4', vista = 'tel', dove = '20,150,300,350,470,560'] = process.argv.slice(2);
+const [rate = '4', vista = 'tel', dove = '20,150,300,350,470,560', percorso = 'duomo'] = process.argv.slice(2);
 const { server, port } = await serve('dist', 0, '127.0.0.1');
 const browser = await chromium.launch({ channel: 'chromium', args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio', '--disable-gpu-vsync', '--disable-frame-rate-limit'] });
 const ctx = await browser.newContext(vista === 'tel' ? { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true } : { viewport: { width: 1920, height: 1080 } });
 const page = await ctx.newPage();
-await page.goto(`http://127.0.0.1:${port}/?mute=1&q=alta`);
-await page.waitForFunction(() => window.permesso?.state === 'title' && window.permesso.city.ready('lungarno'), null, { timeout: 40000 });
+await page.goto(`http://127.0.0.1:${port}/?mute=1&q=alta&percorso=${percorso}`);
+await page.waitForFunction(() => window.permesso?.state === 'title' && window.permesso.city.ready(window.permesso.percorso === 'duomo' ? 'lungarno' : 'uffizi'), null, { timeout: 40000 });
 const cdp = await ctx.newCDPSession(page);
 for (const s of dove.split(',').map(Number)) {
   await page.evaluate((s) => {

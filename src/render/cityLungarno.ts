@@ -1,6 +1,6 @@
 /** Lungarno degli Uffizi: Verone, Castellani e palazzi a nord; Arno, Ponte Vecchio, Ponte alle Grazie e colline dall'altra parte. */
 import * as THREE from 'three';
-import { creaCielo, matKit, matRiva, matFoto, matTerra } from './cityMat';
+import { creaCielo, matKit, matRiva, matFoto, matTerra, type TintaTerra } from './cityMat';
 import { MappaSole, type Magazzino } from './cityLoad';
 import { creaFacciate, fisso, type DatiFacciata, type Luogo } from './facciate';
 import { Acqua } from './acqua';
@@ -10,6 +10,7 @@ import type { LightRig } from './charMaterial';
 interface Dati {
   scala: number;
   S: [number, number, number];
+  terra?: TintaTerra;
   tipi: Record<string, { img: string; muro: number[]; da: string }>;
   facciate: DatiFacciata[];
   lampioni: number[];
@@ -31,7 +32,7 @@ export async function creaLungarno(m: Magazzino, r: THREE.WebGLRenderer, cielo: 
   const g = new THREE.Group();
   const S = new THREE.Vector3(...d.S);
   tipi.forEach((k, i) => fisso(g, creaFacciate(k, (d.tipi[k].da === 'servi' ? geoS : geo)[`f_${k}`], foto[i], luceF, d.scala, S, d.tipi[k].muro, d.facciate)));
-  fisso(g, new THREE.Mesh(geo.strada, matTerra(strada, luceS, d.scala, S, 0.25, new THREE.Color(0.74, 0.73, 0.73))));
+  fisso(g, new THREE.Mesh(geo.strada, matTerra(strada, luceS, d.scala, S, d.terra, 0.25, new THREE.Color(0.74, 0.73, 0.73))));
   const mk = matKit(kit, d.scala), mp = matKit(pietre, d.scala), mb = matKit(banco, d.scala);
   for (const n of Object.keys(geo)) {
     if (n.startsWith('kit')) fisso(g, new THREE.Mesh(geo[n], mk));

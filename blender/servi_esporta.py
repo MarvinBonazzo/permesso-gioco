@@ -8,7 +8,7 @@ SC = 4.6
 f = np.load(COT + '/servi_f.npy').astype(np.float32); f = riempi(f, f.sum(-1) < .012, 40)
 # un velo di sfocatura toglie la grana di Cycles senza toccare i bordi delle ombre
 g = cv2.bilateralFilter(f, 5, .25, 1.6); cv2.imwrite(OUT + '/luce_f.png', codifica(g, SC)[..., ::-1])
-s = np.load(COT + '/servi_s.npy').astype(np.float32); s = riempi(s, s.sum(-1) < .012, 8); s = cv2.bilateralFilter(s, 5, .3, 1.6); cv2.imwrite(OUT + '/luce_s.png', codifica(s, SC)[..., ::-1])
+s = np.load(COT + '/servi_s.npy').astype(np.float32); s = riempi(s, s.sum(-1) < .012, 8); s = cv2.bilateralFilter(s, 5, .3, 1.6); s, TERRA = terra(s, SC); cv2.imwrite(OUT + '/luce_s.png', s)
 # mappa sole/ombra della sola carreggiata, per illuminare i personaggi: 4 px/m
 sole = np.load(COT + '/servi_sole.npy').astype(np.float32).mean(-1); PG, GW, GH = 16., 2048, 1024; xs = np.arange(-4.5, 4.51, .25); zs = np.arange(14, -300, -.25); q = np.zeros((len(zs), len(xs)), np.uint8)
 for i, z in enumerate(zs):
@@ -46,6 +46,6 @@ for s in (-1, 1):
             k = len(qa); qa += [(s * x0, v0, 0), (s * x1, v0, 0), (s * x1, v1, 0), (s * x0, v1, 0)]; w += [(a, y0 + ky * z0), (b, y0 + ky * z0), (b, y0 + ky * z1), (a, y0 + ky * z1)]; t += [(k, k + 1, k + 2), (k, k + 2, k + 3)]
 mm['d_ala'] = dict(pos=np.array(qa, float), uv=np.array(w) * [1, -1] + [0, 1], tri=np.array(t))
 scrivi_glb(OUT + '/modelli.glb', mm)
-json.dump(dict(scala=SC, S=D['S'], facciate=[dict(k=p['k'], O=p['O'], U=p['U'], N=p['N'], s=[p['sx'], p['sy']], lm=[round(x, 6) for x in p['lm']], t=p['tinta'], h=p.get('h', 0)) for p in D['facciate']], muri={k: FAC[k]['muro'] for k in GEO['nomi']}, dim={k: [FAC[k]['u'][1] - FAC[k]['u'][0], FAC[k]['h']] for k in GEO['nomi']},
+json.dump(dict(scala=SC, terra=TERRA, S=D['S'], facciate=[dict(k=p['k'], O=p['O'], U=p['U'], N=p['N'], s=[p['sx'], p['sy']], lm=[round(x, 6) for x in p['lm']], t=p['tinta'], h=p.get('h', 0)) for p in D['facciate']], muri={k: FAC[k]['muro'] for k in GEO['nomi']}, dim={k: [FAC[k]['u'][1] - FAC[k]['u'][0], FAC[k]['h']] for k in GEO['nomi']},
      sole=dict(x0=-4.5, z0=14, passo=.25, w=len(xs), h=len(zs), d=__import__('base64').b64encode(q.tobytes()).decode())), open(OUT + '/dati.json', 'w'), separators=(',', ':'))
 print({k: len(v['tri']) for k, v in mm.items()}, os.path.getsize(OUT + '/modelli.glb') // 1024, 'KB'); cv2.imwrite('shots/sole.png', cv2.rotate(q, cv2.ROTATE_90_CLOCKWISE))

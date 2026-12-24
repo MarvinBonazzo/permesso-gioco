@@ -1,12 +1,13 @@
 /** Via dei Servi con la Cupola in fondo. */
 import * as THREE from 'three';
-import { matFoto, matKit, matTerra } from './cityMat';
+import { matFoto, matKit, matTerra, type TintaTerra } from './cityMat';
 import { creaFacciate, fisso, type DatiFacciata, type Luogo } from './facciate';
 import { MappaSole, type Magazzino } from './cityLoad';
 
 interface Dati {
   scala: number;
   S: [number, number, number];
+  terra?: TintaTerra;
   facciate: DatiFacciata[];
   muri: Record<string, number[]>;
   sole: { x0: number; z0: number; passo: number; w: number; h: number; d: string };
@@ -23,7 +24,7 @@ export async function creaServi(m: Magazzino): Promise<Luogo> {
   const S = new THREE.Vector3(...d.S);
   const palazzi = tipi.map((k, i) => creaFacciate(k, geo[`f_${k}`], facce[i], luceF, d.scala, S, d.muri[k], d.facciate));
   for (const p of palazzi) fisso(g, p);
-  fisso(g, new THREE.Mesh(geo.strada, matTerra(strada, luceS, d.scala, S)));
+  fisso(g, new THREE.Mesh(geo.strada, matTerra(strada, luceS, d.scala, S, d.terra)));
   fisso(g, new THREE.Mesh(geo.kit, matKit(kit, d.scala)));
 
   // il Duomo sta lontano: si muove con chi corre, così cresce piano come dal vero

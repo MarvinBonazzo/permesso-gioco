@@ -9,6 +9,7 @@ import { Worker } from 'node:worker_threads';
 import { rolldown } from 'rolldown';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { BotKind, RunResult } from '../../src/game/bots';
+import type { PercorsoId } from '../../src/game/levels';
 
 let dir = '';
 let file = '';
@@ -22,7 +23,7 @@ beforeAll(async () => {
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
 /** Divide n partite fra i thread, lasciando liberi un paio di core sui PC che ne hanno tanti. */
-async function torneo(kind: BotKind, n: number, telefono = false): Promise<RunResult[]> {
+async function torneo(kind: BotKind, n: number, telefono = false, percorso: PercorsoId = 'duomo'): Promise<RunResult[]> {
   const core = availableParallelism();
   const k = Math.max(1, Math.min(9, core > 6 ? core - 3 : core)); // su GitHub i core sono pochi: si usano tutti
   const parts = Array.from({ length: k }, (_, i) => [Math.floor((n * i) / k), Math.floor((n * (i + 1)) / k)]);
@@ -30,7 +31,7 @@ async function torneo(kind: BotKind, n: number, telefono = false): Promise<RunRe
     parts.map(
       ([a, b]) =>
         new Promise<RunResult[]>((ok, ko) => {
-          const w = new Worker(file, { workerData: { kind, n: b - a, from: a, telefono } });
+          const w = new Worker(file, { workerData: { kind, n: b - a, from: a, telefono, percorso } });
           w.once('message', ok);
           w.once('error', ko);
         }),
@@ -75,5 +76,15 @@ describe('giocatori finti', () => {
     process.stdout.write(`bravo sul telefono: vittorie ${(w * 100).toFixed(1)}% su ${r.length}\n`);
     expect(w).toBeGreaterThan(0.02);
     expect(w).toBeLessThan(0.25);
+  }, 240000);
+
+  it.each([['signoria', 3]] as const)('percorso %s: si può sempre finire senza urti, ma il bravo ci riesce ancora più di rado', async (percorso, livelli) => {
+    const [p, b] = [await torneo('perfetto', 200, false, percorso), await torneo('bravo', 400, false, percorso)];
+    expect(p.filter((x) => !x.won || x.hits)).toEqual([]);
+    expect(p[0].hitsPerLevel.length).toBe(livelli);
+    const w = b.filter((x) => x.won).length / b.length;
+    process.stdout.write(`${percorso}: bravo ${(w * 100).toFixed(1)}% su ${b.length}, durata ${(p.reduce((a, x) => a + x.time, 0) / p.length).toFixed(0)} s\n`);
+    expect(w).toBeGreaterThan(0);
+    expect(w).toBeLessThan(0.035);
   }, 240000);
 });

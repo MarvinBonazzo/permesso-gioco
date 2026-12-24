@@ -5,6 +5,7 @@
  */
 import type { Kind } from '../game/course';
 import { Rng } from '../game/rng';
+import { dalBanchino, arrivo } from './arrivo';
 import type { WorldId } from './path';
 
 export type PosaComparsa = 'vetrina' | 'foto' | 'cupola' | 'chiacchiera' | 'affacciato' | 'aspetta';
@@ -82,12 +83,47 @@ export function creaComparse(): Comparsa[] {
   metti('lungarno', 14.1, 1.75, 0, 0.15, 'cappellone', 'aspetta');
   metti('lungarno', 23.6, 3.0, ALT, 0.1, 'innamorata', 'aspetta');
   out[out.length - 1].peso = out[out.length - 2].peso = 0;
+
+  // piazzale degli Uffizi: a sinistra la coda per la galleria, a destra i ritrattisti (stesse z di blender/uffizi.py)
+  for (let z = 98; z > -286; z -= r.range(9, 15)) {
+    const n = r.int(4, 8);
+    for (let i = 0; i < n; i++, z -= r.range(0.85, 1.3)) {
+      const c = r.next();
+      metti('uffizi', -3.75 + r.range(-0.32, 0.3), z, 0, PI + r.range(-0.4, 0.4) + (c > 0.82 ? PI : 0), r.pick(gente), c < 0.55 ? 'aspetta' : c < 0.82 ? 'foto' : 'chiacchiera');
+    }
+  }
+  for (const z of [96, 58, 22, -15, -52, -90, -128, -166, -204, -242, -280]) {
+    metti('uffizi', 4.75, z + 0.62, 0, -1.1, r.chance(0.5) ? 'cappellone' : 'fotografo', 'aspetta');
+    out[out.length - 1].peso *= 0.3;
+    metti('uffizi', 4.0, z + 1.75, 0, PI - 0.35, r.pick(gente), 'vetrina');
+    if (r.chance(0.6)) metti('uffizi', 4.95, z + 1.9, 0, PI + 0.2, r.pick(gente), 'vetrina');
+  }
+  // piazza della Signoria: chi fotografa il David, chi la fontana, chi guarda la torre
+  const verso = (x: number, z: number, a: number, b: number): number => Math.atan2(a - x, b - z);
+  for (const [x, z, a, b] of [
+    [-3.4, -327.6, 0.3, -325.5], [-2.9, -323.4, 0.3, -325.5], [-4.6, -325.2, 0.3, -325.5], [-1.4, -317.2, 1.9, -315.2], [-14.2, -359.4, -9, -363], [-13.4, -367.2, -9, -363],
+    [-5.1, -357.6, -9, -363], [-16.4, -363.2, -9, -363], [-20.5, -381, -15, -384], [-14.6, -314.2, -20, -306], [-27.5, -314.8, -26, -306], [-52, -345.4, 2, -330],
+  ] as const) metti('uffizi', x, z, 0, verso(x, z, a, b) + r.range(-0.12, 0.12), r.chance(0.6) ? 'telefono' : 'fotografo', 'foto');
+  for (const [x, z] of [[-18.5, -318.4], [-33, -322.5], [-45, -335.5], [-60, -351], [-26, -350.5], [-37, -362.5], [-46, -374], [-7.6, -340.2], [-30, -372]] as const) {
+    const a = r.range(0, 6.2);
+    metti('uffizi', x, z, 0, a, r.pick(gente), 'chiacchiera');
+    metti('uffizi', x + Math.sin(a) * 0.92, z + Math.cos(a) * 0.92, 0, a + PI, r.pick(gente), 'chiacchiera');
+  }
+  for (const [x, z] of [[-23, -325], [-38.5, -331], [-22.4, -344], [-34, -355.4], [-54.5, -377]] as const) metti('uffizi', x, z, 0, verso(x, z, 2, -328), r.pick(gente), 'cupola');
   return out;
 }
 
 /** Punto calpestabile per chi fa cerchio attorno al protagonista: né dentro ai muri né in mezzo all'Arno. */
 export function calpestabile(luogo: WorldId, s: number, x: number, z: number): boolean {
   if (luogo === 'servi') return s < 262 ? Math.abs(x) < 4.25 : true;
+  if (luogo === 'uffizi') {
+    if (z > -297) return Math.abs(x) < 5.9;
+    // fra la Loggia dei Lanzi e Palazzo Vecchio, poi la piazza
+    if (z > -311) return x > -6.3 && (x < 4 || z > -308.5);
+    if (x > 4 + (z + 310) * 0.128) return false;
+    const q = dalBanchino(arrivo(), x, z);
+    return !(q.x > 24.9 && q.x < 31 && q.z > 9.2);
+  }
   if (z > 12.15 || z < 1.2) return false;
   if (x > 24.9 && x < 31 && z > 9.2) return false;
   if (x > 19.8 && x < 27 && z < 3.6) return false;

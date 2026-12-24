@@ -109,13 +109,15 @@ class Kit:
         if n is None: n = np.cross(q[1] - q[0], q[3] - q[0]); n = n / (np.linalg.norm(n) + 1e-12)
         x0, y0, x1, y1 = s.z[zona]
         for v, (tu, tv) in zip(q, uv): s.p.append(v); s.t.append((x0 + (x1 - x0) * tu, y0 + (y1 - y0) * tv)); s.n.append(n)
-        s.f += [(k, k + 1, k + 2), (k, k + 2, k + 3)]
+        g = np.cross(q[1] - q[0], q[2] - q[0]) + np.cross(q[2] - q[0], q[3] - q[0])        # se la normale chiesta guarda dall'altra parte si gira la faccia, o la luce si cuocerebbe sul retro
+        s.f += [(k, k + 2, k + 1), (k, k + 3, k + 2)] if g @ n < 0 else [(k, k + 1, k + 2), (k, k + 2, k + 3)]
     def scatola(s, o, ex, ey, ez, zona, facce='frblud', uv=None):
         """o = angolo; ex, ey, ez = spigoli (vettori)"""
         o, ex, ey, ez = (np.asarray(v, float) for v in (o, ex, ey, ez)); g = uv or ((0, 0), (1, 0), (1, 1), (0, 1))
         F = dict(f=(o + ez, o + ez + ex, o + ez + ex + ey, o + ez + ey), b=(o + ex, o, o + ey, o + ex + ey), r=(o + ex + ez, o + ex, o + ex + ey, o + ex + ey + ez),
                  l=(o, o + ez, o + ez + ey, o + ey), u=(o + ey + ez, o + ey + ez + ex, o + ey + ex, o + ey), d=(o, o + ex, o + ex + ez, o + ez))
-        for q in facce: s.quad(*F[q], zona, g)
+        mancino = np.dot(np.cross(ex, ey), ez) < 0          # spigoli dati alla rovescia: si gira ogni faccia, o la luce si cuocerebbe dall'interno
+        for q in facce: s.quad(*(F[q][::-1] if mancino else F[q]), zona, g[::-1] if mancino else g)
     def tubo(s, punti, r, zona, n=6, chiuso=False):
         pt = [np.asarray(p, float) for p in punti]; anelli = []
         for i, p in enumerate(pt):

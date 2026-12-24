@@ -1,8 +1,10 @@
 import { apri, expect, test } from './base';
 
-test('dal titolo alla vittoria, poi rigioca', async ({ page }, info) => {
+for (const { nome, livelli } of [{ nome: 'Duomo e Lungarno', livelli: [1, 2, 3, 4, 5, 6] }, { nome: 'Uffizi e Signoria', livelli: [7, 8, 9] }]) test(`${nome}: dal titolo alla vittoria, poi rigioca`, async ({ page }, info) => {
   const seme = 1000 + info.project.name.length * 37;
   await apri(page);
+  await page.getByRole('button', { name: nome }).click();
+  await expect(page.getByRole('button', { name: nome })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('button', { name: 'Gioca', exact: true })).toBeVisible();
   // stesso percorso di chi gioca: si parte dal pulsante, poi guida il giocatore perfetto a tempo triplo
   await page.getByRole('button', { name: 'Gioca', exact: true }).click();
@@ -28,9 +30,17 @@ test('dal titolo alla vittoria, poi rigioca', async ({ page }, info) => {
   console.log(info.project.name, JSON.stringify(r));
   expect(r.stato).toBe('won');
   expect(r.vestiti).toBe(6);
-  expect(r.livelli.length).toBe(6);
+  expect(r.livelli).toEqual(livelli);
   await expect(page.getByText('Elegante come un Medici')).toBeVisible({ timeout: 8000 });
   await expect(page.getByText('100%')).toBeVisible();
-  await page.getByRole('button', { name: 'Rigioca' }).click();
-  await page.waitForFunction(() => window.permesso.state === 'run', null, { timeout: 1000 });
+  // dopo il primo percorso si può passare subito al secondo; l'ultimo invece si rigioca
+  const avanti = page.getByRole('button', { name: 'Avanti: Uffizi e Signoria' });
+  if (livelli[0] === 1) {
+    await avanti.click();
+    await page.waitForFunction(() => window.permesso.state === 'run' && window.permesso.sim.level.id === 7, null, { timeout: 15_000 });
+  } else {
+    await expect(avanti).toBeHidden();
+    await page.getByRole('button', { name: 'Rigioca' }).click();
+    await page.waitForFunction(() => window.permesso.state === 'run', null, { timeout: 1000 });
+  }
 });

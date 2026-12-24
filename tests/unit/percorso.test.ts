@@ -1,9 +1,12 @@
-import { describe, expect, it } from 'vitest';
-import { DIFESA, generateCourse, liberoDietro, nominalTimeAt, passaggio, strettoie, touristBoxes, ownTau, type Box } from '../../src/game/course';
-import { LEVELS, LANE_HALF, COURSE_LEN, PLAYER, PORTA, STRETTOIA } from '../../src/game/levels';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { DIFESA, generateCourse, liberoDietro, nominalTimeAt, passaggio, strettoie, touristBoxes, ownTau, usaPercorso, type Box } from '../../src/game/course';
+import { LEVELS, LANE_HALF, COURSE_LEN, PERCORSI, PLAYER, PORTA, STRETTOIA } from '../../src/game/levels';
 import { Sim, emptyInput } from '../../src/game/sim';
 
-describe('percorso', () => {
+describe.each(PERCORSI.map((p) => [p.id, p] as const))('percorso %s', (id, def) => {
+  beforeAll(() => usaPercorso(id));
+  afterAll(() => usaPercorso('duomo'));
+
   it('lo stesso seme dà la stessa partita', () => {
     const a = generateCourse(42);
     const b = generateCourse(42);
@@ -12,9 +15,11 @@ describe('percorso', () => {
     expect(JSON.stringify(generateCourse(43).waves)).not.toBe(JSON.stringify(a.waves));
   });
 
-  it('i livelli coprono 600 m senza buchi e rispettano varchi minimi', () => {
+  it('i livelli coprono la strada senza buchi e rispettano varchi minimi', () => {
+    expect(LEVELS).toBe(def.livelli);
     expect(LEVELS[0].from).toBe(0);
-    expect(LEVELS[5].to).toBe(COURSE_LEN);
+    expect(LEVELS[LEVELS.length - 1].to).toBe(COURSE_LEN);
+    expect(COURSE_LEN).toBe(def.lungo);
     for (let i = 1; i < LEVELS.length; i++) expect(LEVELS[i].from).toBe(LEVELS[i - 1].to);
     for (const l of LEVELS) expect(l.minGap).toBe(l.id <= 3 ? 1.0 : 0.8);
   });
@@ -30,7 +35,7 @@ describe('percorso', () => {
         }
       }
       for (const l of LEVELS) expect(per.get(l.id) ?? 0).toBeGreaterThan(5);
-      expect(c.laundry.map((l) => l.level)).toEqual([3, 4, 5, 6]);
+      expect(c.laundry.map((l) => l.level)).toEqual(LEVELS.filter((l) => l.laundry).map((l) => l.id));
     }
   });
 

@@ -40,6 +40,10 @@ export const STRETTOIA = { dietro: 0.85, unico: 1.4 } as const;
 /** Il muro: gomito a gomito, con una porta sempre aperta che però, spesso, si sposta all'ultimo. */
 export const MURO = { porta: [0.88, 1.04], finale: [0.86, 0.96], scorre: 0.85, ultimi: 34 } as const;
 
+/** Punti: ogni metro, ogni sfiorata (in serie vale di più, fino a cinque volte), l'arrivo e i vestiti rimasti. Arrivare conta più di tutto. */
+export const PUNTI = { metro: 20, pelo: 100, serie: 5, arrivo: 10000, vestito: 2000 } as const;
+export const puntiPelo = (serie: number): number => PUNTI.pelo * Math.min(PUNTI.serie, serie);
+
 /** I vestiti del protagonista, nell'ordine in cui li perde. */
 export const GARMENTS = ['sciarpa', 'giacca', 'camicia', 'scarpe', 'pantaloni', 'mutande'] as const;
 export type Garment = (typeof GARMENTS)[number];
@@ -135,20 +139,20 @@ const DUOMO: LevelDef[] = [
 ];
 const SIGNORIA: LevelDef[] = [
   {
-    id: 7, place: 'uffizi', from: 0, to: 170, speed: 7.8, speedEnd: 8.3,
-    warn: 0.42, warnChance: 0.6, minGap: 0.8, gap: [0.86, 1.04], beat: [1.02, 0.84], free: 16, tail: 1.2,
+    id: 7, place: 'uffizi', from: 0, to: 170, speed: 7.4, speedEnd: 7.8,
+    warn: 0.42, warnChance: 0.6, minGap: 0.8, gap: [0.9, 1.1], beat: [1.22, 1.04], free: 16, tail: 1.2,
     fill: 0.92, move: 0.85,
-    weights: { comitiva: 0.8, fila: 0.4, selfie: 0.7, muro: 0.8, slalom: 0.5, zigzag: 0.6, catena: 0.7, giravolta: 0.7, fermo: 0.4, coppia: 0.4 }, laundry: true, difesa: 0.45,
+    weights: { comitiva: 0.8, fila: 0.6, selfie: 0.6, muro: 0.6, slalom: 0.25, zigzag: 0.35, catena: 0.8, giravolta: 0.8, fermo: 0.5, coppia: 0.5 }, laundry: true, difesa: 0.45,
   },
   {
-    id: 8, place: 'uffizi', from: 170, to: 345, speed: 8.7, speedEnd: 9.1,
-    warn: 0, warnChance: 0, minGap: 0.8, gap: [0.84, 1.0], beat: [0.92, 0.76], free: 12, tail: 1.2,
+    id: 8, place: 'uffizi', from: 170, to: 345, speed: 8.2, speedEnd: 8.6,
+    warn: 0, warnChance: 0, minGap: 0.8, gap: [0.88, 1.06], beat: [1.12, 0.94], free: 12, tail: 1.2,
     fill: 0.94, move: 0.9,
-    weights: { attraversa: 0.7, finta: 0.9, trappola: 0.8, muro: 0.8, slalom: 0.7, indietro: 0.6, zigzag: 0.5, selfie: 0.4, coppia: 0.5 }, laundry: true, difesa: 0.5,
+    weights: { attraversa: 0.8, finta: 0.9, trappola: 0.8, muro: 0.8, slalom: 0.5, indietro: 0.7, zigzag: 0.4, selfie: 0.5, coppia: 0.5, giravolta: 0.4 }, laundry: true, difesa: 0.5,
   },
   {
-    id: 9, place: 'signoria', from: 345, to: 500, speed: 9.4, speedEnd: 10.0,
-    warn: 0.38, warnChance: 0.35, minGap: 0.8, gap: [0.82, 0.96], beat: [0.8, 0.64], free: 14, tail: 1.2,
+    id: 9, place: 'signoria', from: 345, to: 500, speed: 8.9, speedEnd: 9.6,
+    warn: 0.38, warnChance: 0.35, minGap: 0.8, gap: [0.85, 1.0], beat: [1.0, 0.8], free: 14, tail: 1.2,
     fill: 1, move: 0.88,
     weights: { muro: 1.5, comitiva: 0.7, slalom: 0.7, trappola: 0.7, finta: 0.6, catena: 0.6, giravolta: 0.5, attraversa: 0.5, zigzag: 0.4, coppia: 0.4 }, laundry: true, difesa: 0.55,
   },

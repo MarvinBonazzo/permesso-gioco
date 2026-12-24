@@ -25,3 +25,6 @@ export const RITRATTO = `<svg viewBox="0 0 64 64" aria-hidden="true">
 <path class="ciglia" d="M21.500 27.600c2-1.500 5-1.500 6.800-.2M35.700 27.400c1.800-1.300 4.800-1.300 6.800.2"/>
 <path class="sorriso" d="M25.500 46.500c3.500 3 9.500 3 13 0"/><ellipse class="bocca" cx="32" cy="47.300" rx="3.800" ry="2.300"/>
 <path class="naso" d="M32 34.500c-1.500 2.800-3.900 5-3.200 7 .7 1.900 5.700 1.900 6.400 0 .7-2-1.700-4.200-3.200-7z"/></svg>`;
+
+/** quanto è piccante un percorso */
+export const PEPERONE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 6.2c2.6.4 4.1 2.4 3.5 5.2-.9 4.6-5.9 9-14.6 9.4-.9 0-1-1.1-.2-1.4 4.6-1.9 6.4-4.4 7-8.1.5-3.3 2-5.4 4.300-5.100z" fill="#e0202b" stroke="#1c100b" stroke-width="1.500"/><path d="M15.300 6.400c0-2 .7-3.400 2.400-4.200" fill="none" stroke="#2f7d3a" stroke-width="2.400" stroke-linecap="round"/></svg>';

@@ -2,6 +2,8 @@
  * Tutti i testi del gioco, in un file solo.
  * Parlata fiorentina, niente bestemmie, si ride di quello che la gente fa.
  */
+import type { PercorsoId } from '../game/levels';
+
 export const TESTI = {
   titolo: 'Permesso!',
   sottotitolo: 'Il lampredotto si sta freddando.',
@@ -17,6 +19,38 @@ export const TESTI = {
   esci: 'Esci',
   muto: 'Audio',
   metri: 'a i’ lampredotto',
+  /** la scelta del percorso, sotto al titolo */
+  percorsi: {
+    duomo: { nome: 'Duomo e Lungarno', nota: 'Tosto' },
+    signoria: { nome: 'Uffizi e Signoria', nota: 'Da pazzi' },
+  } as Record<PercorsoId, { nome: string; nota: string }>,
+  classifica: {
+    titolo: 'Classifica',
+    invito: 'Mettiti in classifica',
+    aspetta: 'Un attimo, si conta…',
+    vuota: 'Un c’è ancora nessuno: tu saresti i’ primo!',
+    zitta: 'La classifica ora un risponde. I punti restan qui: riprova fra poco.',
+    prima: 'Fai una partita, poi torna qui a mettere i’ tuo nome.',
+    nome: 'Icché tu ti chiami?',
+    manda: 'Mettimi in classifica',
+    /** questa si scrive in italiano piano: deve capirla chiunque */
+    avviso: (dito: boolean): string => `Lo vedono tutti e resta legato a questo ${dito ? 'telefono' : 'computer'}: poi non si può cambiare né togliere. Meglio un soprannome, mai nome e cognome.`,
+    errori: {
+      corto: 'Troppo corto: almeno due lettere.',
+      lungo: 'Troppo lungo: 14 lettere al massimo.',
+      segni: 'Solo lettere, spazi, punti e qualche numero.',
+      vietato: 'Codesto nome un si può: pensane un altro.',
+      preso: 'Codesto nome l’ha già preso un altro.',
+      rete: 'Ora un risponde nessuno: riprova fra poco.',
+    },
+    ciao: (nome: string): string => `Qui tu sei ${nome}.`,
+    posto: (n: number, tot: number): string => `${n}° su ${tot}`,
+    arrivato: (v: number): string => (v === 1 ? 'arrivato in mutande' : `arrivato con ${v} vestiti`),
+    metri: (m: number): string => (m === 1 ? '1 metro' : `${m} metri`),
+    telefono: ' · da i’ telefono',
+  },
+  scegli: 'Percorso',
+  prossimo: 'Avanti: ',
   record: 'Record',
   caricamento: 'Si scalda i’ brodo…',
   attesa: 'Un attimo: c’è coda a i’ sottopasso…',
@@ -29,6 +63,9 @@ export const TESTI = {
     { luogo: 'Lungarno degli Uffizi', titolo: 'Comitive e calcianti!', cosa: 'I’ varco si move, e dietro c’è chi para' },
     { luogo: 'Lungarno degli Uffizi', titolo: 'Basta segni!', cosa: 'Guarda gli occhi, le spalle e i piedi' },
     { luogo: 'Verso Ponte Vecchio', titolo: 'Gl’è di là, grullo!', cosa: 'Tutto insieme: cerca la porta!' },
+    { luogo: 'Piazzale degli Uffizi', titolo: 'Un son mica in coda!', cosa: 'Più svelto, e i segni un ci son sempre' },
+    { luogo: 'Piazzale degli Uffizi', titolo: 'Occhio a’ furbi!', cosa: 'Niente segni: finte, trappole e chi torna indietro' },
+    { luogo: 'Piazza della Signoria', titolo: 'Tutti a i’ David!', cosa: 'Ondate una dietro l’altra: cerca la porta!' },
   ],
 
   /** il nome accanto alle battute */

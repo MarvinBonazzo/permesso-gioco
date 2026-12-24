@@ -12,8 +12,10 @@ export interface Luogo {
   update: (dt: number, time: number, s: number, cam: THREE.PerspectiveCamera) => void;
   /** vero = si vede solo dal sottopasso: resta il minimo indispensabile */
   passaggio?: (solo: boolean) => void;
-  /** la folla della sconfitta accorre attorno a x: butta giù quello che trova */
-  folla?: (x: number, k: number) => void;
+  /** la folla della sconfitta accorre attorno a un punto: butta giù quello che trova */
+  folla?: (x: number, z: number, k: number) => void;
+  /** si può stare in piedi qui? (cavalletti, ombrelloni, statue) */
+  libero?: (x: number, z: number) => boolean;
 }
 
 /** Una maglia a istanze per ogni tipo di facciata presente nell'elenco. */

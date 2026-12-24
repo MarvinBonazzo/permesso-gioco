@@ -4,6 +4,7 @@
  */
 import * as THREE from 'three';
 import { LANE_HALF } from '../game/levels';
+import { arrivo, dalBanchino, alBanchino } from './arrivo';
 
 /**
  * Inquadratura di corsa: [telefono in verticale, schermo largo]. `bassa` = quanto sta sotto al centro il
@@ -59,11 +60,15 @@ export class GameCamera {
     p.x = THREE.MathUtils.clamp(p.x, -lim, lim);
   }
 
-  /** Sul Lungarno la camera della sconfitta non deve finire dentro al banchino. */
-  lungarno = false;
+  /** La camera della sconfitta non deve finire dentro al banchino. */
+  alTraguardo = false;
   private banco(): void {
-    const p = this.cam.position;
-    if (this.lungarno && p.x > 24.6 && p.x < 31 && p.z > 8.6) p.z = 8.6;
+    if (!this.alTraguardo) return;
+    const p = this.cam.position, a = arrivo(), q = dalBanchino(a, p.x, p.z);
+    if (q.x < 24.6 || q.x > 31 || q.z < 8.6) return;
+    const r = alBanchino(a, q.x, 8.6);
+    p.x = r.x;
+    p.z = r.z;
   }
 
   /** (px, pz) protagonista, yaw direzione di marcia, roadX = scostamento del protagonista dalla mezzeria */
@@ -140,12 +145,12 @@ export class GameCamera {
     }
     if (this.front > 0) this.banco();
     if (this.festa > 0) {
-      // da nord-est: lui davanti, il banchino dietro, Ponte Vecchio in fondo
+      // lui davanti, il banchino dietro, in fondo Ponte Vecchio o il palazzo
       const k = this.festa;
-      const a = (portrait ? 1.24 : 1.13) + this.festaSpin;
+      const a = arrivo().camera[portrait ? 0 : 1] - this.festaSpin;
       const D = portrait ? 5.9 : 5.3;
       const mira = new THREE.Vector3(px, portrait ? 1.12 : 1.05, pz);
-      const dove = new THREE.Vector3(px + Math.sin(a) * D, 1.55, pz - Math.cos(a) * D);
+      const dove = new THREE.Vector3(px + Math.sin(a) * D, 1.55, pz + Math.cos(a) * D);
       c.position.lerp(dove, k);
       c.fov = THREE.MathUtils.lerp(c.fov, portrait ? 56 : 44, k);
       const q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(c.position, mira, new THREE.Vector3(0, 1, 0)));

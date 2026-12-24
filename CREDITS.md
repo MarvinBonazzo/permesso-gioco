@@ -10,20 +10,37 @@ Fonti e licenze di tutto quello che c'è nel gioco. Gioco, personaggi, animazion
 
 Da Wikimedia Commons, usate per le texture della città o come riferimento. Sono state raddrizzate, ritoccate (tolte auto, passanti e insegne vere), corrette nel colore e ricomposte. **Le texture ricavate da queste foto sono distribuite con licenza [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).**
 
+- [Fontana del Nettuno (15610439950)](https://commons.wikimedia.org/wiki/File:Fontana_del_Nettuno_%2815610439950%29.jpg), Björn S..., [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0)
 - [Musée Galilée - Florence (IT52) - 2022-08-31 - 3](https://commons.wikimedia.org/wiki/File:Mus%C3%A9e_Galil%C3%A9e_-_Florence_%28IT52%29_-_2022-08-31_-_3.jpg), Chabe01, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
 - [Firenze, Ponte alle Grazie - panoramio](https://commons.wikimedia.org/wiki/File:Firenze,_Ponte_alle_Grazie_-_panoramio.jpg), Daria, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0)
+- [Palacio Viejo, Florencia, Italia, 2022-09-19, DD 97](https://commons.wikimedia.org/wiki/File:Palacio_Viejo,_Florencia,_Italia,_2022-09-19,_DD_97.jpg), Diego Delso, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
 - [Florence (26537119321)](https://commons.wikimedia.org/wiki/File:Florence_%2826537119321%29.jpg), Dimitris Kamaras from Athens, Greece, [CC BY 2.0](https://creativecommons.org/licenses/by/2.0)
 - [Firenze - Cattedrale di Santa Maria del Fiore - 2023-09-27 23-58-57 001](https://commons.wikimedia.org/wiki/File:Firenze_-_Cattedrale_di_Santa_Maria_del_Fiore_-_2023-09-27_23-58-57_001.jpg), Fotografa65, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
+- [Firenze, loggia dei lanzi (2020) 01](https://commons.wikimedia.org/wiki/File:Firenze,_loggia_dei_lanzi_%282020%29_01.jpg), Francesco Bini, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
+- [Firenze, loggia dei lanzi (2020) 03](https://commons.wikimedia.org/wiki/File:Firenze,_loggia_dei_lanzi_%282020%29_03.jpg), Francesco Bini, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
+- [Giambologna, monumento equestre a cosimo I, 1587-1594, 01](https://commons.wikimedia.org/wiki/File:Giambologna,_monumento_equestre_a_cosimo_I,_1587-1594,_01.jpg), Francesco Bini, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
 - [Lungarno Corsini 32r-40r, palazzo, 01](https://commons.wikimedia.org/wiki/File:Lungarno_Corsini_32r-40r,_palazzo,_01.jpg), Francesco Bini, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
+- [Piazza della signoria 2, casa baroncelli, 01](https://commons.wikimedia.org/wiki/File:Piazza_della_signoria_2,_casa_baroncelli,_01.jpg), Francesco Bini, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
+- [Piazza della signoria 4, palazzo delle assicurazioni generali 02](https://commons.wikimedia.org/wiki/File:Piazza_della_signoria_4,_palazzo_delle_assicurazioni_generali_02.jpg), Francesco Bini, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
+- [Piazza della signoria, case sull'imbocco di via vacchereccia 02](https://commons.wikimedia.org/wiki/File:Piazza_della_signoria,_case_sull%27imbocco_di_via_vacchereccia_02.jpg), Francesco Bini, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
 - [Via de' Tornabuoni 1r-9r angolo lungarno Corsini, casino dei nobili, 01](https://commons.wikimedia.org/wiki/File:Via_de%27_Tornabuoni_1r-9r_angolo_lungarno_Corsini,_casino_dei_nobili,_01.jpg), Francesco Bini, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
 - [Via dei servi già via dei tedaldi, lapide con nome](https://commons.wikimedia.org/wiki/File:Via_dei_servi_gi%C3%A0_via_dei_tedaldi,_lapide_con_nome.jpg), Francesco Bini, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
 - [Firenze 1001 47](https://commons.wikimedia.org/wiki/File:Firenze_1001_47.jpg), FrDr, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
 - [Firenze 1002 04](https://commons.wikimedia.org/wiki/File:Firenze_1002_04.jpg), FrDr, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
+- [Firenze 1006 01](https://commons.wikimedia.org/wiki/File:Firenze_1006_01.jpg), FrDr, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
 - [Florence, Italy - panoramio (166)](https://commons.wikimedia.org/wiki/File:Florence,_Italy_-_panoramio_%28166%29.jpg), Hansjoerg Eberle, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0)
+- [Benvenuto Cellini Florence Uffizi](https://commons.wikimedia.org/wiki/File:Benvenuto_Cellini_Florence_Uffizi.jpg), Jebulon, [CC0](http://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- [Cosimo Pater Patriae](https://commons.wikimedia.org/wiki/File:Cosimo_Pater_Patriae.jpg), Jebulon, [CC0](http://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- [Francesco Ferrucci Uffizzi Florence](https://commons.wikimedia.org/wiki/File:Francesco_Ferrucci_Uffizzi_Florence.jpg), Jebulon, [CC0](http://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- [Guido Aretino Florence](https://commons.wikimedia.org/wiki/File:Guido_Aretino_Florence.jpg), Jebulon, [CC0](http://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- [Jean des Bandes Noires Offices Florence](https://commons.wikimedia.org/wiki/File:Jean_des_Bandes_Noires_Offices_Florence.jpg), Jebulon, [CC0](http://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- [Replica Michelangelo's David black background](https://commons.wikimedia.org/wiki/File:Replica_Michelangelo%27s_David_black_background.jpg), Jebulon, [CC0](http://creativecommons.org/publicdomain/zero/1.0/deed.en)
 - [Firenze - Palazzo degli Uffizi - 2024-09-07 10-21-48 016](https://commons.wikimedia.org/wiki/File:Firenze_-_Palazzo_degli_Uffizi_-_2024-09-07_10-21-48_016.jpg), Joalpe, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
+- [Façana de les porxades dels Uffizi de Florència](https://commons.wikimedia.org/wiki/File:Fa%C3%A7ana_de_les_porxades_dels_Uffizi_de_Flor%C3%A8ncia.JPG), Joanbanjo, [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0)
 - [Dome of Santa Maria del Fiore, Florence 06](https://commons.wikimedia.org/wiki/File:Dome_of_Santa_Maria_del_Fiore,_Florence_06.jpg), John Samuel, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
 - [202612 Arno River in Florence 03](https://commons.wikimedia.org/wiki/File:202612_Arno_River_in_Florence_03.jpg), Jonashtand, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
 - [202612 Arno River in Florence 07](https://commons.wikimedia.org/wiki/File:202612_Arno_River_in_Florence_07.jpg), Jonashtand, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
+- [2016 Piazzale degli Uffizi](https://commons.wikimedia.org/wiki/File:2016_Piazzale_degli_Uffizi.jpg), Jordiferrer, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
 - [Florence, Italy - panoramio (42)](https://commons.wikimedia.org/wiki/File:Florence,_Italy_-_panoramio_%2842%29.jpg), karel291, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0)
 - [Florence, Italy - panoramio (106)](https://commons.wikimedia.org/wiki/File:Florence,_Italy_-_panoramio_%28106%29.jpg), Michelle Maria, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0)
 - [Florence, Italy - panoramio (97)](https://commons.wikimedia.org/wiki/File:Florence,_Italy_-_panoramio_%2897%29.jpg), Michelle Maria, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0)
@@ -33,11 +50,15 @@ Da Wikimedia Commons, usate per le texture della città o come riferimento. Sono
 - [Cúpula Duomo 05](https://commons.wikimedia.org/wiki/File:C%C3%BApula_Duomo_05.JPG), Miguel Hermoso Cuesta, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
 - [Lamppost base on the Arno (13398818703)](https://commons.wikimedia.org/wiki/File:Lamppost_base_on_the_Arno_%2813398818703%29.jpg), Patrick Nielsen Hayden from Brooklyn, NY, [CC BY 2.0](https://creativecommons.org/licenses/by/2.0)
 - [Mercato Nuovo (13357080015)](https://commons.wikimedia.org/wiki/File:Mercato_Nuovo_%2813357080015%29.jpg), Patrick Nielsen Hayden from Brooklyn, NY, [CC BY 2.0](https://creativecommons.org/licenses/by/2.0)
+- [Uffizi (13398546573)](https://commons.wikimedia.org/wiki/File:Uffizi_%2813398546573%29.jpg), Patrick Nielsen Hayden from Brooklyn, NY, [CC BY 2.0](https://creativecommons.org/licenses/by/2.0)
 - [Lungarno Serristori 25 Florenz](https://commons.wikimedia.org/wiki/File:Lungarno_Serristori_25_Florenz.jpg), Ricardalovesmonuments, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
 - [Lungarno Serristori 35 Florenz](https://commons.wikimedia.org/wiki/File:Lungarno_Serristori_35_Florenz.jpg), Ricardalovesmonuments, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
+- [Piazza de la Signoria 4 Florenz](https://commons.wikimedia.org/wiki/File:Piazza_de_la_Signoria_4_Florenz.jpg), Ricardalovesmonuments, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
 - [Via dei Servi 42 Florenz](https://commons.wikimedia.org/wiki/File:Via_dei_Servi_42_Florenz.jpg), Ricardalovesmonuments, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
 - [Via dei Servi 49 Florenz](https://commons.wikimedia.org/wiki/File:Via_dei_Servi_49_Florenz.jpg), Ricardalovesmonuments, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
+- [Heracles und Cacus Baccio Bandinelli Piazza della Signoria Florenz-01](https://commons.wikimedia.org/wiki/File:Heracles_und_Cacus_Baccio_Bandinelli_Piazza_della_Signoria_Florenz-01.jpg), Rufus46, [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0)
 - [Ponte alle Grazie Florenz-1](https://commons.wikimedia.org/wiki/File:Ponte_alle_Grazie_Florenz-1.jpg), Rufus46, [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0)
+- [Baccio bandinelli, ercole e caco 01](https://commons.wikimedia.org/wiki/File:Baccio_bandinelli,_ercole_e_caco_01.JPG), sailko, [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0)
 - [Lungarno anna maria luisa de' medici, veduta da piazza dei giudici 01](https://commons.wikimedia.org/wiki/File:Lungarno_anna_maria_luisa_de%27_medici,_veduta_da_piazza_dei_giudici_01.jpg), Sailko, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0)
 - [Lungarno anna maria luisa de' medici, verone degli uffizi visto da via de' bardi](https://commons.wikimedia.org/wiki/File:Lungarno_anna_maria_luisa_de%27_medici,_verone_degli_uffizi_visto_da_via_de%27_bardi.jpg), Sailko, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0)
 - [Piazza dei giudici, palazzo castellani (museo della scienza)](https://commons.wikimedia.org/wiki/File:Piazza_dei_giudici,_palazzo_castellani_%28museo_della_scienza%29.jpg), Sailko, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0)
@@ -68,13 +89,16 @@ Da Wikimedia Commons, usate per le texture della città o come riferimento. Sono
 - [Via dei servi 45, casa delle monache di san niccolò di cafaggio 01](https://commons.wikimedia.org/wiki/File:Via_dei_servi_45,_casa_delle_monache_di_san_niccol%C3%B2_di_cafaggio_01.jpg), Sailko, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0)
 - [Via dei servi 47, casa delle monache di san niccolò di cafaggio 014](https://commons.wikimedia.org/wiki/File:Via_dei_servi_47,_casa_delle_monache_di_san_niccol%C3%B2_di_cafaggio_014.jpg), Sailko, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0)
 - [Via dei servi 47, casa delle monache di san niccolò di cafaggio 02](https://commons.wikimedia.org/wiki/File:Via_dei_servi_47,_casa_delle_monache_di_san_niccol%C3%B2_di_cafaggio_02.jpg), Sailko, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0)
+- [Palazzo Vecchio Firenze](https://commons.wikimedia.org/wiki/File:Palazzo_Vecchio_Firenze.jpg), ThePhotoGraphIc, [CC0](http://creativecommons.org/publicdomain/zero/1.0/deed.en)
 - [Firenze - Florence - Lungarno degli Archibugieri - Passage below the Vasari Corridor 1564 connecting Ponte Vecchio with Uffizi - View ESE on Piazzale degli Uffizi](https://commons.wikimedia.org/wiki/File:Firenze_-_Florence_-_Lungarno_degli_Archibugieri_-_Passage_below_the_Vasari_Corridor_1564_connecting_Ponte_Vecchio_with_Uffizi_-_View_ESE_on_Piazzale_degli_Uffizi.jpg), Txllxt TxllxT, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
 - [Firenze - Florence - Lungarno degli Archibugieri - View West on Ponte Vecchio 1345 & Vasari Corridor 1564](https://commons.wikimedia.org/wiki/File:Firenze_-_Florence_-_Lungarno_degli_Archibugieri_-_View_West_on_Ponte_Vecchio_1345_%26_Vasari_Corridor_1564.jpg), Txllxt TxllxT, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
 - [Firenze - Florence - Piazzale degli Uffizi - View West towards Ponte Vecchio & Vasari Corridor](https://commons.wikimedia.org/wiki/File:Firenze_-_Florence_-_Piazzale_degli_Uffizi_-_View_West_towards_Ponte_Vecchio_%26_Vasari_Corridor.jpg), Txllxt TxllxT, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
+- [Palazzo Vecchio (Firenze)](https://commons.wikimedia.org/wiki/File:Palazzo_Vecchio_%28Firenze%29.jpg), Wikibusters, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
 - [Lampredotto Sandwich](https://commons.wikimedia.org/wiki/File:Lampredotto_Sandwich.jpg), William Held, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
 - [Florencia - Firenze - Galeria degli Uffizi - 01](https://commons.wikimedia.org/wiki/File:Florencia_-_Firenze_-_Galeria_degli_Uffizi_-_01.jpg), Xosema, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
 - [Firenze Arno 15](https://commons.wikimedia.org/wiki/File:Firenze_Arno_15.jpg), Zairon, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0)
 - [Firenze Galleria degli Uffizi Esterno 3](https://commons.wikimedia.org/wiki/File:Firenze_Galleria_degli_Uffizi_Esterno_3.jpg), Zairon, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0)
+- [Firenze Palazzo Vecchio Esterno Lato Ovest 7](https://commons.wikimedia.org/wiki/File:Firenze_Palazzo_Vecchio_Esterno_Lato_Ovest_7.jpg), Zairon, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0)
 - [Firenze Ponte Vecchio Lato Est 15](https://commons.wikimedia.org/wiki/File:Firenze_Ponte_Vecchio_Lato_Est_15.jpg), Zairon, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0)
 - [Firenze Ponte Vecchio Vista sul Arno 7](https://commons.wikimedia.org/wiki/File:Firenze_Ponte_Vecchio_Vista_sul_Arno_7.jpg), Zairon, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0)
 
@@ -94,6 +118,8 @@ Da Wikimedia Commons, usate per le texture della città o come riferimento. Sono
 ## Programmi
 
 - [three.js](https://threejs.org), MIT.
+- [noble-secp256k1](https://github.com/paulmillr/noble-secp256k1) e [noble-hashes](https://github.com/paulmillr/noble-hashes) di Paul Miller, MIT: firmano i punteggi della classifica.
+- La classifica usa archivi pubblici della rete aperta [Nostr](https://github.com/nostr-protocol/nips).
 - [meshoptimizer](https://github.com/zeux/meshoptimizer), MIT.
 - [Basis Universal](https://github.com/BinomialLLC/basis_universal), Apache 2.0.
 - [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator), MIT.

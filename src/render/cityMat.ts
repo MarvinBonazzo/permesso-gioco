@@ -67,16 +67,18 @@ export function matFacciata(map: THREE.Texture, luce: THREE.Texture, scala: numb
 }
 
 /** Terra: lastricato con luce cotta, grana ravvicinata e una velatura larga che nasconde la ripetizione. */
-export function matTerra(map: THREE.Texture, luce: THREE.Texture, scala: number, sole: THREE.Vector3, lucido = 0, tinta = new THREE.Color(1, 1, 1)): THREE.ShaderMaterial {
+/** colore della luce a terra, all'ombra e al sole: nella texture c'è solo quanta ce n'è */
+export interface TintaTerra { ombra: number[]; sole: number[] }
+export function matTerra(map: THREE.Texture, luce: THREE.Texture, scala: number, sole: THREE.Vector3, t?: TintaTerra, lucido = 0, tinta = new THREE.Color(1, 1, 1)): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
-    uniforms: { ...COMUNI, map: { value: map }, luce: { value: luce }, uScala: { value: scala }, uSole: { value: sole }, uLucido: { value: lucido }, uTinta: { value: tinta } },
+    uniforms: { ...COMUNI, map: { value: map }, luce: { value: luce }, uScala: { value: scala }, uSole: { value: sole }, uLucido: { value: lucido }, uTinta: { value: tinta }, uOmbra: { value: new THREE.Color(...((t?.ombra ?? [1, 1, 1]) as [number, number, number])) }, uChiaro: { value: new THREE.Color(...((t?.sole ?? [1, 1, 1]) as [number, number, number])) } },
     side: THREE.DoubleSide,
     vertexShader: /* glsl */ `
       attribute vec2 uv1; varying vec3 vW; varying vec2 vUv; varying vec2 vUl; varying vec2 vP;
       void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vP = position.xz; vUv = uv; vUl = uv1; gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: /* glsl */ `
       ${TESTA}
-      uniform sampler2D map, luce; uniform float uScala, uLucido; uniform vec3 uSole, uTinta; varying vec2 vUl; varying vec2 vP;
+      uniform sampler2D map, luce; uniform float uScala, uLucido; uniform vec3 uSole, uTinta, uOmbra, uChiaro; varying vec2 vUl; varying vec2 vP;
       float h(vec2 p){ vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
       float rum(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
       void main(){
@@ -87,6 +89,7 @@ export function matTerra(map: THREE.Texture, luce: THREE.Texture, scala: number,
         float vic = smoothstep(16.0, 5.0, d);
         if (vic > 0.0) a *= 1.0 + (rum(vP * 46.0) + rum(vP * 95.0) - 1.0) * 0.16 * vic;
         vec3 L = texture2D(luce, vUl).rgb * uScala;
+        L *= mix(uOmbra, uChiaro, smoothstep(0.45, 2.2, L.g));
         vec3 c = a * L;
         vec3 V = normalize(cameraPosition - vW), H = normalize(V + uSole);
         float fr = pow(1.0 - max(V.y, 0.0), 4.0), sol = smoothstep(1.2, 3.2, L.r);

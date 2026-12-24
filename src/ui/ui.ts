@@ -1,8 +1,8 @@
 /** Interfaccia: pochissima roba, grande e leggibile al sole. */
 import './style.css';
-import { GARMENTS, LEVELS, type Garment } from '../game/levels';
+import { COURSE_LEN, GARMENTS, PERCORSI, type Garment, type PercorsoId } from '../game/levels';
 import { TESTI } from '../text/testi';
-import { ICONS, PAUSE, RITRATTO, SOUND_OFF, SOUND_ON } from './icons';
+import { ICONS, PAUSE, PEPERONE, RITRATTO, SOUND_OFF, SOUND_ON } from './icons';
 import CREDITS from '../../CREDITS.md?raw';
 
 const COLORS: Record<Garment, string> = {
@@ -30,6 +30,8 @@ export interface WinData {
   points: number;
   time: number;
   record: boolean;
+  /** il percorso dopo, se c'è */
+  next?: PercorsoId;
 }
 
 export class Ui {
@@ -38,6 +40,12 @@ export class Ui {
   private icons = {} as Record<Garment, HTMLElement>;
   private meters: HTMLElement;
   private meterBox: HTMLElement;
+  private rotte!: HTMLElement;
+  private avanti!: HTMLButtonElement;
+  /** i bottoni della classifica sulle schermate finali */
+  private posti: HTMLButtonElement[] = [];
+  /** dove si disegna la classifica */
+  tavola!: HTMLElement;
   private card = el('div', 'cartello', '', this.root);
   private plate = el('div', 'targa', '', this.root);
   private flashEl = el('div', 'lampo', '', this.root);
@@ -48,7 +56,7 @@ export class Ui {
   private bubbleT = 0;
   private lastMeters = -1;
 
-  on: Partial<Record<'play' | 'retry' | 'mute' | 'pause' | 'resume' | 'home' | 'training' | 'credits' | 'share', () => void>> & { level?: (n: number) => void } = {};
+  on: Partial<Record<'play' | 'retry' | 'next' | 'mute' | 'pause' | 'resume' | 'home' | 'training' | 'credits' | 'share' | 'board' | 'back', () => void>> & { level?: (n: number) => void; route?: (id: PercorsoId) => void } = {};
 
   constructor() {
     const v = el('div', 'vestiti', '', this.hud);
@@ -57,7 +65,7 @@ export class Ui {
       i.style.setProperty('--c', COLORS[g]);
       this.icons[g] = i;
     }
-    this.meterBox = el('div', 'metri', `<b>600<small>m</small></b><span>${TESTI.metri}</span>`, this.hud);
+    this.meterBox = el('div', 'metri', `<b>${COURSE_LEN}<small>m</small></b><span>${TESTI.metri}</span>`, this.hud);
     this.meters = this.meterBox.querySelector('b')!;
     const t = el('div', 'tasti', '', this.hud);
     this.muteButton(t);
@@ -100,6 +108,14 @@ export class Ui {
 
     const t = mk('title', 'titolo', `<h1 class="grido">${TESTI.titolo}</h1><h2>${TESTI.sottotitolo}</h2><div class="giu"></div>`);
     const g = t.querySelector('.giu')!;
+    this.rotte = el('div', 'percorsi', '', g);
+    this.rotte.setAttribute('role', 'group');
+    this.rotte.setAttribute('aria-label', TESTI.scegli);
+    for (const p of PERCORSI) {
+      const q = TESTI.percorsi[p.id];
+      const b = this.btn(this.rotte, `<b>${q.nome}</b><i></i><span>${p.lungo} m · ${q.nota}</span>`, '', () => this.on.route?.(p.id), `percorso-${p.id}`);
+      b.querySelector('i')!.innerHTML = PEPERONE.repeat(PERCORSI.indexOf(p) + 1);
+    }
     this.btn(g, TESTI.gioca, 'bottone', () => this.on.play?.(), 'gioca');
     const touch = matchMedia('(pointer: coarse)').matches;
     const righe: string[] = [...(touch ? TESTI.comandiTel : TESTI.comandiPc)];
@@ -108,6 +124,7 @@ export class Ui {
     if (mela) righe.push(TESTI.schermoIntero);
     el('div', 'comandi', righe.map((c) => `<span>${c}</span>`).join(''), g);
     const r = el('div', 'fila', '', g);
+    this.btn(r, TESTI.classifica.titolo, 'bottone due', () => this.on.board?.(), 'classifica');
     this.btn(r, TESTI.allenamento, 'bottone due', () => this.on.training?.(), 'allenamento');
     this.btn(r, TESTI.crediti, 'bottone due', () => this.on.credits?.(), 'crediti');
     this.muteButton(r);
@@ -117,12 +134,15 @@ export class Ui {
     const l = mk('lost', 'perso', `<h1 class="grido">${TESTI.sconfitta.replace(/i’ \S+$/, '<span class="insieme">$&</span>')}</h1><div class="riga"><div class="sotto"></div><div class="fila"></div></div>`);
     const lf = l.querySelector('.fila')!;
     this.btn(lf, TESTI.riprova, 'bottone', () => this.on.retry?.(), 'riprova');
+    this.posti.push(this.btn(lf, TESTI.classifica.titolo, 'bottone due', () => this.on.board?.(), 'classifica'));
     this.btn(lf, TESTI.condividi, 'bottone due', () => this.on.share?.(), 'condividi');
     this.btn(lf, TESTI.esci, 'bottone due', () => this.on.home?.(), 'esci');
 
     const w = mk('won', 'vinto', '<div class="scheda"><h1></h1><dl></dl><div class="fila"></div></div>');
     const wf = w.querySelector('.fila')!;
     this.btn(wf, TESTI.rigioca, 'bottone', () => this.on.retry?.(), 'rigioca');
+    this.avanti = this.btn(wf, '', 'bottone due avanti', () => this.on.next?.(), 'avanti');
+    this.posti.push(this.btn(wf, TESTI.classifica.titolo, 'bottone due', () => this.on.board?.(), 'classifica'));
     this.btn(wf, TESTI.condividi, 'bottone due', () => this.on.share?.(), 'condividi');
     this.btn(wf, TESTI.allenamento, 'bottone due', () => this.on.training?.(), 'allenamento');
 
@@ -134,6 +154,10 @@ export class Ui {
 
     const a = mk('training', 'pannello', `<h1 class="grido">${TESTI.allenamentoTitolo}</h1><p>${TESTI.allenamentoNota}</p><div class="livelli"></div>`);
     this.btn(a, TESTI.indietro, 'bottone due', () => this.on.home?.(), 'indietro');
+
+    const k = mk('board', 'pannello classifica', `<h1 class="grido">${TESTI.classifica.titolo}</h1><div class="tavola"></div>`);
+    this.tavola = k.querySelector('.tavola')!;
+    this.btn(k, TESTI.indietro, 'bottone due', () => this.on.back?.(), 'indietro');
 
     const c = mk('credits', 'pannello crediti', `<h1 class="grido">${TESTI.crediti}</h1><div class="testo"></div>`);
     c.querySelector('.testo')!.innerHTML = markdown(CREDITS);
@@ -264,8 +288,21 @@ export class Ui {
     this.show('lost');
     void line;
   }
+  /** i percorsi fra cui scegliere: quale è scelto, e quanto manca se si sta ancora scaricando */
+  setPercorso(id: PercorsoId, avanza = 1): void {
+    for (const p of PERCORSI) {
+      const b = this.rotte.querySelector<HTMLElement>(`[data-id=percorso-${p.id}]`)!;
+      b.setAttribute('aria-pressed', String(p.id === id));
+      const carica = p.id === id && avanza < 1;
+      b.toggleAttribute('data-carica', carica);
+      if (carica) b.style.setProperty('--k', avanza.toFixed(3));
+    }
+  }
+
   won(d: WinData): void {
     const s = this.screens.get('won')!;
+    this.avanti.hidden = !d.next;
+    if (d.next) this.avanti.textContent = TESTI.prossimo + TESTI.percorsi[d.next].nome;
     s.querySelector('h1')!.textContent = d.title;
     const row = (k: string, v: string): string => `<dt>${k}</dt><dd>${v}</dd>`;
     s.querySelector('dl')!.innerHTML =
@@ -274,15 +311,20 @@ export class Ui {
       row(TESTI.punti, `${d.points}${d.record ? ` <span class="nuovo">${TESTI.record}!</span>` : ''}`);
     this.show('won');
   }
+  /** cosa dice il bottone della classifica a fine partita: il posto, l'invito a iscriversi, o niente di speciale */
+  setPosto(testo: string): void {
+    for (const b of this.posti) b.textContent = testo;
+  }
   trainingDone(title: string): void {
     this.pop(title, innerWidth / 2, innerHeight * 0.4, '', 'var(--ocra)');
   }
-  training(reached: number): void {
+  training(aperto: (percorso: PercorsoId, livello: number) => boolean): void {
     const box = this.screens.get('training')!.querySelector('.livelli')!;
     box.innerHTML = '';
-    for (const l of LEVELS) {
+    for (const p of PERCORSI) for (const l of p.livelli) {
       const t = TESTI.livelli[l.id - 1];
-      const ok = l.id <= reached;
+      if (l === p.livelli[0]) el('h3', '', TESTI.percorsi[p.id].nome, box);
+      const ok = aperto(p.id, l.id);
       const b = this.btn(box, `<b>${l.id}</b>${ok ? t.titolo : TESTI.chiuso}`, '', () => this.on.level?.(l.id), `livello-${l.id}`);
       b.disabled = !ok;
     }

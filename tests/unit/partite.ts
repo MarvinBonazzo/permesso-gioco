@@ -1,5 +1,5 @@
-import { generateCourse } from '../../src/game/course';
-import { TELEFONO } from '../../src/game/levels';
+import { generateCourse, usaPercorso } from '../../src/game/course';
+import { TELEFONO, type PercorsoId } from '../../src/game/levels';
 import { Sim } from '../../src/game/sim';
 import { HumanBot, SKILLS, makeBot, playOut, type BotKind, type HumanSkill, type RunResult } from '../../src/game/bots';
 
@@ -10,7 +10,8 @@ function sulTelefono(s: HumanSkill): HumanSkill {
 }
 
 /** Gioca le partite [from, from+n): semi tutti diversi fra loro e da quelli usati per regolare i numeri. */
-export function partite(kind: BotKind, n: number, from = 0, telefono = false): RunResult[] {
+export function partite(kind: BotKind, n: number, from = 0, telefono = false, percorso: PercorsoId = 'duomo'): RunResult[] {
+  usaPercorso(percorso);
   const out: RunResult[] = [];
   for (let i = from + 1; i <= from + n; i++) {
     const c = generateCourse(i * 7919 + 31);
