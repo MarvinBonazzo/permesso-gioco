@@ -121,7 +121,7 @@ Scelte fatte senza chiedere, con il motivo in una riga.
 - **Cinque corsie da un metro, appena visibili**: righe sottili, scia verde con le freccette dove conviene passare, velo rosso dove c'è qualcuno. Il movimento resta libero: le corsie si leggono, non comandano.
 - **La scia guarda dove saranno i turisti, non dove sono**: una guida che manda contro qualcuno sarebbe peggio di nessuna guida. Un giocatore finto che segue solo la scia arriva in fondo 180 volte su 180, con meno di mezzo urto a partita.
 - **I varchi si aprono in mezzo a una corsia**: prima capitavano in un punto qualsiasi e le righe avrebbero ingannato. Anche i fiorini stanno al centro delle corsie. La difficoltà è stata rimisurata: il bravo vince quanto prima in tutti e tre i percorsi (sul ponte le file sono un filo più distanti, perché ora si cambia sempre corsia intera).
-- **La scia compare sempre più tardi**: da 2,2 secondi nel primo livello a 1,15 nell'ultimo, così gli ultimi livelli restano di riflessi.
+- **Solo nei primi 60 metri di ogni partita**, chiesto da chi ci gioca: servono a prendere la mano, poi sfumano e la strada torna nuda. Così la difficoltà resta quella di prima. In allenamento valgono i primi 60 metri del pezzo scelto.
 
 ## Pavimento doppio agli Uffizi (24 dicembre 2026)
 - **Il lembo di lastricato aggiunto in fondo alla piazza partiva dal vertice sbagliato** e si stendeva, stirato a righe, sopra tutto il piazzale. Il controllo dei muri doppi c'era, ma l'avevo passato prima di quella correzione: ora è una prova automatica (`tests/e2e/sfondo.spec.ts`) che gira su tutti e tre i percorsi.

@@ -1,9 +1,10 @@
 /**
  * Le cinque corsie disegnate a terra, come in un gioco da sala: righe sottili, un velo di luce con le freccette
  * dove conviene passare e un velo rosso dove c'è qualcuno. Una sola draw call, e si deve notare appena.
+ * Ci sono solo nei primi metri, per prendere la mano: poi la strada torna nuda.
  */
 import * as THREE from 'three';
-import { CORSIE, COURSE_LEN, LANE_HALF, PERCORSO } from '../game/levels';
+import { CORSIE, COURSE_LEN, GUIDA, LANE_HALF, PERCORSO } from '../game/levels';
 import { leggiCorsie, nuoveCorsie } from '../game/corsie';
 import type { Sim } from '../game/sim';
 import { frameAt, SWAP_S, toWorld, UTURN, UTURN_END, type Frame } from './path';
@@ -86,7 +87,7 @@ export class DisegnoCorsie {
   }
 
   /** La strada da `base` in poi, un metro alla volta: si ricalcola solo quando si passa al metro dopo. */
-  private stendi(base: number, s: number): void {
+  private stendi(base: number, s: number, fine: number): void {
     const qui = frameAt(s, this.f).world, duomo = PERCORSO.id === 'duomo';
     for (let i = 0; i < RIGHE; i++) {
       const q = base - DIETRO + i, f = frameAt(q, this.f);
@@ -97,7 +98,7 @@ export class DisegnoCorsie {
         if (s < UTURN.at ? q > UTURN.at : q < UTURN_END) k = s < UTURN.at || s > UTURN.at + 1 ? 0 : k;
         if (s < SWAP_S !== q < SWAP_S) k = 0;
       }
-      k *= THREE.MathUtils.smoothstep(COURSE_LEN - q, -1, 3);
+      k *= THREE.MathUtils.smoothstep(COURSE_LEN - q, -1, 3) * (1 - THREE.MathUtils.smoothstep(q, fine - GUIDA.sfuma, fine));
       for (const l of [0, 1]) {
         const x = l ? LARGO : -LARGO, w = toWorld(f, x), j = (i * 2 + l) * 3;
         this.pos[j] = w.x; this.pos[j + 1] = 0.014; this.pos[j + 2] = w.z;
@@ -109,13 +110,14 @@ export class DisegnoCorsie {
   }
 
   update(sim: Sim, s: number, dt: number, time: number, anticipo: number, acceso: boolean): void {
-    this.mesh.visible = acceso;
-    if (!acceso) return;
+    const fine = sim.startS + GUIDA.metri + GUIDA.sfuma;
+    this.mesh.visible = acceso && s < fine + DIETRO;
+    if (!this.mesh.visible) return;
     const base = Math.floor(s);
-    if (base !== this.base || this.per !== PERCORSO.id) { this.base = base; this.per = PERCORSO.id; this.stendi(base, s); }
+    if (base !== this.base || this.per !== PERCORSO.id) { this.base = base; this.per = PERCORSO.id; this.stendi(base, s, fine); }
     this.mat.uniforms.time.value = time;
     this.mat.uniforms.uS.value = s;
-    const g = leggiCorsie(sim, this.stato), a = sim.level.guida * anticipo;
+    const g = leggiCorsie(sim, this.stato), a = GUIDA.anticipo * anticipo;
     const quanto = THREE.MathUtils.smoothstep(a - g.fra, 0, 0.3), e = 1 - Math.exp(-dt * 16);
     CORSIE.forEach((_, i) => {
       const c = this.corsia[i], fine = Math.min(g.fine[i], 1e4), libera = g.fila < Infinity && g.fine[i] - g.fila > 1.3;

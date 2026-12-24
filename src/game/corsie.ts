@@ -6,7 +6,7 @@ import { CORSIE, LANE_HALF, PLAYER } from './levels';
 import { touristBoxes, touristS, type Box } from './course';
 import type { Sim } from './sim';
 
-/** oltre questi secondi non si guarda (la guida ne mostra comunque meno) */
+/** oltre questi secondi non si guarda (la scia a terra ne mostra meno) */
 const VISTA = 2.8;
 /** due file più vicine di così si passano insieme (m) */
 const FILA = 1.3;

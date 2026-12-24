@@ -34,7 +34,7 @@ Dal [link](https://marvinbonazzo.github.io/permesso-gioco/), oppure senza intern
 
 Sul telefono basta tenere giù il dito e trascinarlo.
 
-A terra si vedono appena cinque corsie: la scia verde dice dove passare, il rosso dove c'è qualcuno. La scia compare da due secondi prima della fila nel primo livello a poco più di uno nell'ultimo. Non obbliga a niente: ci si muove liberi, anche fra una corsia e l'altra.
+Nei primi 60 metri a terra si vedono appena cinque corsie: la scia verde dice dove passare, il rosso dove c'è qualcuno. Poi svaniscono e bisogna arrangiarsi. Non obbligano a niente: ci si muove liberi, anche fra una corsia e l'altra.
 
 ## Punti
 

@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { generateCourse, usaPercorso } from '../../src/game/course';
 import { leggiCorsie, nuoveCorsie } from '../../src/game/corsie';
-import { CORSIE, LANE_HALF, LEVELS, PERCORSI } from '../../src/game/levels';
+import { CORSIE, GUIDA, LANE_HALF, PERCORSI } from '../../src/game/levels';
 import { Sim } from '../../src/game/sim';
 
 describe.each(PERCORSI.map((p) => [p.id] as const))('corsie a terra, percorso %s', (id) => {
@@ -28,7 +28,7 @@ describe.each(PERCORSI.map((p) => [p.id] as const))('corsie a terra, percorso %s
       let x = 0;
       while (sim.state === 'run') {
         leggiCorsie(sim, g);
-        if (g.fra < sim.level.guida && g.buona >= 0) x = CORSIE[g.buona];
+        if (g.fra < GUIDA.anticipo && g.buona >= 0) x = CORSIE[g.buona];
         sim.step({ target: x, dir: 0 });
         sim.events.length = 0;
       }
@@ -37,9 +37,4 @@ describe.each(PERCORSI.map((p) => [p.id] as const))('corsie a terra, percorso %s
     }
     expect(urti / N).toBeLessThan(0.8);
   }, 30_000);
-
-  it('più si va avanti, più tardi compare', () => {
-    expect(LEVELS[LEVELS.length - 1].guida).toBeLessThan(LEVELS[0].guida);
-    for (const l of LEVELS) expect(l.guida).toBeGreaterThan(1);
-  });
 });

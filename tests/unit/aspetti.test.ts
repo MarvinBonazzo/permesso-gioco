@@ -8,7 +8,7 @@ describe('personaggi speciali', () => {
   it.each(['duomo', 'signoria', 'ponte'] as const)('%s: dallo stesso seme sempre gli stessi, mai due uguali vicini', (p) => {
     usaPercorso(p);
     const visti = new Set<string>();
-    for (let seme = 1; seme <= 12; seme++) {
+    for (let seme = 1; seme <= 20; seme++) {
       const corso = generateCourse(seme), chi = assegna(corso);
       expect([...assegna(corso)]).toEqual([...chi]);
       const tutti = corso.waves.flatMap((w) => w.tourists), dove = new Map<string, number>();

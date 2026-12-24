@@ -48,7 +48,7 @@ for (const [percorso, luoghi, metri] of [
   });
 }
 
-test('le corsie a terra si vedono correndo, e solo lì', async ({ page }) => {
+test('le corsie a terra si vedono solo nei primi metri', async ({ page }) => {
   await apri(page);
   const vede = (): Promise<boolean> => page.evaluate(() => window.permesso.view.corsie.mesh.visible);
   expect(await vede()).toBe(false);
@@ -57,17 +57,21 @@ test('le corsie a terra si vedono correndo, e solo lì', async ({ page }) => {
     g.start(undefined, 5);
     g.bot = g.makeBot('perfetto', g.course, 5);
     let verdi = 0, rosse = 0;
-    for (let i = 0; i < 900 && g.state === 'run'; i++) {
+    let accese = true;
+    while (g.sim.s < 40) {
       g.tick(1 / 60, false);
+      accese &&= g.view.corsie.mesh.visible;
       const c = g.view.corsie.mesh.material.uniforms.uCorsia.value;
       if (c.some((q: { x: number }) => q.x > 0.7)) verdi++;
       if (c.some((q: { y: number }) => q.y > 0.7)) rosse++;
     }
-    return { verdi, rosse, accese: g.view.corsie.mesh.visible };
+    while (g.sim.s < 70) g.tick(1 / 60, false);
+    return { verdi, rosse, accese, dopo: g.view.corsie.mesh.visible };
   });
   expect(visto.accese).toBe(true);
-  expect(visto.verdi).toBeGreaterThan(120);
-  expect(visto.rosse).toBeGreaterThan(120);
+  expect(visto.verdi).toBeGreaterThan(60);
+  expect(visto.rosse).toBeGreaterThan(60);
+  expect(visto.dopo).toBe(false);
   await page.evaluate(() => window.permesso.home());
   await page.waitForTimeout(200);
   expect(await vede()).toBe(false);
