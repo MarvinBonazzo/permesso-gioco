@@ -71,17 +71,36 @@ async function texture(src, dst, modo, q, scala) {
   return out.byteLength;
 }
 
+/** Le rocce scansionate hanno molti più triangoli di quanti se ne vedano dalla strada: via quelli che spostano la forma di meno di dodici centimetri.
+ * I punti in comune fra due fette restano dove sono, sennò si aprirebbero fessure. */
+async function sfoltisci(d) {
+  const { MeshoptSimplifier: S } = await import('meshoptimizer');
+  await S.ready;
+  const fette = d.getRoot().listMeshes().filter((q) => q.getName().startsWith('r_gola')), di = new Map(), chiave = (e) => e.slice(0, 3).map((x) => Math.round(x * 500)).join();
+  for (const m of fette) for (const p of m.listPrimitives()) { const pos = p.getAttribute('POSITION'), e = []; for (let j = 0; j < pos.getCount(); j++) { const k = chiave(pos.getElement(j, e)), c = di.get(k); di.set(k, c === undefined || c === m ? m : null); } }
+  for (const m of fette) for (const p of m.listPrimitives()) {
+    const i = p.getIndices(), pos = p.getAttribute('POSITION'), col = p.getAttribute('COLOR_0'), n = pos.getCount(), k = col.getElementSize();
+    const v = new Float32Array(n * 3), a = new Float32Array(n * 3), fermi = new Uint8Array(n), e = [];
+    for (let j = 0; j < n; j++) { v.set(pos.getElement(j, e).slice(0, 3), j * 3); fermi[j] = di.get(chiave(e)) === null ? 1 : 0; a.set(col.getElement(j, e).slice(0, Math.min(3, k)), j * 3); }
+    const [t, err] = S.simplifyWithAttributes(new Uint32Array(i.getArray()), v, 3, a, 3, [0.1, 0.1, 0.1], fermi, Math.floor(i.getCount() * 0.5 / 3) * 3, 0.12, ['ErrorAbsolute']);
+    console.error(m.getName(), i.getCount() / 3, '->', t.length / 3, 'errore', err.toFixed(3));
+    i.setArray(new Uint32Array(t));
+  }
+}
+
 async function modelli(src, dst) {
   const { NodeIO } = await import('@gltf-transform/core');
   const { ALL_EXTENSIONS } = await import('@gltf-transform/extensions');
-  const { reorder, quantize, weld, meshopt } = await import('@gltf-transform/functions');
+  const { reorder, quantize, weld, meshopt, prune } = await import('@gltf-transform/functions');
   const { MeshoptEncoder } = await import('meshoptimizer');
   const { Logger } = await import('@gltf-transform/core');
   await MeshoptEncoder.ready;
   const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder });
   const d = await io.read(src);
   d.setLogger(new Logger(Logger.Verbosity.ERROR));
-  await d.transform(weld(), reorder({ encoder: MeshoptEncoder, target: 'size' }), quantize({ quantizePosition: 16, quantizeTexcoord: 14, quantizeNormal: 8, quantizeColor: 8, quantizationVolume: 'mesh' }), meshopt({ encoder: MeshoptEncoder, level: 'medium', quantizePosition: 16, quantizeTexcoord: 14, quantizeNormal: 8, quantizeColor: 8 }));
+  await d.transform(weld());
+  await sfoltisci(d);
+  await d.transform(reorder({ encoder: MeshoptEncoder, target: 'size' }), quantize({ quantizePosition: 16, quantizeTexcoord: 14, quantizeNormal: 8, quantizeColor: 8, quantizationVolume: 'mesh' }), meshopt({ encoder: MeshoptEncoder, level: 'medium', quantizePosition: 16, quantizeTexcoord: 14, quantizeNormal: 8, quantizeColor: 8 }));
   const b = await io.writeBinary(d);
   await writeFile(dst, b);
   return b.byteLength;

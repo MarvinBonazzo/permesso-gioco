@@ -45,7 +45,7 @@ export async function creaInferno(m: Magazzino, luce: LightRig): Promise<Inferno
   tipi.forEach((k, i) => fisso(g, creaFacciate(k, geoS[`f_${k}`], foto[i], luceF, scala, S, d.muri[k], d.facciate)));
   const roccia = matKit(rocce, scala), pietra = matKit(mura, scala);
   const pezzo = (n: string, mat: THREE.Material): THREE.Mesh => { const o = new THREE.Mesh(geo[n], mat); fisso(g, o); return o; };
-  const gola = [pezzo('r_gola', roccia), pezzo('k_gola', pietra)], gola2 = pezzo('r_gola2', roccia);
+  const fette = [0, 1, 2, 3, 4, 5].map((i) => pezzo(`r_gola_${i}`, roccia)), gola = [pezzo('k_gola', pietra)];
   pezzo('k_dite', pietra);
   const cocito = [pezzo('r_cocito', roccia), pezzo('k_cocito', pietra)];
   pezzo('strada', matBrace(lastre, luceS, scala, nuvole));
@@ -55,16 +55,29 @@ export async function creaInferno(m: Magazzino, luce: LightRig): Promise<Inferno
   const lucifero = pezzo('lucifero', matLucifero(d.scala * 2.3));
   lucifero.frustumCulled = false;
 
-  // buio dietro alle rocce: fra l'una e l'altra non deve spuntare il cielo
-  const muro = (p: number[][], c: THREE.Color): void => {
-    const v = p.flatMap(([x0, z0, x1, z1, y0, y1]) => [x0, y0, z0, x1, y0, z1, x1, y1, z1, x0, y0, z0, x1, y1, z1, x0, y1, z0]);
-    const mt = matPieno(c), o = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(v, 3)), mt);
-    mt.side = THREE.DoubleSide;
+  // altra roccia dietro alle rocce: dove fra l'una e l'altra resta un'apertura si vede il fondo di una grotta
+  const fondale = (p: number[][], chiaro: THREE.Color): void => {
+    const pos: number[] = [], uv: number[] = [], col: number[] = [], idx: number[] = [], L = 4.5, onda = (t: number): number => Math.abs(((t % 2) + 2) % 2 - 1), caso = (a: number, b: number): number => { const q = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return q - Math.floor(q); };
+    for (const [x0, z0, x1, z1, y0, y1, fx, fz] of p) {
+      const lungo = Math.hypot(x1 - x0, z1 - z0), nx = Math.ceil(lungo / L), ny = Math.ceil((y1 - y0) / L), b = pos.length / 3;
+      for (let a = 0; a <= nx; a++) for (let c = 0; c <= ny; c++) {
+        // rientra a caso, mai verso la strada; agli spigoli no, così i lati combaciano
+        const k = a / nx, h = c / ny, d = a && a < nx ? caso(a + b, c) * 1.6 : 0, y = y0 + (y1 - y0) * h + (c === ny && y1 > 9 ? caso(a * 3 + b, 7) * 5 : 0), // in cima è frastagliato
+           m = (0.5 + 0.5 * caso(c, a + b)) * (1.15 - 0.75 * h);
+        pos.push(x0 + (x1 - x0) * k + fx * d, y, z0 + (z1 - z0) * k + fz * d);
+        uv.push(0.02 + 0.46 * onda((k * lungo) / 13), 0.03 + 0.94 * onda(y / 13));
+        col.push(Math.sqrt((chiaro.r * m) / d0), Math.sqrt((chiaro.g * m) / d0), Math.sqrt((chiaro.b * m) / d0), 1);
+        if (a < nx && c < ny) { const i = b + a * (ny + 1) + c; idx.push(i, i + ny + 1, i + ny + 2, i, i + ny + 2, i + 1); }
+      }
+    }
+    const o = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)).setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)).setAttribute('color', new THREE.Float32BufferAttribute(col, 4)).setIndex(idx), roccia);
     o.renderOrder = 1;
+    o.userData.fondale = true;
     fisso(g, o);
   };
-  muro([[-16.4, 122, -16.4, -101, -4, 12], [16.4, 122, 16.4, -101, -4, 12], [-18, 122, 18, 122, -4, 16]], C(0.035, 0.013, 0.008));
-  muro([[-61, -296, -61, -644, -6, 26], [61, -296, 61, -644, -6, 26], [-64, -644, 64, -644, -6, 26], [-62, -306, -13, -306, -6, 20], [13, -306, 62, -306, -6, 20]], C(0.020, 0.032, 0.044));
+  const d0 = d.scala;
+  fondale([[-16.4, 122, -16.4, -101, -4, 12, -1, 0], [16.4, 122, 16.4, -101, -4, 12, 1, 0], [-18, 122, 18, 122, -4, 16, 0, 1], [-17, -101.2, -5.2, -101.2, -4, 15, 0, 0], [5.2, -101.2, 17, -101.2, -4, 15, 0, 0], [-5.4, -101.1, -4.2, -101.1, -4, -0.04, 0, 0], [4.2, -101.1, 5.4, -101.1, -4, -0.04, 0, 0]], C(0.42, 0.17, 0.075));
+  fondale([[-61, -296, -61, -644, -6, 26, -1, 0], [61, -296, 61, -644, -6, 26, 1, 0], [-64, -644, 64, -644, -6, 26, 0, -1], [-62, -306, -10.5, -306, -6, 20, 0, 1], [10.5, -306, 62, -306, -6, 20, 0, 1]], C(0.13, 0.19, 0.27));
   // sotto al ghiaccio e alla strada
   const fondo = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([-18, -1.4, 122, 18, -1.4, 122, 18, -1.4, -102, -18, -1.4, 122, 18, -1.4, -102, -18, -1.4, -102, -9, -0.05, -98, 9, -0.05, -98, 9, -0.05, -302, -9, -0.05, -98, 9, -0.05, -302, -9, -0.05, -302], 3)), matPieno(C(0.03, 0.012, 0.008)));
   fondo.renderOrder = 1;
@@ -103,7 +116,8 @@ export async function creaInferno(m: Magazzino, luce: LightRig): Promise<Inferno
       cielo.gelo.value = k2;
       faville.gelo.value = k2;
       for (const o of gola) o.visible = z > -92;
-      gola2.visible = fiume.visible = z > DITE - 4;
+      fiume.visible = z > DITE - 4;
+      for (const o of fette) o.visible = fiume.visible; // quelle alle spalle le scarta già il motore
       // Cocito si vede già da lontano, attraverso le due porte
       for (const o of cocito) o.visible = z < 60;
     },

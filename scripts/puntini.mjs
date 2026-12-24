@@ -22,7 +22,7 @@ const r = await page.evaluate(([passo, foto]) => {
   const dipinti = new Set(), tinta = { value: 0 };
   const dipingi = () => g.view.scene.traverse((o) => {
     const m = o.material;
-    if (m?.uniforms?.uForza?.value !== 1 || dipinti.has(m)) return;
+    if (!(m?.uniforms?.uForza?.value === 1 || m?.uniforms?.uStelle) || dipinti.has(m)) return;
     dipinti.add(m); m.uniforms.uTinta = tinta; m.fragmentShader = 'uniform float uTinta; void main(){ gl_FragColor = vec4(vec3(uTinta), 1.0); }'; m.needsUpdate = true;
   });
   const bot = g.makeBot('perfetto', g.course, 77); g.controls.poll = () => bot.think(g.sim);

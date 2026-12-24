@@ -1,6 +1,6 @@
 /**
  * Cerca i buchi nella città: posti sotto l'orizzonte dove si vede il cielo invece di un muro o del lastricato.
- *   [FOTO=cartella] [QUANTI=14] node scripts/buchi.mjs [percorso,percorso] [pc,tel,telo,tavola] [passo in metri]
+ *   [FOTO=cartella] [QUANTI=14] [FONDALI=1: conta anche i fondali fra una roccia e l'altra] node scripts/buchi.mjs [percorso,percorso] [pc,tel,telo,tavola] [passo in metri]
  * Percorre la strada con le inquadrature vere della corsa e della sconfitta, col cielo dipinto di fucsia.
  */
 import { chromium } from '@playwright/test';
@@ -18,13 +18,14 @@ await Promise.all(quali.split(',').flatMap((p) => viste.split(',').map(async (v)
   const page = await browser.newPage({ viewport: { width: VISTE[v][0], height: VISTE[v][1] } });
   await page.goto(`http://127.0.0.1:${port}/?mute=1&q=alta&percorso=${p}`);
   await page.waitForFunction((w) => window.permesso?.state === 'title' && w.every((x) => window.permesso.city.ready(x)), MONDI[p], { timeout: 60000 });
-  const r = await page.evaluate((passo) => {
+  const r = await page.evaluate(([passo, fondali]) => {
     const g = window.permesso, gl = g.renderer.getContext(), out = [];
     g.renderer.setAnimationLoop(null);
     const dipinti = new Set();
     const dipingi = () => g.view.scene.traverse((o) => {
       const m = o.material;
-      if (m?.uniforms?.uForza?.value !== 1 || dipinti.has(m)) return;      // quello riflesso nell'acqua resta com'è
+      if (o.userData.fondale && fondali && !dipinti.has(o)) { dipinti.add(o); o.material = m.clone(); o.material.fragmentShader = 'void main(){ gl_FragColor = vec4(1.0, 0.0, 1.0, 1.0); }'; return; } // anche dove si vede solo il fondale dietro alle rocce
+      if (!(m?.uniforms?.uForza?.value === 1 || m?.uniforms?.uStelle) || dipinti.has(m)) return;      // quello riflesso nell'acqua resta com'è
       dipinti.add(m); m.fragmentShader = 'void main(){ gl_FragColor = vec4(1.0, 0.0, 1.0, 1.0); }'; m.needsUpdate = true;
     });
     const guarda = (nome, ferma) => {
@@ -40,7 +41,7 @@ await Promise.all(quali.split(',').flatMap((p) => viste.split(',').map(async (v)
         const i = (y * W + x) * 4;
         if (b[i] < 245 || b[i + 1] > 12 || b[i + 2] < 245) continue;
         d.set((2 * (x + 0.5)) / W - 1, (2 * (y + 0.5)) / H - 1, 0.5).unproject(c).sub(o.setFromMatrixPosition(c.matrixWorld)).normalize();
-        if (d.y > -0.03) continue;
+        if (d.y > (fondali ? 0.35 : -0.03)) continue;
         n++;
         const t = -o.y / d.y, X = o.x + d.x * t, Z = o.z + d.z * t;
         q[0] = Math.min(q[0], X); q[1] = Math.max(q[1], X); q[2] = Math.min(q[2], Z); q[3] = Math.max(q[3], Z);
@@ -70,7 +71,7 @@ await Promise.all(quali.split(',').flatMap((p) => viste.split(',').map(async (v)
     }
     for (let i = 0; i < 6; i++) { for (let j = 0; j < 40; j++) g.tick(1 / 60, false); guarda(`arrivo +${((i + 1) * 0.67).toFixed(1)} s (${g.state})`); }
     return { out, stato: g.state, viste: dipinti.size };
-  }, +passo);
+  }, [+passo, !!process.env.FONDALI]);
   male += r.out.length;
   console.log(`${p} ${v}: ${r.out.length ? r.out.length + ' viste con buchi' : 'nessun buco'} (${r.stato}, cieli ${r.viste})`);
   for (const [i, x] of r.out.sort((a, b) => b.n - a.n).slice(0, QUANTI).entries()) {
