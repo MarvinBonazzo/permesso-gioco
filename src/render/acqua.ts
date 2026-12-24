@@ -38,12 +38,50 @@ function onde(n = 128): THREE.DataTexture {
 
 const LIVELLO = -7.5;
 
+export const matAcqua = (uniforms: Record<string, THREE.IUniform>): THREE.ShaderMaterial => new THREE.ShaderMaterial({
+  uniforms,
+  vertexShader: /* glsl */ `
+    uniform mat4 uP; varying vec3 vW; varying vec2 vP; varying vec4 vS;
+    void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vP = position.xz; vS = uP * w; gl_Position = projectionMatrix * viewMatrix * w; }`,
+  fragmentShader: /* glsl */ `
+    uniform sampler2D uSpecchio, uOnde; uniform vec3 uCorpo, uFog, uSole, uCielo; uniform float uTempo, uVero, uFogK;
+    varying vec3 vW; varying vec2 vP; varying vec4 vS;
+    void main(){
+      vec3 V = cameraPosition - vW; float d = length(V); V /= d;
+      float t = uTempo;
+      vec2 a = texture2D(uOnde, vP * vec2(0.021, 0.034) + t * vec2(0.0045, 0.006)).xy * 2.0 - 1.0;
+      vec2 b = texture2D(uOnde, vP.yx * vec2(0.083, 0.061) + t * vec2(-0.013, 0.010)).xy * 2.0 - 1.0;
+      vec2 e = texture2D(uOnde, vP * 0.27 + t * vec2(0.03, -0.024)).xy * 2.0 - 1.0;
+      vec2 n = a * 0.55 + b * 0.55 + e * 0.38;
+      // chiazze di vento: qui l'acqua è increspata, là è uno specchio
+      float vento = 0.45 + 0.8 * smoothstep(-0.35, 0.5, texture2D(uOnde, vP * vec2(0.0042, 0.0075) + 0.31).x * 2.0 - 1.0);
+      n *= vento;
+      vec3 N = normalize(vec3(n.x * 0.10, 1.0, n.y * 0.10));
+      float c = max(dot(V, N), 0.03);
+      float F = 0.02 + 0.98 * pow(1.0 - c, 5.0);
+      vec3 R;
+      if (uVero > 0.5) {
+        vec2 u = vS.xy / vS.w;
+        vec2 o = n * vec2(0.010, 0.040);
+        R = texture2D(uSpecchio, u + o).rgb * 0.46 + texture2D(uSpecchio, u + o * 1.9 + vec2(0.0, 0.012)).rgb * 0.30 + texture2D(uSpecchio, u + o * 0.4 - vec2(0.0, 0.010)).rgb * 0.24;
+      } else R = mix(uCielo, uCielo * vec3(0.55, 0.5, 0.42), 0.5 + 0.5 * n.y);
+      vec3 corpo = uCorpo * (0.86 + 0.3 * vento);
+      vec3 col = mix(corpo, R, clamp(F * 1.12 + 0.05, 0.0, 0.93));
+      float g = pow(max(dot(normalize(V + uSole), normalize(vec3(n.x * 0.42, 1.0, n.y * 0.42))), 0.0), 380.0);
+      col += vec3(1.0, 0.9, 0.72) * g * 9.0;
+      col = mix(col, uFog, 1.0 - exp(-max(d - 14.0, 0.0) * uFogK * 0.7));
+      gl_FragColor = vec4(col, 1.0);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }`,
+});
+
 export class Acqua {
   readonly mesh: THREE.Mesh;
   /** quello che si specchia: copie degli oggetti dell'altra riva e un cielo più luminoso */
   readonly scena = new THREE.Scene();
   private gruppo = new THREE.Group();
-  private rt: THREE.WebGLRenderTarget;
+  readonly rt: THREE.WebGLRenderTarget;
   private vista = new THREE.PerspectiveCamera();
   private U;
   private P = new THREE.Matrix4();
@@ -63,43 +101,7 @@ export class Acqua {
       uCielo: { value: new THREE.Color(0.75, 0.95, 1.2) },
     };
     const g = new THREE.PlaneGeometry(x1 - x0, z1 - z0).rotateX(-Math.PI / 2).translate((x0 + x1) / 2, LIVELLO, (z0 + z1) / 2);
-    this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
-      uniforms: this.U,
-      vertexShader: /* glsl */ `
-        uniform mat4 uP; varying vec3 vW; varying vec2 vP; varying vec4 vS;
-        void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vP = position.xz; vS = uP * w; gl_Position = projectionMatrix * viewMatrix * w; }`,
-      fragmentShader: /* glsl */ `
-        uniform sampler2D uSpecchio, uOnde; uniform vec3 uCorpo, uFog, uSole, uCielo; uniform float uTempo, uVero, uFogK;
-        varying vec3 vW; varying vec2 vP; varying vec4 vS;
-        void main(){
-          vec3 V = cameraPosition - vW; float d = length(V); V /= d;
-          float t = uTempo;
-          vec2 a = texture2D(uOnde, vP * vec2(0.021, 0.034) + t * vec2(0.0045, 0.006)).xy * 2.0 - 1.0;
-          vec2 b = texture2D(uOnde, vP.yx * vec2(0.083, 0.061) + t * vec2(-0.013, 0.010)).xy * 2.0 - 1.0;
-          vec2 e = texture2D(uOnde, vP * 0.27 + t * vec2(0.03, -0.024)).xy * 2.0 - 1.0;
-          vec2 n = a * 0.55 + b * 0.55 + e * 0.38;
-          // chiazze di vento: qui l'acqua è increspata, là è uno specchio
-          float vento = 0.45 + 0.8 * smoothstep(-0.35, 0.5, texture2D(uOnde, vP * vec2(0.0042, 0.0075) + 0.31).x * 2.0 - 1.0);
-          n *= vento;
-          vec3 N = normalize(vec3(n.x * 0.10, 1.0, n.y * 0.10));
-          float c = max(dot(V, N), 0.03);
-          float F = 0.02 + 0.98 * pow(1.0 - c, 5.0);
-          vec3 R;
-          if (uVero > 0.5) {
-            vec2 u = vS.xy / vS.w;
-            vec2 o = n * vec2(0.010, 0.040);
-            R = texture2D(uSpecchio, u + o).rgb * 0.46 + texture2D(uSpecchio, u + o * 1.9 + vec2(0.0, 0.012)).rgb * 0.30 + texture2D(uSpecchio, u + o * 0.4 - vec2(0.0, 0.010)).rgb * 0.24;
-          } else R = mix(uCielo, uCielo * vec3(0.55, 0.5, 0.42), 0.5 + 0.5 * n.y);
-          vec3 corpo = uCorpo * (0.86 + 0.3 * vento);
-          vec3 col = mix(corpo, R, clamp(F * 1.12 + 0.05, 0.0, 0.93));
-          float g = pow(max(dot(normalize(V + uSole), normalize(vec3(n.x * 0.42, 1.0, n.y * 0.42))), 0.0), 380.0);
-          col += vec3(1.0, 0.9, 0.72) * g * 9.0;
-          col = mix(col, uFog, 1.0 - exp(-max(d - 14.0, 0.0) * uFogK * 0.7));
-          gl_FragColor = vec4(col, 1.0);
-          #include <tonemapping_fragment>
-          #include <colorspace_fragment>
-        }`,
-    }));
+    this.mesh = new THREE.Mesh(g, matAcqua(this.U));
     this.mesh.matrixAutoUpdate = false;
     this.scena.add(this.gruppo);
     this.scena.matrixWorldAutoUpdate = true;

@@ -4,13 +4,15 @@ import { KINDS, type Kind } from '../game/course';
 import { GARMENTS, type Garment } from '../game/levels';
 import { creaEroe, creaOmbraEroe, vestitiInVolo, type HeroAsset } from './eroe';
 import { SLOT as S } from './charMaterial';
-import { greyOste, greyTourist, type CharAsset } from './greybox';
+import { greyOste, greyTourist, sagomaComune, type CharAsset } from './greybox';
 import { PrimBuilder } from './prim';
 
 export type PropId = 'trolley' | 'stick' | 'phone' | 'ombrello' | 'piccione' | 'panino' | 'banchino' | 'filo';
 
 export interface CastAssets {
   tourists: Record<Kind, CharAsset>;
+  /** una sagoma sola per tutti: chi è lontanissimo e tutte le ombre */
+  sagoma: THREE.BufferGeometry;
   hero: HeroAsset;
   /** la stessa sagoma con pochi triangoli, per l'ombra */
   heroOmbra: HeroAsset;
@@ -79,9 +81,10 @@ export function greyProps(): Partial<Record<PropId, THREE.BufferGeometry>> {
   };
 }
 
-export function greyCast(): CastAssets {
+/** `finezza` dei personaggi visti da vicino: sul telefono, che ha lo schermo piccolo, ne basta meno. */
+export function greyCast(finezza = 1): CastAssets {
   const tourists = {} as Record<Kind, CharAsset>;
-  for (const k of KINDS) tourists[k] = { ...greyTourist(k), lontano: greyTourist(k, 0.55).geo };
-  return { tourists, hero: creaEroe(), heroOmbra: creaOmbraEroe(), oste: greyOste(), props: greyProps(), flying: vestitiInVolo() };
+  for (const k of KINDS) tourists[k] = { ...greyTourist(k, finezza), lontano: greyTourist(k, 0.55).geo };
+  return { tourists, sagoma: sagomaComune(), hero: creaEroe(), heroOmbra: creaOmbraEroe(), oste: greyOste(), props: greyProps(), flying: vestitiInVolo() };
 }
 export { GARMENTS };

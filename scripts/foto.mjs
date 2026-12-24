@@ -73,7 +73,7 @@ const jobs = views.split(',').map(async (vn) => {
       if (sc.startsWith('carta')) run(() => g.sim.s >= +sc.slice(5));
       if (!/^(perso|vinto|titolo|carta)/.test(sc)) g.ui.hideCards();
       // una `p` in fondo: fa parlare il protagonista
-      if (/^s.*p$/.test(sc)) { g.ui.say(worn === '6' || !worn ? 'Lasciate ogni selfie, voi ch’entrate!' : ['', 'La calzamaglia! Icché vu guardate?', 'Le scarpe no! Le pietre scottano!', 'L’è pelo, un l’è un tappeto!', 'La veste! Settecent’anni che la porto!', 'Oh, son poeta, no insalata!'][+worn], 3); g.tick(0.02, false); }
+      if (/^s.*p$/.test(sc)) { g.ui.say(worn === '6' || !worn ? 'Lasciate ogni selfie, voi ch’entrate!' : ['', 'I pantaloni! Icché vu guardate?', 'Le scarpe no! Le pietre scottano!', 'L’è pelo, un l’è un tappeto!', 'La veste! Settecent’anni che la porto!', 'Oh, son poeta, no insalata!'][+worn], 3); g.tick(0.02, false); }
       g.tick(1 / 60, true);
     }, sc);
     await page.waitForTimeout(sc.startsWith('perso') || sc.startsWith('vinto') ? 700 : 260);

@@ -10,21 +10,24 @@
  * il varco minimo del livello deve riuscire a passare muovendosi a velocità laterale
  * comoda. Se non ci riesce, l'ondata viene rifatta. In più nessuna fila deve sembrare
  * una parete: da `PORTA.da` secondi prima dell'incontro un passaggio si vede sempre.
+ * E dietro a un varco unico non c'è nessuno nascosto: vedi `STRETTOIA`.
  */
 import { Rng, clamp, lerp, smooth } from './rng';
-import { COURSE_LEN, LANE_HALF, LEVELS, MURO, PORTA, levelAt, speedAt, type LevelDef, type Pattern } from './levels';
+import { COURSE_LEN, LANE_HALF, LEVELS, MURO, PLAYER, PORTA, STRETTOIA, levelAt, speedAt, type LevelDef, type Pattern } from './levels';
 
 export const KINDS = [
   'selfie', 'mappa', 'gelato', 'trolley', 'cappellone', 'guida', 'fotografo',
-  'zaino', 'telefono', 'calzini', 'buste', 'innamorata', 'innamorato', 'bastoncini',
+  'zaino', 'telefono', 'calzini', 'buste', 'innamorata', 'innamorato', 'bastoncini', 'calciante',
 ] as const;
 export type Kind = (typeof KINDS)[number];
 
 /** Mezza larghezza d'ingombro per tipo (m). */
 export const KIND_HALF: Record<Kind, number> = {
   selfie: 0.29, mappa: 0.31, gelato: 0.29, trolley: 0.29, cappellone: 0.32, guida: 0.29, fotografo: 0.33,
-  zaino: 0.33, telefono: 0.28, calzini: 0.32, buste: 0.35, innamorata: 0.28, innamorato: 0.29, bastoncini: 0.33,
+  zaino: 0.33, telefono: 0.28, calzini: 0.32, buste: 0.35, innamorata: 0.28, innamorato: 0.29, bastoncini: 0.33, calciante: 0.34,
 };
+/** Secondi fra il varco e il calciante che gli fa la guardia: pochi per far paura, abbastanza per girargli attorno. */
+export const DIFESA: [number, number] = [0.64, 0.78];
 export const BODY_HALF_DEPTH = 0.2;
 
 /** Spostamento laterale: da x0 a x1 fra tauFrom (inizio) e tauTo (fine), con tauFrom > tauTo. */
@@ -64,6 +67,8 @@ export interface TouristDef {
   trolley?: boolean;
   /** compare che non può urtare: solo scena */
   leader?: boolean;
+  /** fa la guardia dietro a un varco unico: si vede da lontano, e almeno un lato è sempre libero */
+  difensore?: boolean;
   group?: number;
   seed: number;
 }
@@ -274,6 +279,47 @@ export function passaggio(ts: readonly TouristDef[], sc: number, tau: number): n
 export function sempreAperta(ts: readonly TouristDef[]): boolean {
   for (const t of ts) for (let tau = PORTA.da; tau > -0.05; tau -= 0.05) if (passaggio(ts, t.sc, tau) < PORTA.min) return false;
   return true;
+}
+
+/** Un varco unico: quando ci si passa e in che punto della strada sta. */
+export interface Strettoia { t: number; x: number; largo: number }
+
+const scatole: Box[] = [];
+/** Vero se il protagonista, all'istante `t` della corsa nominale e nel punto x, toccherebbe qualcuno di quell'ondata. */
+function tocca(w: WaveDef, t: number, x: number, senzaDifesa = false): boolean {
+  const s = sAtNominalTime(t), tau = nominalTimeAt(w.sc) - t;
+  for (const q of w.tourists) {
+    if (Math.abs(q.sc - s) > 5 || (senzaDifesa && q.difensore)) continue;
+    const n = touristBoxes(q, ownTau(q, w, tau), scatole);
+    for (let i = 0; i < n; i++) {
+      const b = scatole[i];
+      if (Math.abs(b.s - s) < b.hd + PLAYER.halfDepth && Math.abs(b.x - x) < b.hw + PLAYER.halfFront) return true;
+    }
+  }
+  return false;
+}
+/** Le file di un'ondata che lasciano un varco solo. */
+export function strettoie(w: WaveDef): Strettoia[] {
+  const out: Strettoia[] = [], file: number[] = [], D = 0.05, H = PLAYER.halfFront;
+  for (const sc of w.tourists.filter((q) => !q.difensore).map((q) => q.sc).sort((a, b) => a - b)) if (!file.length || sc - file[file.length - 1] > 0.45) file.push(sc);
+  for (const sc of file) {
+    const t = nominalTimeAt(sc + 0.15);
+    let da = 0, a = 0, gruppi = 0, prima = false;
+    for (let x = -LANE_HALF + H; x <= LANE_HALF - H + 1e-6; x += D) {
+      const libero = !tocca(w, t, x) && !tocca(w, t - 0.04, x) && !tocca(w, t + 0.04, x);
+      if (libero && !prima) { gruppi++; da = x; }
+      if (libero) a = x;
+      prima = libero;
+    }
+    const largo = a - da + 2 * H;
+    if (gruppi === 1 && largo <= STRETTOIA.unico) out.push({ t, x: (a + da) / 2, largo });
+  }
+  return out;
+}
+/** Secondi di strada libera per chi passa in mezzo al varco e tira dritto. I calcianti non contano: loro si vedono apposta. */
+export function liberoDietro(v: Strettoia, ondate: readonly WaveDef[], fino: number = STRETTOIA.dietro): number {
+  for (let t = v.t + 0.06; t < v.t + fino; t += 1 / 60) for (const w of ondate) if (tocca(w, t, v.x, true)) return t - v.t;
+  return fino;
 }
 
 /** velocità laterale "comoda" usata per garantire la strada libera (m/s) */
@@ -543,7 +589,7 @@ function buildWave(c: Ctx, pattern: Pattern, gap: number, xg: number): TouristDe
     case 'slalom': {
       // due file ravvicinate con i varchi sfalsati
       const shift = clamp(rng.sign() * rng.range(0.7, 1.05), -LANE_HALF + gap / 2 - xg, LANE_HALF - gap / 2 - xg);
-      const back = c.v * (0.42 + Math.abs(shift) / COMFORT);
+      const back = c.v * Math.max(STRETTOIA.dietro + 0.06, 0.42 + Math.abs(shift) / COMFORT);
       for (const x of fillSides(c, xg, gap, lv.fill)) add(mk(c, walker(), x, { w, sc: c.sc }));
       for (const x of fillSides({ ...c, prev: xg }, xg + shift, gap, lv.fill)) {
         add(mk(c, walker(), x, { w, sc: c.sc + back }));
@@ -626,6 +672,8 @@ export function generateCourse(seed: number): Course {
   propagate(0, 0);
   let prev = 0;
   let prevT = 0;
+  /** gli ultimi varchi unici: chi arriva dopo non ci si può piazzare dietro */
+  let varchi: Strettoia[] = [];
 
   for (const lv of LEVELS) {
     let t = nominalTimeAt(lv.from + lv.free);
@@ -635,7 +683,7 @@ export function generateCourse(seed: number): Course {
     while (t < tEnd) {
       const sc = sAtNominalTime(t);
       const prog = clamp((sc - lv.from - lv.free) / (lv.to - lv.from - lv.free), 0, 1);
-      const final = lv.id === 6 && sc > COURSE_LEN - 20;
+      const final = lv.id === 6 && sc > COURSE_LEN - MURO.ultimi;
       const v = speedAt(sc);
       const waveId = waves.length;
       let placed = false;
@@ -648,7 +696,7 @@ export function generateCourse(seed: number): Course {
           rng: sub, lv, sc, v, prev, dt: t - prevT, prog, nextId: () => ids++, wave: waveId, final,
         };
         let gap = sub.range(lv.gap[0], lerp(lv.gap[1], lv.gap[0] + 0.12, prog * 0.6)) + relax;
-        let xg = final ? prev + sub.sign() * sub.range(0.35, 0.8) : pickGolden(c, gap);
+        let xg = pickGolden(c, gap);
         let pattern: Pattern = final ? 'muro' : sub.weighted(lv.weights);
         if (pattern === last && sub.chance(0.6)) pattern = sub.weighted(lv.weights);
         if (attempt > 24) pattern = 'singolo';
@@ -662,6 +710,13 @@ export function generateCourse(seed: number): Course {
         const wave: WaveDef = {
           id: waveId, level: lv.id, pattern, sc, sAct: sAtNominalTime(t - HORIZON), T: HORIZON, v, golden: xg, gap, tourists,
         };
+        const nuovi = strettoie(wave), prima = waves.slice(-2);
+        if (varchi.some((q) => liberoDietro(q, [wave]) < STRETTOIA.dietro) || nuovi.some((q) => liberoDietro(q, [...prima, wave]) < STRETTOIA.dietro)) continue;
+        const d = nuovi[nuovi.length - 1];
+        // solo dietro all'ultima fila dell'ondata: in mezzo a due file sarebbe un tappo, non un difensore
+        if (lv.difesa && d && attempt < 24 && d.t > nominalTimeAt(waveEnd(wave)) - 0.14 && sAtNominalTime(d.t + DIFESA[1]) < COURSE_LEN - 2 && sub.chance(lv.difesa)) {
+          tourists.push(mk(c, 'calciante', d.x + sub.range(-0.1, 0.1), { sc: sAtNominalTime(d.t + sub.range(...DIFESA)), w: 0.4, difensore: true }));
+        }
         waves.push(wave);
         // riparte da poco prima dell'ondata: le code delle ondate vicine possono sovrapporsi
         const k0 = Math.max(1, Math.floor(nominalTimeAt(waveStart(wave) - 1.4) / PATH_DT));
@@ -670,6 +725,7 @@ export function generateCourse(seed: number): Course {
         if (propagate(k0, k1)) {
           done = k1;
           placed = true;
+          varchi = [...varchi, ...nuovi].slice(-3);
           last = pattern;
           prev = xg;
           if (pattern === 'slalom') {
@@ -693,8 +749,13 @@ export function generateCourse(seed: number): Course {
         prevT = end;
       }
       prevT = placed ? end : prevT;
-      const beat = final ? rng.range(0.52, 0.62) : lerp(lv.beat[0], lv.beat[1], prog) * rng.range(0.88, 1.12);
+      // girato attorno al calciante, la fila dopo è già lì
+      const difeso = placed && waves[waves.length - 1].tourists.some((q) => q.difensore);
+      const beat = lerp(lv.beat[0], lv.beat[1], prog) * rng.range(0.88, 1.12) * (difeso ? 0.68 : 1);
       t = Math.max(t, end) + beat;
+      // dopo una strettoia la fila seguente lascia il tempo di vederla
+      const v0 = varchi[varchi.length - 1];
+      if (v0) t = Math.max(t, v0.t + STRETTOIA.dietro + 0.1);
     }
   }
   if (done < steps - 1) propagate(done + 1, steps - 1);

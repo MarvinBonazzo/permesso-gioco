@@ -6,7 +6,7 @@ import { apri, expect, test } from './base';
  * Prova di geometria: ogni vertice del corpo legato al bacino (più l'attaccatura delle gambe) sta dentro il rettangolo del mosaico.
  * Prova sui pixel: dentro il rettangolo ci sono solo i colori del mosaico. In più, un foglio di provini da guardare.
  */
-const POSTI = [60, 200, 350, 480, 585];
+const POSTI = [60, 200, 350, 480, 570];
 
 test('il mosaico copre sempre', async ({ page }, info) => {
   await apri(page, 'q=media');
@@ -27,7 +27,7 @@ test('il mosaico copre sempre', async ({ page }, info) => {
     const fuori: string[] = [], macchie: string[] = [];
     let fotogrammi = 0, angoli = 0, pixel = 0, margine = 1;
     const V = g.v.constructor, W = innerWidth, H = innerHeight;
-    const colori = [[0.73, 0.46, 0.32], [0.59, 0.35, 0.24], [0.84, 0.58, 0.44], [0.44, 0.25, 0.17]];
+    const colori: number[][] = view.censor.colori;
 
     const controlla = (cam: any, chi: string): { x0: number; x1: number; y0: number; y1: number } => {
       cam.updateMatrixWorld(true);

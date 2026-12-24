@@ -3,13 +3,21 @@
 **Leggere questo per primo se la sessione riparte.** Le scelte fatte sono in `DECISIONI.md`.
 
 ## Fase attuale
-Gioco finito e pubblicato: https://marvinbonazzo.github.io/permesso-gioco/ . Ogni `git push` su `main` lo ricostruisce e lo aggiorna.
+Il gioco è online: https://marvinbonazzo.github.io/permesso-gioco/ . Ogni `git push` su `main` lo prova, lo ricostruisce e lo aggiorna.
+Lavoro in corso, un pezzo alla volta, pubblicando ogni pezzo finito:
+
+1. [x] Gioco alleggerito per il telefono, protagonista nuovo (Gosto: uomo qualunque, giubbotto rosso e sciarpa viola), calciante dietro ai varchi, più difficile.
+2. [ ] Nuove mosse dei turisti (finta, retromarcia per la foto, zig-zag, giravolta con lo zaino...).
+3. [ ] Percorso nuovo: piazzale degli Uffizi e piazza della Signoria.
+4. [ ] Percorso nuovo: sopra Ponte Vecchio fino in Oltrarno.
+5. [ ] Livelli sempre più difficili, ma sempre con un passaggio.
+6. [ ] Personaggi nuovi e leggeri (bozza non compilabile in `.cache/aspetti-bozza.ts`).
+7. [ ] Classifica pubblica col nome legato al telefono.
 
 ## Finito
 - Sei livelli in due luoghi: via dei Servi (1-3) e Lungarno davanti agli Uffizi, verso est (4-5) e verso Ponte Vecchio (6).
 - Sconfitta con censura, vittoria al banchino, allenamento, pausa, crediti, immagine da condividere, audio sintetizzato.
 - `GIOCA.bat` con codice QR, pubblicazione automatica in `.github/workflows/pubblica.yml`.
-- Ultimo giro di prove sulla versione finale: `vitest` 8 su 8; Playwright 26 passate e 6 saltate di proposito, su Chromium e WebKit, formato PC e telefono.
 
 ## Non verificato
 - Prestazioni e audio su un telefono vero (Pixel 9a, iPhone 12 Pro).
@@ -27,4 +35,6 @@ npx vite build && npx playwright test
 SITO=https://marvinbonazzo.github.io/permesso-gioco/ npx playwright test partita sconfitta   # le stesse prove sul sito pubblico
 node scripts/foto.mjs shots/prova titolo,s60,s350,s520,perso3@350,vinto3 pc,tel
 python scripts/crediti.py      # riscrive CREDITS.md dalle fonti
+node scripts/sfilata.mjs <scaletta.mjs> shots/prova   # personaggi in passerella, da guardare
+npx rolldown scripts/triangoli.ts --file .cache/triangoli.mjs --platform node --format esm && node .cache/triangoli.mjs
 ```

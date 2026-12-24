@@ -6,7 +6,7 @@ import { ICONS, PAUSE, RITRATTO, SOUND_OFF, SOUND_ON } from './icons';
 import CREDITS from '../../CREDITS.md?raw';
 
 const COLORS: Record<Garment, string> = {
-  alloro: '#4faa33', veste: '#e0202b', camicia: '#f6efdd', scarpe: '#8d84a6', calzamaglia: '#8b3fd1', mutande: '#ffffff',
+  sciarpa: '#a44cff', giacca: '#e0202b', camicia: '#8fc6f6', scarpe: '#ffffff', pantaloni: '#3f70c4', mutande: '#ffffff',
 };
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, html = '', parent?: Element): HTMLElementTagNameMap[K] {
@@ -140,6 +140,15 @@ export class Ui {
     this.btn(c, TESTI.indietro, 'bottone due', () => this.on.home?.(), 'indietro');
   }
 
+  /** Dietro la schermata di caricamento si disegna una volta quello che comparirà in corsa, così poi è già pronto. */
+  prova(si: boolean): void {
+    this.root.classList.toggle('prova', si);
+    if (!si) return;
+    const l = TESTI.livelli[0];
+    this.card.innerHTML = `<div class="grido">${l.titolo}</div><p>${l.cosa}</p>`;
+    this.plate.textContent = l.luogo;
+    this.bubble.querySelector('p')!.textContent = TESTI.corsa[0];
+  }
   show(name: string | null): void {
     for (const [k, s] of this.screens) s.classList.toggle('on', k === name);
     this.hud.classList.toggle('on', name === null || name === 'lost');

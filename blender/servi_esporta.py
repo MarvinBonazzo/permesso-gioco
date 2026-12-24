@@ -21,7 +21,18 @@ for k in GEO['nomi']:
     a, b, n, t, l = (GEO[f'{k}_{c}'] for c in 'abntl'); u0, u1 = FAC[k]['u']; h = FAC[k]['h']; pos = a.copy(); pos[:, 0] -= u0
     mm['f_' + k] = dict(pos=pos, nor=n, uv=np.clip(np.stack([(b[:, 0] - u0) / (u1 - u0), 1 - b[:, 1] / h], 1), 0, 1), uv1=np.clip(np.stack([(l[:, 0] - u0) / (u1 - u0), l[:, 1] / h], 1), .002, .998), tri=t)
 mm['strada'] = dict(pos=M['strada_p'], uv=M['strada_u'] * [1, -1], uv1=M['strada_l'], tri=M['strada_t'])
-kc = np.load(COT + '/servi_kit.npy'); mm['kit'] = dict(pos=M['kit_p'], nor=M['kit_n'], uv=M['kit_u'] * [1, -1] + [0, 1], col=np.sqrt(np.clip(kc / SC, 0, 1)), tri=M['kit_t'])
+kc = np.load(COT + '/servi_kit.npy'); kp, kn, ku, kt = (M['kit_' + c] for c in 'pnut')
+# alle due traverse il fianco dei palazzi arriva fino a terra: si vede quando la camera si gira indietro (sconfitta). Sta sempre in ombra
+x0, y0, x1, y1 = json.load(open(TEX + '/kit.json'))['fianco']; kc = kc.copy(); ap, au, ac, at = [], [], [], []
+for z in (-84., -176.):
+    for i in np.where((np.abs(kp[:, 2] - z) < .02) & (np.abs(kp[:, 0]) > 4.7) & (np.abs(kp[:, 0]) < 13.8) & (kp[:, 1] > 7.9) & (ku[:, 0] < .5) & (ku[:, 0] > .25))[0]: kc[i] = np.array([.52, .6, .74]) * (.8 if abs(kp[i, 0]) < 5 else 1.05)
+    for s in (-1, 1):
+        for a, b, la, lb in ((4.75, 13.75, .8, 1.05), (13.75, 24., 1.05, 1.1)):
+            for ya, yb, va, vb, k in ((0, 4, 1, .5, .62), (4, 8, .5, 0, .85)) if a < 5 else ((0, 8, 1, 0, .7), (8, 14.5, 0, 1, 1)):
+                n = len(kp) + len(ap); ap += [(s * a, ya, z), (s * b, ya, z), (s * b, yb, z), (s * a, yb, z)]; au += [(x0 + (x1 - x0) * u, y0 + (y1 - y0) * v) for u, v in ((0, va), (1, va), (1, vb), (0, vb))]
+                ac += [np.array([.52, .6, .74]) * l * (k if y == ya else min(1, k + .2)) for l, y in ((la, ya), (lb, ya), (lb, yb), (la, yb))]; at += [(n, n + 2, n + 1), (n, n + 3, n + 2)] if s > 0 else [(n, n + 1, n + 2), (n, n + 2, n + 3)]
+kp, ku, kc, kt = (np.concatenate([a, np.array(b, a.dtype)]) for a, b in ((kp, ap), (ku, au), (kc, ac), (kt, at))); kn = np.concatenate([kn, np.tile(np.array([[0, 0, -1]], kn.dtype), (len(ap), 1))])
+mm['kit'] = dict(pos=kp, nor=kn, uv=ku * [1, -1] + [0, 1], col=np.sqrt(np.clip(kc / SC, 0, 1)), tri=kt)
 du = json.load(open(TEX + '/duomo.json'))
 from triangola import ritaglio
 for k, r in du.items(): p, uv, t = ritaglio(np.array(r['p']), np.array(r['uv'])); mm['d_' + k] = dict(pos=np.concatenate([p, np.zeros((len(p), 1))], 1), uv=uv * [1, -1] + [0, 1], tri=t)

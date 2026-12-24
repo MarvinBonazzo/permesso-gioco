@@ -32,7 +32,8 @@ test('tastiera e mouse', async ({ page, isMobile, hasTouch }) => {
   for (const k of ['Space', 'w', 'ArrowUp']) await page.keyboard.press(k);
   await page.waitForTimeout(200);
   const dopo = await passo(page);
-  expect(dopo.v).toBeCloseTo(prima.v, 2);
+  // il passo cresce piano da solo lungo il livello: uno scatto si vedrebbe
+  expect(Math.abs(dopo.v - prima.v)).toBeLessThan(0.15);
   expect(dopo.x).toBeCloseTo(prima.x, 2);
   await page.keyboard.press('ArrowDown');
   await page.waitForFunction(() => window.permesso.sim.brake > 0, null, { timeout: 400 });
@@ -91,7 +92,8 @@ test('un dito solo', async ({ page, hasTouch, browserName }) => {
   await striscio(-1);
   await page.waitForTimeout(150);
   const dopo = await passo(page);
-  expect(dopo.v).toBeCloseTo(prima.v, 2);
+  // il passo cresce piano da solo lungo il livello: uno scatto si vedrebbe
+  expect(Math.abs(dopo.v - prima.v)).toBeLessThan(0.15);
   expect(dopo.x).toBeCloseTo(prima.x, 2);
   await striscio(1);
   await page.waitForFunction(() => window.permesso.sim.brake > 0, null, { timeout: 500 });

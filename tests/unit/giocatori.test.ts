@@ -1,6 +1,6 @@
 /**
  * I giocatori finti, su semi mai usati per la messa a punto. All'inizio il bravo doveva vincere una volta su
- * dieci: a giocarlo davvero era troppo facile, quindi adesso il bersaglio è due o tre volte su cento.
+ * dieci: a giocarlo davvero era troppo facile, e lo era ancora a tre su cento. Adesso è una o due su cento.
  */
 import { availableParallelism } from 'node:os';
 import { mkdtempSync, rmSync, mkdirSync } from 'node:fs';
@@ -46,8 +46,8 @@ describe('giocatori finti', () => {
     expect(r.filter((x) => !x.won)).toEqual([]);
     expect(r.reduce((a, x) => a + x.hits, 0)).toBe(0);
     const t = r.reduce((a, x) => a + x.time, 0) / r.length;
-    expect(t).toBeGreaterThan(90);
-    expect(t).toBeLessThan(120);
+    expect(t).toBeGreaterThan(80);
+    expect(t).toBeLessThan(110);
   }, 240000);
 
   it('il medio (280 ms) arriva di solito al livello 3 o 4', async () => {
@@ -57,7 +57,7 @@ describe('giocatori finti', () => {
     const w = r.filter((x) => x.won).length;
     process.stdout.write(`medio: fine partita per livello ${lv.join(' ')}, vittorie ${w} su ${r.length}\n`);
     expect((lv[2] + lv[3]) / r.length).toBeGreaterThan(0.55);
-    expect((lv[0] + lv[1]) / r.length).toBeLessThan(0.2);
+    expect((lv[0] + lv[1]) / r.length).toBeLessThan(0.25);
     expect(w / r.length).toBeLessThan(0.03);
   }, 240000);
 
@@ -65,15 +65,15 @@ describe('giocatori finti', () => {
     const r = await torneo('bravo', 400);
     const w = r.filter((x) => x.won).length / r.length;
     process.stdout.write(`bravo: vittorie ${(w * 100).toFixed(1)}% su ${r.length}\n`);
-    expect(w).toBeGreaterThan(0.008);
-    expect(w).toBeLessThan(0.07);
+    expect(w).toBeGreaterThan(0.002);
+    expect(w).toBeLessThan(0.045);
   }, 240000);
 
   it('sul telefono lo stesso giocatore se la cava meglio, ma non è una passeggiata', async () => {
     const r = await torneo('bravo', 200, true);
     const w = r.filter((x) => x.won).length / r.length;
     process.stdout.write(`bravo sul telefono: vittorie ${(w * 100).toFixed(1)}% su ${r.length}\n`);
-    expect(w).toBeGreaterThan(0.1);
-    expect(w).toBeLessThan(0.38);
+    expect(w).toBeGreaterThan(0.02);
+    expect(w).toBeLessThan(0.25);
   }, 240000);
 });

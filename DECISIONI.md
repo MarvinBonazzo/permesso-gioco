@@ -7,20 +7,26 @@ Scelte fatte senza chiedere, con il motivo in una riga.
 - **Personaggi buffi confermati, Firenze il più realistica possibile**: tempo e peso dei file vanno alla città.
 
 - **Via lo scatto e la mossa "di fianco"**: chiesto dall'utente dopo averci giocato. Restano lo spostamento laterale e il freno.
-- **Nessuna fila è mai una parete**: da 1,5 s prima dell'incontro ogni fila mostra un passaggio di almeno 0,9 m; il "muro" dell'ultimo livello ha una porta ferma di 1,1-1,4 m. L'utente aveva trovato 5 persone in riga impossibili da passare: il varco c'era, ma largo 75-80 cm e a volte aperto solo mezzo secondo prima.
+- **Nessuna fila è mai una parete**: da 1,3 s prima dell'incontro ogni fila mostra un passaggio di almeno 0,8 m; il "muro" ha una porta di 0,9-1 m. L'utente aveva trovato 5 persone in riga impossibili da superare.
+- **Il protagonista è Gosto, un uomo qualunque**: pelle chiara, capelli castani corti, corporatura normale, come chiesto dall'utente. I vestiti li ho scelti io: sciarpa viola, giubbotto rosso, camicia azzurra, scarpe da ginnastica bianche, jeans, mutande coi cuori. Rosso e viola accesi insieme non li porta nessun turista: si ritrova con la coda dell'occhio.
+- **Dietro a un varco unico può esserci solo un calciante** (calcio in costume, dal livello 4): l'utente lo voleva, ma visibile. Braccia al cielo sopra la folla, cerchio a terra da 7 s prima, e da un lato almeno si passa sempre larghi. Nessun altro può nascondersi lì dietro.
+- **Difficoltà molto alta**: l'utente l'ha chiesta due volte. Il giocatore finto bravo vince circa 2 volte su 100 (non più 1 su 10), quello perfetto sempre e senza urti.
+- **Aiuti solo sul telefono**: dito più sensibile, visuale più alta, tempo più lento del 12% e segni a terra un po' più lunghi; su PC nessun aiuto.
 
 ## Gioco
 - **Arrivo al banchino sulla terrazza degli Uffizi, con Ponte Vecchio davanti**: con due soli luoghi non si attraversa il ponte, ma lo si vede per tutto il livello finale.
 - **Il dietrofront ("Gl'è di là, grullo!")**: serve a guardare il Lungarno da tutte e due le parti e fa ridere.
 - **Un voltone buio fra i due luoghi**: nasconde il cambio di scena senza interrompere la corsa e dà il tempo di caricare il secondo posto.
-- **Onestà garantita**: ogni ondata è verificata facendo passare un giocatore largo quanto il varco minimo (1,0 m, poi 0,85 m) a velocità comoda (2,4 m/s di lato, contro i 4,8 massimi). Se non passa, l'ondata si rifà.
+- **Onestà garantita**: ogni ondata è verificata facendo passare un giocatore largo quanto il varco minimo (1,0 m, poi 0,8 m) a velocità comoda (2,8 m/s di lato, contro i 4,8 massimi). Se non passa, l'ondata si rifà.
 - **Lunghezze dei livelli**: 80, 92, 106, 102, 80 e 140 m, regolate con i giocatori finti.
 
 ## Grafica
 - **Cupola e Ponte Vecchio un po' più vicini del vero**: devono restare riconoscibili anche nello schermo stretto di un telefono in verticale.
 - **Animazioni scritte a mano nel codice** invece della libreria Quaternius (facoltativa): con teste enormi e gambe corte quelle realistiche non stanno bene addosso.
 - **Ombre dei personaggi proiettate a terra** (geometria schiacciata, una passata): nette come al sole vero e molto più leggere di una shadow map sul telefono.
-- **Turisti disegnati con istanze**: una chiamata per tipo, ossa in una texture.
+- **Turisti disegnati con istanze**: una chiamata per tipo, ossa in una texture. Quelli lontani e tutte le ombre stanno in una sagoma comune da 500 triangoli: una chiamata sola.
+- **Tutto ciò che si vedrà in corsa si prepara durante il caricamento** (prova generale dietro alla schermata iniziale): gli scatti sul telefono nascevano da colori e immagini preparati mentre si correva.
+- **Sul telefono al massimo 60 fotogrammi e qualità che scende da sola**, ricordata per la volta dopo: un'amica dell'utente giocava a scatti.
 
 - **Facciate, Cupola e Ponte Vecchio ricavati da fotografie vere** (Wikimedia Commons, licenze libere), raddrizzate e stese su rilievi modellati: è la strada più corta verso una Firenze credibile. Le insegne vere sono sostituite da insegne inventate.
 - **Blender calcola solo la luce**: colore della foto per luce precalcolata, così il telefono fa una sola moltiplicazione.

@@ -36,7 +36,8 @@ async function atlante(): Promise<THREE.CanvasTexture> {
   const c = document.createElement('canvas');
   c.width = AW;
   c.height = AH;
-  const g = c.getContext('2d')!;
+  // tela disegnata dal processore: crearne una sulla scheda video mentre si corre ferma tutto
+  const g = c.getContext('2d', { willReadFrequently: true })!;
   g.fillStyle = '#fff';
   g.fillRect(0, 0, AW, AH);
   g.textAlign = 'center';
@@ -83,7 +84,7 @@ async function atlante(): Promise<THREE.CanvasTexture> {
   g.restore();
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 8;
+  t.anisotropy = matchMedia('(pointer: coarse)').matches ? 2 : 8;
   return t;
 }
 const uv = (x: number, y: number): [number, number] => [x / AW, 1 - y / AH];
@@ -236,47 +237,50 @@ export interface Transenne {
   folla(x: number, k: number): void;
 }
 
+type Vista = { value: THREE.Vector2 };
+export const matTransenne = (map: THREE.Texture, uFolla: Vista): THREE.ShaderMaterial => new THREE.ShaderMaterial({
+  uniforms: { ...COMUNI, map: { value: map }, uFolla },
+  side: THREE.DoubleSide,
+  vertexShader: /* glsl */ `
+    attribute vec3 color; varying vec3 vW; varying vec2 vUv; varying vec3 vL;
+    ${CADE}
+    void main(){
+      vec4 w = modelMatrix * vec4(cade(position), 1.0); vW = w.xyz; vUv = uv; vL = color;
+      // le sbarre lontane sarebbero più sottili di un pixel: sfarfallano e basta
+      gl_Position = aPerno.z > 0.5 && distance(cameraPosition, w.xyz) > 46.0 ? vec4(0.0, 0.0, 2.0, 1.0) : projectionMatrix * viewMatrix * w;
+    }`,
+  fragmentShader: /* glsl */ `
+    uniform sampler2D map; uniform vec3 uFog; uniform float uFogK; varying vec3 vW; varying vec2 vUv; varying vec3 vL;
+    void main(){
+      vec3 c = texture2D(map, vUv).rgb * vL;
+      c = mix(c, uFog, 1.0 - exp(-max(distance(cameraPosition, vW) - 14.0, 0.0) * uFogK));
+      gl_FragColor = vec4(c, 1.0);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }`,
+});
+export const matOmbraTransenne = (uFolla: Vista, uS: Vista): THREE.ShaderMaterial => new THREE.ShaderMaterial({
+  uniforms: { uFolla, uS },
+  vertexShader: /* glsl */ `
+    uniform vec2 uS;
+    ${CADE}
+    void main(){
+      vec3 P = cade(position);
+      vec4 w = modelMatrix * vec4(P.x - uS.x * P.y, 0.012, P.z - uS.y * P.y, 1.0);
+      gl_Position = aPerno.z > 0.5 && distance(cameraPosition, w.xyz) > 34.0 ? vec4(0.0, 0.0, 2.0, 1.0) : projectionMatrix * viewMatrix * w;
+    }`,
+  fragmentShader: /* glsl */ `void main(){ gl_FragColor = vec4(0.05, 0.05, 0.12, 0.46); }`,
+  transparent: true, depthWrite: false, side: THREE.DoubleSide,
+  polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+  // come le ombre delle persone: ogni pixel si scurisce una volta sola
+  stencilWrite: true, stencilFunc: THREE.NotEqualStencilFunc, stencilRef: 1,
+  stencilFail: THREE.KeepStencilOp, stencilZFail: THREE.KeepStencilOp, stencilZPass: THREE.ReplaceStencilOp,
+});
+
 export async function creaTransenne(luce: LightRig, sole: (x: number, z: number) => number): Promise<Transenne> {
   const S = luce.sunDir.clone().normalize();
   const uFolla = { value: new THREE.Vector2() };
-  const mat = new THREE.ShaderMaterial({
-    uniforms: { ...COMUNI, map: { value: await atlante() }, uFolla },
-    side: THREE.DoubleSide,
-    vertexShader: /* glsl */ `
-      attribute vec3 color; varying vec3 vW; varying vec2 vUv; varying vec3 vL;
-      ${CADE}
-      void main(){
-        vec4 w = modelMatrix * vec4(cade(position), 1.0); vW = w.xyz; vUv = uv; vL = color;
-        // le sbarre lontane sarebbero più sottili di un pixel: sfarfallano e basta
-        gl_Position = aPerno.z > 0.5 && distance(cameraPosition, w.xyz) > 46.0 ? vec4(0.0, 0.0, 2.0, 1.0) : projectionMatrix * viewMatrix * w;
-      }`,
-    fragmentShader: /* glsl */ `
-      uniform sampler2D map; uniform vec3 uFog; uniform float uFogK; varying vec3 vW; varying vec2 vUv; varying vec3 vL;
-      void main(){
-        vec3 c = texture2D(map, vUv).rgb * vL;
-        c = mix(c, uFog, 1.0 - exp(-max(distance(cameraPosition, vW) - 14.0, 0.0) * uFogK));
-        gl_FragColor = vec4(c, 1.0);
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
-      }`,
-  });
-  const ombra = new THREE.ShaderMaterial({
-    uniforms: { uFolla, uS: { value: new THREE.Vector2(S.x / S.y, S.z / S.y) } },
-    vertexShader: /* glsl */ `
-      uniform vec2 uS;
-      ${CADE}
-      void main(){
-        vec3 P = cade(position);
-        vec4 w = modelMatrix * vec4(P.x - uS.x * P.y, 0.012, P.z - uS.y * P.y, 1.0);
-        gl_Position = aPerno.z > 0.5 && distance(cameraPosition, w.xyz) > 34.0 ? vec4(0.0, 0.0, 2.0, 1.0) : projectionMatrix * viewMatrix * w;
-      }`,
-    fragmentShader: /* glsl */ `void main(){ gl_FragColor = vec4(0.05, 0.05, 0.12, 0.46); }`,
-    transparent: true, depthWrite: false, side: THREE.DoubleSide,
-    polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
-    // come le ombre delle persone: ogni pixel si scurisce una volta sola
-    stencilWrite: true, stencilFunc: THREE.NotEqualStencilFunc, stencilRef: 1,
-    stencilFail: THREE.KeepStencilOp, stencilZFail: THREE.KeepStencilOp, stencilZPass: THREE.ReplaceStencilOp,
-  });
+  const mat = matTransenne(await atlante(), uFolla), ombra = matOmbraTransenne(uFolla, { value: new THREE.Vector2(S.x / S.y, S.z / S.y) });
 
   const group = new THREE.Group();
   const monta = (fai: (f: Fila) => void): THREE.Group => {

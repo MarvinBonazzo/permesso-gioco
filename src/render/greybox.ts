@@ -3,52 +3,59 @@ import * as THREE from 'three';
 import { B, defaultRest, type Rest } from './rig';
 import { SLOT as S } from './charMaterial';
 import { PrimBuilder } from './prim';
-import type { Kind } from '../game/course';
+import { KINDS, type Kind } from '../game/course';
 
 export interface CharAsset {
   geo: THREE.BufferGeometry;
-  /** versione leggera, per chi è lontano e per le ombre */
+  /** versione leggera, per chi è lontano */
   lontano?: THREE.BufferGeometry;
   rest: Rest;
 }
 
-export function face(p: PrimBuilder, nose: number): void {
-  p.ball(B.head, S.skin, [0, 1.43, 0.01], [0.215, 0.235, 0.21], 20);
+/** `fine`: sotto a 0.4 resta solo la sagoma, per chi è lontanissimo e per le ombre. */
+const SAGOMA = 0.4;
+
+export function face(p: PrimBuilder, nose: number, k = 1): void {
+  p.ball(B.head, S.skin, [0, 1.43, 0.01], [0.215, 0.235, 0.21], 18);
+  if (k < SAGOMA) return;
   p.tube(B.head, S.skin, [0, 1.12, 0], [0, 1.26, 0.008], 0.085, 0.08);
-  if (nose) p.ball(B.head, S.blush, [0, 1.4, 0.23], [nose, nose * 1.15, nose * 1.2]);
-  p.ball(B.head, S.skin, [0.21, 1.42, 0], [0.04, 0.06, 0.035]).ball(B.head, S.skin, [-0.21, 1.42, 0], [0.04, 0.06, 0.035]);
+  if (nose) p.ball(B.head, S.blush, [0, 1.4, 0.23], [nose, nose * 1.15, nose * 1.2], 12);
   for (const x of [-0.08, 0.08]) {
-    p.ball(B.head, S.white, [x, 1.48, 0.165], [0.058, 0.068, 0.045]);
+    p.ball(B.head, S.white, [x, 1.48, 0.165], [0.058, 0.068, 0.045], 11);
     p.ball(B.eyes, S.black, [x * 0.95, 1.48, 0.208], [0.022, 0.028, 0.012], 8);
-    p.box(B.brows, S.hair, [x, 1.565, 0.185], [0.085, 0.02, 0.03], [0, 0, x > 0 ? -0.1 : 0.1]);
   }
-  p.ball(B.mouth, S.mouth, [0, 1.31, 0.195], [0.06, 0.012, 0.02], 10);
+  if (k < 0.6) return;
+  p.ball(B.head, S.skin, [0.21, 1.42, 0], [0.04, 0.06, 0.035], 9).ball(B.head, S.skin, [-0.21, 1.42, 0], [0.04, 0.06, 0.035], 9);
+  for (const x of [-0.08, 0.08]) p.box(B.brows, S.hair, [x, 1.565, 0.185], [0.085, 0.02, 0.03], [0, 0, x > 0 ? -0.1 : 0.1]);
+  p.ball(B.mouth, S.mouth, [0, 1.31, 0.195], [0.06, 0.012, 0.02], 9);
 }
 
 export function legs(p: PrimBuilder, slot: number, shoe: number, long: boolean): void {
   for (const [s, L, K, F] of [[1, B.legL, B.shinL, B.footL], [-1, B.legR, B.shinR, B.footR]] as const) {
     p.tube(L, slot, [s * 0.1, 0.57, 0], [s * 0.105, 0.33, 0], 0.092, 0.078);
     p.tube(K, long ? slot : S.skin, [s * 0.105, 0.33, 0], [s * 0.11, 0.09, 0], long ? 0.076 : 0.058, long ? 0.07 : 0.048);
-    p.ball(F, shoe, [s * 0.115, 0.05, 0.045], [0.062, 0.05, 0.12]);
+    p.ball(F, shoe, [s * 0.115, 0.05, 0.045], [0.062, 0.05, 0.12], 10);
   }
 }
 export function arms(p: PrimBuilder, slot: number, short: boolean): void {
   for (const [s, U, E, H] of [[1, B.armL, B.foreL, B.handL], [-1, B.armR, B.foreR, B.handR]] as const) {
-    p.tube(U, slot, [s * 0.2, 1.1, 0], [s * 0.225, 0.86, 0], 0.062, 0.052);
-    p.tube(E, short ? S.skin : slot, [s * 0.225, 0.86, 0], [s * 0.235, 0.66, 0.01], 0.047, 0.04);
-    p.ball(H, S.skin, [s * 0.235, 0.61, 0.01], [0.045, 0.06, 0.045]);
+    p.tube(U, slot, [s * 0.2, 1.1, 0], [s * 0.225, 0.86, 0], 0.062, 0.052, 9);
+    p.tube(E, short ? S.skin : slot, [s * 0.225, 0.86, 0], [s * 0.235, 0.66, 0.01], 0.047, 0.04, 8);
+    p.ball(H, S.skin, [s * 0.235, 0.61, 0.01], [0.045, 0.06, 0.045], 9);
   }
 }
 
-export function greyTourist(kind: Kind, finezza = 1): CharAsset {
-  const p = new PrimBuilder(finezza);
-  face(p, 0.055);
-  legs(p, S.bottom, S.shoes, kind !== 'calzini' && kind !== 'gelato');
+function corpo(p: PrimBuilder, k: number, corti: boolean): void {
+  face(p, 0.055, k);
+  legs(p, S.bottom, S.shoes, !corti);
   arms(p, S.top, true);
-  p.ball(B.hips, S.bottom, [0, 0.62, 0], [0.17, 0.12, 0.14]);
-  p.ball(B.belly, S.top, [0, 0.8, 0.03], [0.2, 0.2, 0.19]);
-  p.ball(B.chest, S.top, [0, 1.0, 0], [0.21, 0.19, 0.15]);
-  p.ball(B.head, S.hair, [0, 1.55, -0.04], [0.215, 0.16, 0.205]);
+  p.ball(B.hips, S.bottom, [0, 0.62, 0], [0.17, 0.12, 0.14], 13);
+  p.ball(B.belly, S.top, [0, 0.8, 0.03], [0.2, 0.2, 0.19], 15);
+  p.ball(B.chest, S.top, [0, 1.0, 0], [0.21, 0.19, 0.15], 14);
+  p.ball(B.head, S.hair, [0, 1.55, -0.04], [0.215, 0.16, 0.205], 15);
+}
+/** Quello che distingue ogni tipo: cappelli, borse, mappe... */
+function accessori(p: PrimBuilder, kind: Kind): void {
   switch (kind) {
     case 'cappellone':
       p.cyl(B.hat, S.hat, [0, 1.6, 0], 0.44, 0.42, 0.03, 24).ball(B.hat, S.hat, [0, 1.62, 0], [0.22, 0.17, 0.22]);
@@ -78,10 +85,37 @@ export function greyTourist(kind: Kind, finezza = 1): CharAsset {
       p.cyl(B.shinL, S.white, [0.108, 0.17, 0], 0.056, 0.06, 0.14).cyl(B.shinR, S.white, [-0.108, 0.17, 0], 0.056, 0.06, 0.14);
       p.box(B.belly, S.accA, [0, 0.72, 0.2], [0.24, 0.11, 0.09]);
       break;
+    case 'calciante':
+      // il calcio in costume: calzoni a sbuffo a spicchi, fusciacca e fascia in fronte
+      for (const [s, L] of [[1, B.legL], [-1, B.legR]] as const) {
+        p.ball(L, S.accA, [s * 0.118, 0.46, 0], [0.15, 0.17, 0.16], 13);
+        for (let i = 0; i < 4; i++) p.guscio(L, S.white, [s * 0.118, 0.46, 0], [0.1585, 0.1785, 0.1685], i * 1.571, i * 1.571 + 0.62, 0.3, 2.85, 7);
+      }
+      p.ball(B.hips, S.accA, [0, 0.64, 0], [0.215, 0.1, 0.18], 13).anello(B.belly, S.white, [0, 0.71, 0.01], 0.19, 0.03, [1, 1, 0.92], 14);
+      p.anello(B.head, S.accA, [0, 1.53, 0], 0.2, 0.028, [1.06, 1, 1.04], 16);
+      break;
     default:
       break;
   }
+}
+
+export function greyTourist(kind: Kind, finezza = 1): CharAsset {
+  const p = new PrimBuilder(finezza);
+  corpo(p, finezza, kind === 'calzini' || kind === 'gelato');
+  accessori(p, kind);
   return { geo: p.build(), rest: defaultRest() };
+}
+/** Un corpo da poche centinaia di triangoli con gli accessori di tutti: ognuno mostra solo il suo (vedi `solo`). */
+export function sagomaComune(): THREE.BufferGeometry {
+  const p = new PrimBuilder(0.34);
+  corpo(p, 0.34, false);
+  KINDS.forEach((k, i) => {
+    // troppo piccoli per vedersi, o già riconoscibili dalle braccia alzate
+    if (k === 'gelato' || k === 'telefono' || k === 'calzini' || k === 'calciante') return;
+    p.solo(i + 1);
+    accessori(p, k);
+  });
+  return p.solo(0).build();
 }
 
 /** Il lampredottaio: grembiule, bustina di carta e forchettone. */

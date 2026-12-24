@@ -70,10 +70,10 @@ const cam = new THREE.PerspectiveCamera(30, 1, 0.1, 200);
     if (eroe) {
       di('eroe', cast.hero.body).push(row, 1);
       const via = GARMENTS.length - vestiti;
-      GARMENTS.forEach((g, k) => { if (k >= via && !(g === 'mutande' && vestiti >= 2) && !(g === 'camicia' && vestiti >= 5)) di('eroe-' + g, cast.hero.parts[g]).push(row, 1); });
+      GARMENTS.forEach((g, k) => { if (k >= via && !(g === 'mutande' && vestiti >= 2)) di('eroe-' + g, cast.hero.parts[g]).push(row, 1); });
       if (vestiti < 4) di('eroe-peli', cast.hero.peli).push(row, 1);
     } else if (oste) di('oste', cast.oste.geo).push(row, 1);
-    else di(f.chi, cast.tourists[f.chi as Kind].geo, cast.tourists[f.chi as Kind].lontano).push(row, 1, 0, 0, f.lontano);
+    else di(f.chi, cast.tourists[f.chi as Kind].geo, cast.tourists[f.chi as Kind].lontano).push(row, 1, 0, 0, f.lontano ? 1 : 0);
   });
   for (const m of mesh.values()) m.end(q.ombra !== false);
   mats.setLight({ sunDir: new THREE.Vector3(0.42, 0.75, 0.62), sunColor: new THREE.Color(3.5, 3.0, 2.35), sky: new THREE.Color(0.75, 0.84, 1.0), ground: new THREE.Color(0.6, 0.53, 0.44) });

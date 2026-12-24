@@ -26,20 +26,20 @@ export const TESTI = {
     { luogo: 'Via de’ Servi', titolo: 'Occhio a’ turisti!', cosa: 'I’ segno in terra dice dove vanno' },
     { luogo: 'Via de’ Servi', titolo: 'Si fermano di botto!', cosa: 'Guardan la Cupola. E i trolley…' },
     { luogo: 'Via de’ Servi', titolo: 'Bastoni e fidanzati!', cosa: 'Spazzano di lato, si lasciano, si ripigliano' },
-    { luogo: 'Lungarno degli Uffizi', titolo: 'Le comitive!', cosa: 'I’ varco si move: seguilo' },
+    { luogo: 'Lungarno degli Uffizi', titolo: 'Comitive e calcianti!', cosa: 'I’ varco si move, e dietro c’è chi para' },
     { luogo: 'Lungarno degli Uffizi', titolo: 'Basta segni!', cosa: 'Guarda gli occhi, le spalle e i piedi' },
     { luogo: 'Verso Ponte Vecchio', titolo: 'Gl’è di là, grullo!', cosa: 'Tutto insieme: cerca la porta!' },
   ],
 
   /** il nome accanto alle battute */
-  nome: 'Dante',
+  nome: 'Gosto',
   /** battute del protagonista quando lo urtano, per numero di vestiti persi (1..5) */
   urti: [
-    ['L’alloro! Icché tu fai, l’arrosto?!', 'Oh, son poeta, no insalata!', 'Permesso, eh!', 'Oh icché tu fai?!', 'Bada lì! La mi’ corona!'],
-    ['La veste! Settecent’anni che la porto!', 'Oh nini, ridammi i’ rosso!', 'E ora con che ci vo all’Inferno?', 'La veste bona no!', 'E ora mi piglio un malanno!'],
-    ['E la camicia la torna indietro?', 'Un guardate, son pelo tutto!', 'L’è pelo, un l’è un tappeto!', 'Beatrice, chiudi gli occhi!', 'Oh, giù le mani dalla pancia!'],
+    ['La sciarpa! Me l’ha fatta la mi’ nonna!', 'Oh nini, e m’arraffreddo!', 'Permesso, eh!', 'Oh icché tu fai?!', 'Bada lì! La sciarpa!'],
+    ['La giacca! L’era nova!', 'Ridammi la giacca, grullo!', 'La giacca no, c’ho lo scontrino!', 'C’eran le chiavi di casa!', 'E ora mi piglio un malanno!'],
+    ['E la camicia la torna indietro?', 'L’avevo stirata stamani!', 'Un guardate, c’ho du’ peli in croce!', 'Oh, un siam mica a i’ mare!', 'Anche la camicia?! Ma icché vu ci fate?'],
     ['Le scarpe no! Le pietre scottano!', 'Ahi! Ahi! Ahi!', 'Chi mi pesta lo mangio!', 'Scalzo come i’ Davide!', 'Bollono, ’ste pietre!'],
-    ['La calzamaglia! Icché vu guardate?', 'Le mutande l’ha comprate la mi’ mamma!', 'Un ridete, son pulite!', 'Fate conto d’essere a i’ mare!', 'Nonna, chiudi gli occhi!'],
+    ['I pantaloni! Icché vu guardate?', 'Le mutande l’ha comprate la mi’ mamma!', 'Un ridete, son pulite!', 'Fate conto d’essere a i’ mare!', 'Nonna, chiudi gli occhi!'],
   ],
   /** quando recupera un vestito dal filo dei panni */
   panni: ['Questa l’è mia! …Più o meno.', 'Sa di bucato!', 'Poi la riporto, eh!', 'Signora, grazie!', 'La mi sta anche bene!'],
@@ -49,10 +49,10 @@ export const TESTI = {
     'Permesso!', 'Permesso, eh!', 'Fatemi passare!', 'I’ lampredotto si fredda!', 'Scusi! Scusino!',
     'Oh, ma gl’è una strada!', 'Avanti, avanti!', 'Sempre a mezzo, vu siete!', 'Levatevi di ’ostì!', 'Ovvia, su!',
     'Un sono un monumento!', 'La foto dopo!', 'La mappa l’è a rovescio!', 'Icché gli guardano?', 'Dianzi ’un c’era nessuno!',
-    'Nel mezzo del cammin… permesso!', 'Lasciate ogni selfie, voi ch’entrate!', 'Guarda e passa!', 'Fatti non foste a far le foto!', 'Per me si va a i’ lampredotto!',
+    'Fate largo, su!', 'Gambe, aiutatemi!', 'Ho fame, levatevi!', 'Lasciate ogni selfie, voi ch’entrate!', 'Per me si va a i’ lampredotto!', 'Son di Firenze, io: ci abito!', 'Un ho mica tempo da perdere!',
   ],
   freno: ['Bono bono bono!', 'Fermo lì!', 'Piano!'],
-  dietrofront: ['Gl’è di là! La diritta via era smarrita!'],
+  dietrofront: ['Gl’è di là! Oh che grullo!'],
   /** passa davanti al banchino correndo dalla parte sbagliata */
   odorino: ['Che odorino… mah, tiriam via!'],
   pelo: 'Per un pelo!',
@@ -60,18 +60,18 @@ export const TESTI = {
 
   sconfitta: 'T’hanno visto i’ pipino!',
   sconfittaSotto: (m: number): string => `Mancavano ${m} metri a i’ lampredotto`,
-  sconfittaBattute: ['E fa anche fresco…', 'Questa nell’Inferno un ce l’ho messa.', 'Ovvia, un’artra vorta!', 'E caddi come corpo morto… ’gnudo.', 'L’è i’ freddo, eh!', 'Domani son su tutti i telefoni.', 'Un raccontatelo a Beatrice.'],
+  sconfittaBattute: ['E fa anche fresco…', 'Un lo dite alla mi’ mamma.', 'Ovvia, un’artra vorta!', 'Meno male un c’è la mi’ socera.', 'E dianzi avevo pure la sciarpa…', 'L’è i’ freddo, eh!', 'Domani son su tutti i telefoni.', 'E ora chi ci torna a casa?'],
 
   /** al primo morso */
-  vittoria: ['E quindi uscimmo a riveder… i’ lampredotto!', 'Bono! E l’è ancora caldo!', 'Altro che Paradiso!'],
+  vittoria: ['Bono! E l’è ancora caldo!', 'Dammene un artro!', 'Altro che Paradiso!'],
   /** titolo finale secondo i vestiti rimasti: indice = vestiti addosso, 1..6 */
   titoli: [
     '',
     'In mutande ma con dignità',
-    'In calzamaglia e contento',
-    'Petto al vento, pancia piena',
-    'In maniche di camicia',
-    'Quasi un poeta',
+    'Petto nudo ma contento',
+    'Senza camicia, con decoro',
+    'In camicia, da signore',
+    'Quasi elegante',
     'Elegante come un Medici',
   ],
   vestitiRimasti: 'Vestiti addosso',

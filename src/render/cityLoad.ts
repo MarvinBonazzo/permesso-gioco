@@ -13,9 +13,14 @@ export class Magazzino {
   private totale = 0;
   constructor(r: THREE.WebGLRenderer, private avanza: (k: number) => void) {
     this.ktx = new KTX2Loader().detectSupport(r);
-    this.ani = Math.min(8, r.capabilities.getMaxAnisotropy());
+    // sul telefono il filtro del lastricato costa quasi un terzo del disegno, e la differenza non si vede
+    this.ani = Math.min(matchMedia('(pointer: coarse)').matches ? 2 : 8, r.capabilities.getMaxAnisotropy());
   }
   private ani: number;
+  /** Da qui in poi si gioca: le immagini si scompattano una alla volta, per non rubare il processore alla corsa. */
+  conCalma(): void {
+    this.ktx.setWorkerLimit(1);
+  }
   onProgress(f: (k: number) => void): void {
     this.avanza = f;
     this.fatti = this.totale = 0;

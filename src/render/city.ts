@@ -3,7 +3,9 @@ import * as THREE from 'three';
 import type { City } from './cityApi';
 import type { LightRig } from './charMaterial';
 import { frameAt, SWAP_S, type WorldId } from './path';
-import { creaCielo, COMUNI } from './cityMat';
+import { creaCielo, COMUNI, matCotto, matFacciata, matFoto, matKit, matRiva, matTerra } from './cityMat';
+import { matAcqua } from './acqua';
+import { matOmbraTransenne, matTransenne } from './transenne';
 import { Magazzino } from './cityLoad';
 import { creaServi } from './cityServi';
 import { creaLungarno, type Lungarno } from './cityLungarno';
@@ -19,11 +21,60 @@ const GIRO: Record<WorldId, number> = { servi: 0.08, lungarno: 0.36 };
 /** tratto in cui i due luoghi si vedono insieme, attraverso il sottopasso */
 const VEDE_DA = 246, LASCIA = 296, CIELO_NUOVO = 270.5;
 
+/** Servono solo a mandare le forme alla scheda video: con le normali e senza. */
+const SOLO_FORMA = new THREE.MeshBasicMaterial(), SOLO_LISCIA = new THREE.MeshBasicMaterial();
+/** Restano vive: finché ci sono loro, i programmi già compilati si riusano. */
+const PROVINI: THREE.Material[] = [];
+/**
+ * Compila subito, durante il caricamento, i programmi del secondo luogo e quelli dei riflessi, su quadratini finti.
+ * Compilarli mentre si corre, su un telefono, vuol dire fermarsi per mezzo secondo.
+ */
+function provaColori(r: THREE.WebGLRenderer): void {
+  const t = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1), c = new THREE.Color(1, 1, 1), su = new THREE.Vector3(0, 1, 0);
+  t.needsUpdate = true;
+  const forma = new THREE.PlaneGeometry(0.01, 0.01), scena = new THREE.Scene(), cam = new THREE.PerspectiveCamera(60, 1, 0.01, 10);
+  // le forme senza normali vogliono un programma (e un materiale) a parte
+  const liscia = forma.clone().deleteAttribute('normal');
+  const metti = (fa: () => THREE.Material, istanze = false): void => {
+    for (const f of istanze ? [forma] : [forma, liscia]) {
+      const m = fa(), o = istanze ? new THREE.InstancedMesh(f, m, 1) : new THREE.Mesh(f, m);
+      PROVINI.push(m);
+      o.position.z = -1;
+      o.frustumCulled = false;
+      scena.add(o);
+    }
+  };
+  metti(() => matFacciata(t, t, 1, su, [1, 1, 1]), true);
+  for (const f of [() => matTerra(t, t, 1, su), () => matKit(t, 1), () => matKit(t, 1, false), () => matCotto(t, t, 1), () => matFoto(t, c), () => matRiva(t, c), () => creaCielo(t).mesh.material as THREE.Material]) metti(f);
+  const riflesso = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType });
+  const U = Object.fromEntries(['uSpecchio', 'uOnde'].map((k) => [k, { value: t }]));
+  const acqua = (): THREE.Material => matAcqua({ ...COMUNI, ...U, uP: { value: new THREE.Matrix4() }, uCorpo: { value: c }, uSole: { value: su }, uVero: { value: 1 }, uCielo: { value: c } });
+  const prima = r.getRenderTarget();
+  r.setRenderTarget(riflesso);
+  r.render(scena, cam);
+  // le forme del secondo luogo si caricano con questo, a gruppi e da sole
+  for (const m of [SOLO_FORMA, SOLO_LISCIA]) {
+    scena.overrideMaterial = m;
+    for (const o of scena.children as THREE.Mesh[]) o.visible = (m === SOLO_LISCIA) === (o.geometry === liscia);
+    r.render(scena, cam);
+  }
+  scena.overrideMaterial = null;
+  for (const o of scena.children) o.visible = true;
+  const due = { value: new THREE.Vector2() };
+  for (const f of [acqua, () => matTransenne(t, due), () => matOmbraTransenne(due, due)]) metti(f);
+  r.setRenderTarget(prima);
+  r.render(scena, cam);
+  riflesso.dispose();
+  forma.dispose();
+  liscia.dispose();
+}
+
 /**
  * Manda alla scheda video forme, texture e programmi un pezzo alla volta, mentre si gioca nel primo luogo:
  * così all'uscita del sottopasso non c'è nessuno scatto.
  */
-async function riscalda(r: THREE.WebGLRenderer, g: THREE.Object3D): Promise<void> {
+async function riscalda(r: THREE.WebGLRenderer, l: Lungarno): Promise<void> {
+  const g = l.group;
   const pausa = (): Promise<void> => new Promise((ok) => setTimeout(ok, 24));
   const cam = new THREE.PerspectiveCamera(60, 1, 0.1, 10);
   g.visible = true;
@@ -42,8 +93,8 @@ async function riscalda(r: THREE.WebGLRenderer, g: THREE.Object3D): Promise<void
   }
   // le forme si caricano disegnandole in un francobollo che nessuno vede
   const rt = new THREE.WebGLRenderTarget(4, 4), scena = new THREE.Scene();
-  scena.overrideMaterial = new THREE.MeshBasicMaterial();
   for (const p of pezzi) {
+    scena.overrideMaterial = p.geometry.getAttribute('normal') ? SOLO_FORMA : SOLO_LISCIA;
     const taglia = p.frustumCulled;
     p.frustumCulled = false;
     scena.children = [p];
@@ -56,8 +107,9 @@ async function riscalda(r: THREE.WebGLRenderer, g: THREE.Object3D): Promise<void
   }
   scena.children = [];
   rt.dispose();
-  scena.overrideMaterial.dispose();
   await programmi;
+  // un riflesso intero, quando nessuno guarda
+  l.acqua.aggiorna(cam, g);
 }
 
 export async function createCity(r: THREE.WebGLRenderer, progress: (k: number) => void): Promise<City> {
@@ -82,6 +134,8 @@ export async function createCity(r: THREE.WebGLRenderer, progress: (k: number) =
     console.warn('Via dei Servi non si è caricata: uso quella semplice.', e);
     grigi.servi = vuoto('servi');
   }
+  provaColori(r);
+  m.conCalma();
   progress(1);
   // come si attacca il sottopasso del Lungarno a quello di via dei Servi
   const a = frameAt(SWAP_S - 1e-6), b = frameAt(SWAP_S);
@@ -101,7 +155,7 @@ export async function createCity(r: THREE.WebGLRenderer, progress: (k: number) =
       const l = await creaLungarno(m, r, cielo?.map ?? (await m.foto('cielo.webp')), LUCI.lungarno);
       l.group.visible = false;
       group.add(l.group);
-      await riscalda(r, l.group);
+      await riscalda(r, l);
       luoghi.lungarno = l;
     } catch (e) {
       console.warn('Il Lungarno non si è caricato: uso quello semplice.', e);

@@ -1,6 +1,6 @@
 /** Colori e taglie: ogni turista nasce da un tipo più un seme. */
 import { Rng } from '../game/rng';
-import type { Kind } from '../game/course';
+import { KINDS, type Kind } from '../game/course';
 import { SLOT as S, type BoneStore } from './charMaterial';
 
 const SKINS = [0xf2c6a0, 0xe8b48c, 0xf6d3b5, 0xd79b6f, 0xb97a52, 0x8f5a3a, 0xefbf98, 0xc98a60];
@@ -44,6 +44,16 @@ export function dressTourist(store: BoneStore, row: number, kind: Kind, seed: nu
   store.setColor(row, S.accC, r.pick(ACC));
   store.setColor(row, S.accD, r.pick(TOPS2));
   store.setColor(row, S.hat, r.pick([0xf0d9a0, 0xe8c784, 0xf7efe0, 0xd7263d, 0x2e86ab]));
+  // nella sagoma comune ognuno mostra solo il suo accessorio
+  store.setAspetto(row, KINDS.indexOf(kind) + 1);
+  if (kind === 'calciante') {
+    // dei quattro colori del calcio in costume, i due che spiccano sulla pietra e non si confondono col protagonista
+    const q = r.pick([0x0b4fd6, 0x0b8a28]);
+    store.setColor(row, S.accA, q);
+    store.setColor(row, S.top, q);
+    store.setColor(row, S.bottom, skin);
+    return 1.2;
+  }
   return r.range(0.94, 1.1);
 }
 
@@ -71,27 +81,22 @@ export function dressFilo(store: BoneStore, row: number): void {
   store.setColor(row, S.bottom, 0x3aa17e);
 }
 
-/** Pelle ambrata: la stessa del mosaico della censura e del ritratto nell'interfaccia. */
-export const PELLE_EROE = 0x60351f;
+/** Pelle chiara: va d'accordo coi toni del mosaico (`Censor.colori`) e col ritratto nell'interfaccia. */
+export const PELLE_EROE = 0xe6aa84;
 
-/** Dante punk: rosso della veste, verde dell'alloro, calzamaglia viola e bianca, tutto il resto fluo. */
+/** Un uomo qualunque: giubbotto rosso, sciarpa viola, camicia azzurra, jeans e scarpe da ginnastica bianche. */
 export function dressHero(store: BoneStore, row: number): void {
   base(store, row);
   store.setColor(row, S.skin, PELLE_EROE);
-  store.setColor(row, S.blush, 0x582a19);
-  store.setColor(row, S.hair, 0x120c0a);
-  store.setColor(row, S.hat, 0x27130c); // rasatura: capelli corti sulla pelle
-  store.setColor(row, S.lente, 0xff7a1a);
-  store.setColor(row, S.fluo, 0xe6ff00);
-  store.setColor(row, S.cresta, 0x9b2bff);
-  store.setColor(row, S.punte, 0xe6ff00);
-  store.setColor(row, S.panno, 0xd3121b);
-  store.setColor(row, S.top, 0xf1ead8); // lino
-  store.setColor(row, S.top2, 0x2f7a1f); // alloro
-  store.setColor(row, S.bottom, 0x3f1478);
-  store.setColor(row, S.accC, 0xf1ead8);
-  store.setColor(row, S.accB, 0x9c5a06); // oro
+  store.setColor(row, S.blush, 0xe08c6a);
+  store.setColor(row, S.hair, 0x35200f);
+  store.setColor(row, S.sciarpa, 0x9b2bff); // sciarpa
+  store.setColor(row, S.panno, 0xd3121b); // giubbotto
+  store.setColor(row, S.accA, 0x330305); // maglia di polsini, colletto e fondo
+  store.setColor(row, S.accB, 0x4e2a12); // cintura e suole
+  store.setColor(row, S.top, 0x3d86d0); // camicia
+  store.setColor(row, S.bottom, 0x142b58); // jeans
+  store.setColor(row, S.accC, 0x34568c); // risvolti e tasche
   store.setColor(row, S.accD, 0x9c0a10); // cuori
-  store.setColor(row, S.accA, 0x6a2c91);
-  store.setColor(row, S.shoes, 0x17131a);
+  store.setColor(row, S.shoes, 0xf4f4f0);
 }

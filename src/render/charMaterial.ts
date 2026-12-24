@@ -12,8 +12,8 @@ export const PAL = 22;
 export const SLOT = {
   skin: 0, top: 1, top2: 2, bottom: 3, shoes: 4, hair: 5, accA: 6, accB: 7,
   white: 8, black: 9, mouth: 10, metal: 11, blush: 12, hat: 13, accC: 14, accD: 15,
-  // colori accesi, soprattutto del protagonista: lente a specchio, montatura fluo, cresta (base e punte), panno
-  lente: 16, fluo: 17, cresta: 18, punte: 19, panno: 20,
+  // colori accesi, che saltano la curva da pellicola: il giubbotto (panno), la sciarpa e gli accessori che devono spiccare
+  vivo: 16, fluo: 17, sciarpa: 18, vivo2: 19, panno: 20,
   // non è un colore: nell'alfa c'è quale aspetto del guardaroba si vede
   aspetto: 21,
 } as const;
@@ -173,23 +173,16 @@ void main(){
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   if (vSlot > 15.5 && vSlot < 19.5) {
-    // occhiali e cresta: colori accesi, saltano la curva da pellicola che li renderebbe pastello
+    // colori accesi: saltano la curva da pellicola che li renderebbe pastello
     vec3 c = pow(vPal.rgb, vec3(0.4545));
     float luce = (0.6 + 0.34 * lit + 0.06 * N.y) * mix(1.0, ao, 0.7);
-    if (vSlot < 16.5) {
-      // lente a specchio: arancio in alto, fucsia e blu verso il basso, con due riflessi obliqui
-      float k = clamp((vRest.y - 1.41) / 0.13 + N.y * 0.25, 0.0, 1.0);
-      c = mix(mix(vec3(0.16, 0.08, 0.95), vec3(1.0, 0.08, 0.5), smoothstep(0.0, 0.45, k)), vec3(1.0, 0.62, 0.0), smoothstep(0.45, 1.0, k));
-      float o = vRest.x - (vRest.y - 1.47) * 0.75;
-      c = mix(c, vec3(1.0, 0.97, 0.88), 0.72 * (1.0 - smoothstep(0.012, 0.015, abs(o - 0.118))) + 0.6 * (1.0 - smoothstep(0.004, 0.007, abs(o - 0.092))));
-      luce = max(luce, 0.86);
-    } else if (vSlot < 17.5) luce = max(luce, 0.9);
+    if (vSlot > 16.5 && vSlot < 17.5) luce = max(luce, 0.9);
     c = c * luce + pow(max(dot(N, H), 0.0), 50.0) * 0.35 * vInst.y;
     gl_FragColor.rgb = c + vInst.z * vec3(1.0, 0.97, 0.9) * 0.8;
   } else if (vSlot > 19.5) {
     // panno: rosso pieno sia al sole sia all'ombra, coi bordi appena più chiari come la lana
     vec3 c = pow(vPal.rgb, vec3(0.4545));
-    float luce = (0.47 + 0.45 * lit + 0.08 * N.y) * mix(0.35, 1.0, ao);
+    float luce = (0.6 + 0.32 * lit + 0.08 * N.y) * mix(0.35, 1.0, ao);
     c = c * luce + pow(1.0 - max(dot(N, V), 0.0), 2.5) * vec3(0.16, 0.035, 0.03) * (0.5 + 0.5 * lit);
     gl_FragColor.rgb = c + vInst.z * vec3(1.0, 0.97, 0.9) * 0.8;
   }
@@ -286,33 +279,33 @@ class Schiera {
   }
 }
 
-/** Una geometria di personaggio disegnata tante volte; se c'è la versione leggera, la usano i lontani e tutte le ombre. */
+/** Quanto è rifinito chi si disegna: da vicino, da lontano, solo la sagoma. */
+export type Finezza = 0 | 1 | 2;
+
+/** Una geometria di personaggio disegnata tante volte, con versioni sempre più leggere per chi è lontano e per le ombre. */
 export class CharMesh {
   readonly group = new THREE.Group();
-  private vicini: Schiera;
-  private lontani: Schiera | null = null;
+  /** dalla più rifinita alla più leggera */
+  private file: Schiera[];
   private ombre: Schiera;
-  constructor(src: THREE.BufferGeometry, mats: CharMaterials, capacity: number, leggera?: THREE.BufferGeometry) {
-    this.vicini = new Schiera(src, mats.main, capacity, 5);
-    this.ombre = new Schiera(leggera ?? src, mats.shadow, capacity, 3);
-    this.group.add(this.ombre.mesh, this.vicini.mesh);
-    if (leggera) {
-      this.lontani = new Schiera(leggera, mats.main, capacity, 5);
-      this.group.add(this.lontani.mesh);
-    }
+  constructor(src: THREE.BufferGeometry, mats: CharMaterials, capacity: number, ...leggere: (THREE.BufferGeometry | undefined)[]) {
+    const geo = [src, ...leggere.filter((g) => !!g)];
+    this.file = geo.map((g) => new Schiera(g, mats.main, capacity, 5));
+    this.ombre = new Schiera(geo[geo.length - 1], mats.shadow, capacity, 3);
+    this.group.add(this.ombre.mesh, ...this.file.map((f) => f.mesh));
   }
   begin(): void {
-    this.vicini.n = this.ombre.n = 0;
-    if (this.lontani) this.lontani.n = 0;
+    this.ombre.n = 0;
+    for (const f of this.file) f.n = 0;
   }
-  /** `terra` = altezza del suolo su cui cade l'ombra; `lontano` = basta la versione leggera */
-  push(row: number, sun: number, flash = 0, terra = 0, lontano = false): void {
-    (lontano && this.lontani ? this.lontani : this.vicini).push(row, sun, flash, terra);
+  /** `terra` = altezza del suolo su cui cade l'ombra */
+  push(row: number, sun: number, flash = 0, terra = 0, finezza: Finezza | 9 = 0): void {
+    // 9 = solo l'ombra
+    if (finezza !== 9) this.file[Math.min(finezza, this.file.length - 1)].push(row, sun, flash, terra);
     this.ombre.push(row, sun, 0, terra);
   }
   end(shadows: boolean): void {
-    this.vicini.end();
-    this.lontani?.end();
+    for (const f of this.file) f.end();
     this.ombre.end(shadows);
   }
 }

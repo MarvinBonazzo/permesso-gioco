@@ -115,12 +115,15 @@ export class Particles {
  * camera e disegnato sopra a tutto. Sotto non c'è niente: il corpo è liscio.
  */
 export class Censor {
+  /** i quattro toni di pelle dei pixel, dal più usato al più raro */
+  readonly colori = [[0.94, 0.74, 0.6], [0.81, 0.58, 0.45], [0.98, 0.84, 0.73], [0.62, 0.4, 0.29]];
   readonly mesh: THREE.Mesh;
   private mat: THREE.ShaderMaterial;
   constructor() {
+    const [a, b, c, d] = this.colori.map((k) => `vec3(${k.join(', ')})`);
     this.mat = new THREE.ShaderMaterial({
       uniforms: {
-        center: { value: new THREE.Vector3() }, size: { value: new THREE.Vector2(0.36, 0.27) }, time: { value: 0 }, pop: { value: 1 },
+        center: { value: new THREE.Vector3() }, size: { value: new THREE.Vector2(0.41, 0.3) }, time: { value: 0 }, pop: { value: 1 },
       },
       vertexShader: /* glsl */ `
         uniform vec3 center; uniform vec2 size; uniform float pop; varying vec2 vUv;
@@ -134,8 +137,7 @@ export class Censor {
           vec2 g = floor(vUv * vec2(8.0, 6.0));
           float t = floor(time * 9.0);
           float n = h(g + t * 0.37), m = h(g * 1.7 + 3.1 + floor(time * 4.0) * 0.13);
-          vec3 a = vec3(0.73, 0.46, 0.32), b = vec3(0.59, 0.35, 0.24), c = vec3(0.84, 0.58, 0.44), d = vec3(0.44, 0.25, 0.17);
-          vec3 col = n < 0.34 ? a : n < 0.62 ? b : n < 0.87 ? c : d;
+          vec3 col = n < 0.34 ? ${a} : n < 0.62 ? ${b} : n < 0.87 ? ${c} : ${d};
           col *= 0.94 + 0.12 * m;
           gl_FragColor = vec4(col, 1.0);
         }`,

@@ -75,6 +75,8 @@ export class App {
     this.renderer.toneMapping = THREE.AgXToneMapping;
     this.renderer.toneMappingExposure = 1.08;
     this.renderer.setClearColor(0xbfd9f2);
+    // il controllo degli errori ferma il telefono a ogni programma nuovo: serve solo mentre si sviluppa
+    this.renderer.debug.checkShaderErrors = import.meta.env.DEV;
     this.quality = new Quality(this.renderer, params.get('q'));
     this.controls = new Controls(this.canvas);
     this.bindUi();
@@ -101,20 +103,23 @@ export class App {
 
   async boot(): Promise<void> {
     this.ui.show('load');
+    this.ui.prova(true);
     this.audio.setMuted(this.save.muted || params.has('mute'));
     this.ui.setMuted(this.save.muted);
     this.city = await createCity(this.renderer, (k) => this.ui.progress(k));
-    const cast = greyCast();
+    const cast = greyCast(this.dito ? 0.8 : 1);
     this.view = new GameView(cast, this.city);
-    this.view.prime();
+    this.view.prime(this.renderer, this.cam.cam);
     if (this.dito) this.view.preavviso = TELEFONO.preavviso;
     this.view.onFlash = () => this.audio.flash();
     this.view.onStep = (f, bare) => this.audio.step(f, bare);
     this.resize();
+    this.ui.prova(false);
     this.home();
     this.last = performance.now();
     this.renderer.setAnimationLoop((t) => this.frame(t));
     this.audio.prepara();
+    setTimeout(() => this.prepara(), 500);
     void this.codicePerTelefono();
     // il secondo luogo si scarica mentre si gioca nel primo
     void this.city.load('lungarno');
@@ -211,6 +216,12 @@ export class App {
     this.ui.setRecord(r.games ? (r.wins ? `${TESTI.record}: ${r.bestPoints} punti, ${r.bestWorn} vestiti su 6` : `${TESTI.record}: ${Math.floor(r.bestMeters)} metri su 600`) : '');
   }
 
+  /** il primo percorso si prepara mentre si guarda il titolo: su un telefono lento ci vuole mezzo secondo */
+  private pronto: Course | null = null;
+  private prepara(): void {
+    if (this.state === 'title' && !this.pronto) this.pronto = generateCourse(((Math.random() * 0x7fffffff) | 0) + 1);
+  }
+
   start(level?: number, seed?: number): void {
     const luogo = frameAt(level ? LEVELS[level - 1].from : 0).world;
     if (!this.city.ready(luogo)) {
@@ -221,8 +232,10 @@ export class App {
       return;
     }
     this.training = level ?? 0;
-    this.seed = seed ?? ((Math.random() * 0x7fffffff) | 0) + 1;
-    this.course = generateCourse(this.seed);
+    const p = seed === undefined ? this.pronto : null;
+    this.pronto = null;
+    this.seed = p?.seed ?? seed ?? ((Math.random() * 0x7fffffff) | 0) + 1;
+    this.course = p ?? generateCourse(this.seed);
     const opts: SimOptions = level ? { startLevel: level, endLevel: params.has('fino') ? 6 : level } : {};
     if (this.dito) opts.grazia = TELEFONO.grazia;
     this.sim = new Sim(this.course, opts);
@@ -400,16 +413,19 @@ export class App {
   resize(): void {
     const w = this.canvas.clientWidth || innerWidth;
     const h = this.canvas.clientHeight || innerHeight;
+    this.largo = Math.max(1, innerWidth);
     this.quality.resize(w, h);
     this.cam.resize(w, h);
   }
 
   private frame(now: number): void {
-    const real = Math.min(0.05, Math.max(0, (now - this.last) / 1000));
+    // schermi a 120 Hz: sul telefono bastano 60, il doppio lo scalda e poi rallenta
+    if (this.dito && now - this.last < 10.5) return;
+    const vero = (now - this.last) / 1000, real = Math.min(0.05, Math.max(0, vero));
     this.last = now;
     if (this.contextLost) return;
     this.tick(real);
-    this.quality.frame(real, this.state === 'run');
+    this.quality.frame(vero, this.state === 'run' && !this.attesa, this.state === 'title' || this.state === 'menu');
   }
 
   /** Un fotogramma di `real` secondi. I test lo chiamano a mano per avere scatti ripetibili. */
@@ -481,7 +497,7 @@ export class App {
 
     this.audio.update(real, { running: this.state === 'run', crowd: sim.tourists.length, place: this.place });
     view.shadows = this.quality.shadows;
-    view.vita = this.quality.step.extras;
+    ({ extras: view.vita, vicino: view.vicino, lontano: view.lontano } = this.quality.step);
     if (!draw) return;
     if (this.libera) {
       const f = this.libera, c = this.cam.cam;
@@ -521,12 +537,14 @@ export class App {
     c.spostaY += (y - c.spostaY) * k;
   }
 
+  /** larghezza dello schermo: chiederla a ogni fotogramma costa più di tutta la fisica */
+  private largo = Math.max(1, innerWidth);
   private metersPerPixel(): number {
     // quanto è larga la strada sullo schermo all'altezza del protagonista
     const c = this.cam.cam;
     const d = c.position.distanceTo(this.view.hero);
     const wide = 2 * Math.tan(THREE.MathUtils.degToRad(c.fov / 2)) * c.aspect * d;
-    const k = wide / Math.max(1, innerWidth);
+    const k = wide / this.largo;
     return k * (this.cam.portrait ? 1.3 : 1.55);
   }
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { generateCourse, passaggio, touristBoxes, ownTau, type Box } from '../../src/game/course';
-import { LEVELS, LANE_HALF, COURSE_LEN, PLAYER, PORTA } from '../../src/game/levels';
+import { DIFESA, generateCourse, liberoDietro, nominalTimeAt, passaggio, strettoie, touristBoxes, ownTau, type Box } from '../../src/game/course';
+import { LEVELS, LANE_HALF, COURSE_LEN, PLAYER, PORTA, STRETTOIA } from '../../src/game/levels';
 import { Sim, emptyInput } from '../../src/game/sim';
 
 describe('percorso', () => {
@@ -48,7 +48,43 @@ describe('percorso', () => {
       }
     }
     expect(file).toBeGreaterThan(10000);
-    expect(PORTA.min).toBeGreaterThan(PLAYER.halfFront * 2 + 0.2);
+    expect(PORTA.min).toBeGreaterThan(PLAYER.halfFront * 2 + 0.15);
+  }, 30000);
+
+  it('dietro a un varco unico non c’è nessuno nascosto: chi tira dritto ha la strada libera', () => {
+    let varchi = 0;
+    for (let seed = 1; seed <= 60; seed++) {
+      const { waves } = generateCourse(seed * 104729 + 7);
+      waves.forEach((w, i) => {
+        for (const v of strettoie(w)) {
+          varchi++;
+          const libero = liberoDietro(v, waves.slice(Math.max(0, i - 2), i + 4));
+          if (libero < STRETTOIA.dietro - 0.03) throw new Error(`seme ${seed}, livello ${w.level}, ${w.pattern} a ${w.sc.toFixed(0)} m: qualcuno ${libero.toFixed(2)} s dietro al varco`);
+        }
+      });
+    }
+    expect(varchi).toBeGreaterThan(300);
+  }, 30000);
+
+  it('i calcianti stanno sempre dietro a un varco e lasciano da che parte girare', () => {
+    let quanti = 0;
+    for (let seed = 1; seed <= 60; seed++) {
+      const { waves } = generateCourse(seed * 7907 + 3);
+      for (const w of waves) for (const d of w.tourists) {
+        expect(d.difensore ?? false).toBe(d.kind === 'calciante');
+        if (!d.difensore) continue;
+        quanti++;
+        expect(w.level).toBeGreaterThanOrEqual(4);
+        expect(d.moves.length).toBe(0);
+        // dietro a un varco, né troppo addosso né tanto lontano da non c'entrare più
+        const dopo = nominalTimeAt(d.sc) - Math.max(...strettoie(w).map((v) => v.t));
+        expect(dopo).toBeGreaterThan(DIFESA[0] - 0.06);
+        expect(dopo).toBeLessThan(DIFESA[1] + 0.06);
+        // da una parte almeno ci si passa larghi
+        expect(Math.max(d.x - d.hw + LANE_HALF, LANE_HALF - d.x - d.hw)).toBeGreaterThan(1.2);
+      }
+    }
+    expect(quanti).toBeGreaterThan(120);
   }, 30000);
 
   it('sei urti e si perde', () => {

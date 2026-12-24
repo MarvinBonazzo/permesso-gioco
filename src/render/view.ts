@@ -4,10 +4,10 @@
  */
 import * as THREE from 'three';
 import { GARMENTS, LEVELS, PLAYER, type Garment } from '../game/levels';
-import { KINDS, sweepAmount, touristX, TROLLEY_BACK, TROLLEY_LAG, type Kind, type TouristDef } from '../game/course';
+import { KINDS, sweepAmount, touristS, touristX, TROLLEY_BACK, TROLLEY_LAG, type Kind, type TouristDef } from '../game/course';
 import { Rng, clamp, lerp } from '../game/rng';
 import type { Sim, Tourist } from '../game/sim';
-import { BoneStore, CharMaterials, CharMesh, MAX_ROWS, PAL, SLOT } from './charMaterial';
+import { BoneStore, CharMaterials, CharMesh, MAX_ROWS, PAL, SLOT, type Finezza } from './charMaterial';
 import { B, NB, Pose, lastBonePoint, lastBonePos, solve } from './rig';
 import {
   clapPose, comparsaPose, ease, eatPose, frozenPose, heroPose, idle, laughPose, ostePose, touristPose, waitPose, type LaughStyle,
@@ -45,6 +45,8 @@ interface Actor {
   vx: number;
   seen: number;
   sun: number;
+  /** la posa è già stata calcolata almeno una volta */
+  fatto: boolean;
 }
 
 /** Persona ferma nella scena di sconfitta o vittoria. */
@@ -87,9 +89,9 @@ const e3 = new THREE.Euler();
 const one = new THREE.Vector3(1, 1, 1);
 const big = new THREE.Vector3(1.15, 1.15, 1.15);
 /** distanza fra le mollette e il centro del vestito steso */
-const APPESO: Record<Garment, number> = { alloro: 0.03, veste: 0.27, camicia: 0.2, scarpe: 0.05, calzamaglia: 0.26, mutande: 0.1 };
+const APPESO: Record<Garment, number> = { sciarpa: 0.04, giacca: 0.2, camicia: 0.23, scarpe: 0.05, pantaloni: 0.24, mutande: 0.08 };
 /** da che altezza parte ogni vestito quando vola via */
-const PARTE: Record<Garment, number> = { alloro: 1.6, veste: 0.95, camicia: 0.95, scarpe: 0.15, calzamaglia: 0.5, mutande: 0.65 };
+const PARTE: Record<Garment, number> = { sciarpa: 1.2, giacca: 0.95, camicia: 0.95, scarpe: 0.15, pantaloni: 0.5, mutande: 0.62 };
 
 export class GameView {
   readonly scene = new THREE.Scene();
@@ -99,6 +101,8 @@ export class GameView {
   readonly fx = new Particles();
   readonly censor = new Censor();
   private kinds = {} as Record<Kind, CharMesh>;
+  /** tutta la gente lontanissima e tutte le ombre: una sagoma sola per tutti */
+  private folla: CharMesh;
   private heroBody: CharMesh;
   private heroPeli: CharMesh;
   private heroParts = {} as Record<Garment, CharMesh>;
@@ -128,6 +132,9 @@ export class GameView {
   shadows = true;
   /** quante comparse di città si vedono, 0..1: lo decide la qualità automatica */
   vita = 1;
+  /** fin dove (m) i personaggi sono rifiniti, e oltre quanto ne resta solo la sagoma */
+  vicino = 15;
+  lontano = 34;
   /** numero massimo di persone nelle scene finali */
   crowdMax = 20;
   onFlash: (() => void) | null = null;
@@ -138,7 +145,7 @@ export class GameView {
   private rests;
   private laundryRow = 0;
   private comparse = creaComparse();
-  private fermi = new Map<number, { row: number; size: number; sun: number }>();
+  private fermi = new Map<number, { row: number; size: number; sun: number; fatto: boolean }>();
   private propRows = new Map<number, number>();
 
   constructor(cast: CastAssets, private city: City) {
@@ -149,6 +156,8 @@ export class GameView {
       this.kinds[k] = m;
       s.add(m.group);
     }
+    this.folla = new CharMesh(cast.sagoma, this.mats, MAX_ROWS);
+    s.add(this.folla.group);
     this.rests = cast.tourists;
     this.heroRest = cast.hero.rest;
     this.heroBody = new CharMesh(cast.hero.body, this.mats, 1, cast.heroOmbra.body);
@@ -208,7 +217,7 @@ export class GameView {
       const size = dressTourist(this.store, row, def.kind, def.seed);
       this.palDirty = true;
       const r = new Rng(def.seed ^ 77);
-      a = { row, size, ph: r.range(0, 6.28), t: r.range(0, 20), still: 0, gawk: 0, bump: -1, lastX: def.x, vx: 0, seen: 0, sun: 1 };
+      a = { row, size, ph: r.range(0, 6.28), t: r.range(0, 20), still: 0, gawk: 0, bump: -1, lastX: def.x, vx: 0, seen: 0, sun: 1, fatto: false };
       this.actors.set(def.id, a);
       this.kindOf.set(def.id, def.kind);
     }
@@ -368,6 +377,7 @@ export class GameView {
     }
 
     for (const k of KINDS) this.kinds[k].begin();
+    this.folla.begin();
     this.heroBody.begin();
     this.heroPeli.begin();
     for (const g of GARMENTS) { this.heroParts[g].begin(); this.fly[g].begin(); }
@@ -384,7 +394,8 @@ export class GameView {
     if (f.world === 'lungarno') this.drawOste(time);
     this.city.folla(this.hero.x, this.mode === 'lost' ? clamp((this.modeT - 0.5) / 0.55, 0, 1) : 0);
 
-    for (const k of KINDS) this.kinds[k].end(this.shadows);
+    for (const k of KINDS) this.kinds[k].end(false);
+    this.folla.end(this.shadows);
     this.heroBody.end(this.shadows);
     this.heroPeli.end(false);
     for (const g of GARMENTS) { this.heroParts[g].end(this.shadows); this.fly[g].end(this.shadows); }
@@ -416,16 +427,27 @@ export class GameView {
         // i turisti da schivare hanno sempre la precedenza
         if (this.free.length < 16) continue;
         const row = this.free.pop()!;
-        a = { row, size: dressTourist(this.store, row, c.kind, c.seed), sun: this.city.sunAt(c.luogo, c.x, c.z) };
+        a = { row, size: dressTourist(this.store, row, c.kind, c.seed), sun: this.city.sunAt(c.luogo, c.x, c.z), fatto: false };
         this.palDirty = true;
         this.fermi.set(i, a);
       }
-      const rest = this.rests[c.kind].rest;
-      comparsaPose(this.pose, rest, time, c.posa, c.kind, c.seed);
-      solve(this.pose, rest, c.x, c.y, c.z, c.yaw, a.size, this.store.data, this.store.rowOffset(a.row));
-      this.kinds[c.kind].push(a.row, a.sun, 0, c.y, d > 13);
+      // stanno fermi: basta ricalcolarli ogni tanto
+      if (!a.fatto || (this.stamp + i) % (d > 13 ? 5 : 2) === 0) {
+        const rest = this.rests[c.kind].rest;
+        comparsaPose(this.pose, rest, time, c.posa, c.kind, c.seed);
+        solve(this.pose, rest, c.x, c.y, c.z, c.yaw, a.size, this.store.data, this.store.rowOffset(a.row));
+        a.fatto = true;
+      }
+      this.gente(c.kind, a.row, a.sun, d, 0, c.y);
     }
     void dt;
+  }
+
+  /** Disegna una persona alla `distanza` giusta: rifinita, leggera o solo sagoma. L'ombra è sempre quella della sagoma. */
+  private gente(kind: Kind, row: number, sun: number, distanza: number, flash = 0, terra = 0): void {
+    const f: Finezza = distanza <= this.vicino ? 0 : distanza <= this.lontano ? 1 : 2;
+    if (f < 2) this.kinds[kind].push(row, sun, flash, terra, f);
+    this.folla.push(row, sun, flash, terra, f < 2 ? 9 : 0);
   }
 
   private osteA = { sun: 0.12 };
@@ -466,6 +488,11 @@ export class GameView {
   private propOn(mesh: CharMesh | undefined, ownerRow: number, pos: THREE.Vector3, q: THREE.Quaternion, scale: THREE.Vector3, sun: number): void {
     if (!mesh) return;
     let row = this.propRows.get(ownerRow * 8 + this.propSlot);
+    if (this.ferma && row !== undefined) {
+      this.propSlot++;
+      mesh.push(row, sun);
+      return;
+    }
     if (row === undefined) {
       row = this.free.pop();
       if (row === undefined) return;
@@ -479,6 +506,8 @@ export class GameView {
     this.rigid(mesh, row, pos, q, scale, sun);
   }
   private propSlot = 0;
+  /** la posa del proprietario non è cambiata in questo fotogramma: gli oggetti restano dove sono */
+  private ferma = false;
 
   private release(row: number): void {
     this.free.push(row);
@@ -545,16 +574,22 @@ export class GameView {
       const sa = sw ? sweepAmount(sw, tau) : 0;
       if (sw && eyes === 0) eyes = sw.side * ease((sw.from + 0.7 - tau) / 0.2) * 0.8;
 
-      touristPose(p, this.rests[d.kind].rest, {
-        kind: d.kind, ph: a.ph, t: a.t, still: a.still, gawk: a.gawk, eyes, shoulders: sh, feet: ft, vx: a.vx,
-        sweep: sa, sweepSide: sw?.side ?? 1, bump: a.bump, seed: d.seed,
-      });
       const pt = toWorld(f, qx);
-      const off = this.store.rowOffset(a.row);
-      solve(p, this.rests[d.kind].rest, pt.x, 0, pt.z, f.yaw, a.size, this.store.data, off);
+      // da lontano un passo di due centimetri non si vede: la posa si ricalcola un fotogramma sì e uno (o due) no
+      const passo = ds > 44 ? 3 : ds > 24 ? 2 : 1;
+      this.ferma = a.fatto && (this.stamp + a.row) % passo !== 0;
+      if (!this.ferma) {
+        touristPose(p, this.rests[d.kind].rest, {
+          kind: d.kind, ph: a.ph, t: a.t, still: a.still, gawk: a.gawk, eyes, shoulders: sh, feet: ft, vx: a.vx,
+          sweep: sa, sweepSide: sw?.side ?? 1, bump: a.bump, seed: d.seed,
+        });
+        solve(p, this.rests[d.kind].rest, pt.x, 0, pt.z, f.yaw, a.size, this.store.data, this.store.rowOffset(a.row));
+        a.fatto = true;
+      }
       const sun = this.sunFor(a, world, pt.x, pt.z, dt || 1);
-      this.kinds[d.kind].push(a.row, sun, 0, 0, ds > 15);
+      this.gente(d.kind, a.row, sun, Math.abs(ds));
       this.drawHeld(d, a, tau, qs, qx, f, sun, sa);
+      this.ferma = false;
       this.drawMarks(d, tau, f);
     }
     for (const [id, a] of this.actors) {
@@ -605,10 +640,15 @@ export class GameView {
   }
 
   private drawMarks(d: TouristDef, tau: number, f: Frame): void {
-    if (d.moves.length === 0 && d.stopWarn === undefined && !d.sweep) return;
+    if (d.moves.length === 0 && d.stopWarn === undefined && !d.sweep && !d.difensore) return;
     const at = (s: number, x: number): { x: number; z: number } => toWorld(frameAt(s, this.tmpF), x);
     // l'asse x locale dei segni = destra di chi corre
     const yaw = f.yaw, P = this.preavviso;
+    if (d.difensore && tau < 7 && tau > -0.1) {
+      // il calciante ha il suo cerchio da lontano, in ogni livello: deve vedersi prima della fila che lo copre
+      const c = at(touristS(d, tau), d.x);
+      this.marks.add(2, c.x, c.z, yaw, 1.5, 1.5, clamp(1 - tau / 3, 0, 1), Math.min(1, (7 - tau) / 0.6));
+    }
     for (const m of d.moves) {
       if (m.warn <= 0 || tau > m.from + m.warn * P || tau < m.to - 0.12) continue;
       const k = clamp(1 - (tau - m.to) / (m.from + m.warn * P - m.to), 0, 1);
@@ -682,7 +722,7 @@ export class GameView {
     this.heroBody.push(HERO, sun, blink);
     const ha = (g: Garment): boolean => this.cloths.some((c) => c.g === g && c.mode === 'worn');
     // quello che sta sotto a un altro vestito non si disegna
-    const coperto = (g: Garment): boolean => (g === 'mutande' && ha('calzamaglia')) || (g === 'camicia' && ha('veste'));
+    const coperto = (g: Garment): boolean => g === 'mutande' && ha('pantaloni');
     for (const c of this.cloths) if (c.mode === 'worn' && !coperto(c.g)) this.heroParts[c.g].push(HERO, sun, blink);
     if (!ha('camicia')) this.heroPeli.push(HERO, sun, blink);
 
@@ -882,7 +922,7 @@ export class GameView {
         if (q > -0.12 && q < 0.8 && Math.hypot(x - c.x - ux * q, z - c.z - uz * q) < 0.5) continue;
       }
       e.sun = this.sunFor(e, this.frame.world, x, z, dt || 1);
-      this.kinds[e.kind].push(e.row, e.sun);
+      this.gente(e.kind, e.row, e.sun, 0);
     }
     this.flash = Math.max(0, this.flash - dt * 6);
     if (this.props.piccione && laugh) {
@@ -923,9 +963,27 @@ export class GameView {
   }
 
   /** Prepara i colori fissi (panino, piccione). */
-  prime(): void {
+  /**
+   * Prova generale dietro la schermata di caricamento: disegna una volta tutto quello che può comparire (segni a terra,
+   * coriandoli, mosaico, vestiti in volo...). Così in corsa non c'è più niente da compilare o da caricare.
+   */
+  prime(r: THREE.WebGLRenderer, cam: THREE.Camera): void {
     this.pigeonDone = false;
     this.pigeonColor();
+    const prima: (() => void)[] = [];
+    this.scene.traverse((o) => {
+      const { visible, frustumCulled } = o, g = (o as THREE.Mesh).geometry as THREE.InstancedBufferGeometry | undefined, n = g?.instanceCount;
+      prima.push(() => {
+        o.visible = visible;
+        o.frustumCulled = frustumCulled;
+        if (g && n !== undefined) g.instanceCount = n;
+      });
+      o.visible = true;
+      o.frustumCulled = false;
+      if (g?.isInstancedBufferGeometry && !g.instanceCount) g.instanceCount = 1;
+    });
+    r.render(this.scene, cam);
+    for (const f of prima) f();
   }
 
   cameraYaw(s: number): number {
