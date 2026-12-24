@@ -2,6 +2,7 @@
 import type { App } from '../app';
 import { COURSE_LEN, PERCORSO } from '../game/levels';
 import { TESTI } from '../text/testi';
+import { cieloStellato } from './stelle';
 import type { Riga } from './soprannome';
 
 const W = 1080;
@@ -79,13 +80,14 @@ export function componi(app: App): HTMLCanvasElement {
     c.fillStyle = g;
     c.fillRect(0, Math.min(y0, y1), W, Math.abs(y1 - y0));
   };
-  velo(0, 230, 0.42);
+  if (vinto && PERCORSO.id === 'inferno') cieloStellato(c, W, H * 0.4);
+  else velo(0, 230, 0.42);
   velo(H, H - 470, 0.6);
   grida(c, TESTI.titolo, W / 2, 168, 132, OCRA, -4);
   const chi = app.chi; // il soprannome scelto per questa partita, se c'è
   nastro(c, (chi ? `${chi}  •  ` : '') + TESTI.percorsi[PERCORSO.id].nome, W / 2, 240, 40, VIOLA, CARTA, -4);
   if (vinto) {
-    const rr = righe(c, TESTI.titoli[sim.worn].toUpperCase(), 92, W - 130);
+    const rr = righe(c, TESTI.titoloFinale(sim.worn, PERCORSO.id === 'inferno').toUpperCase(), 92, W - 130);
     rr.forEach((r, i) => grida(c, r, W / 2, H - 180 - (rr.length - 1 - i) * 92, 92, CARTA, -2));
     nastro(c, `${sim.worn} vestiti su 6  •  ${sim.nears} per un pelo  •  ${mille(app.score())} punti`, W / 2, H - 92, 48, VIOLA);
   } else {
@@ -135,7 +137,7 @@ function conPodio(scena: HTMLCanvasElement, podio: Riga[], posto: string): HTMLC
 
 export async function shareResult(app: App): Promise<void> {
   await Promise.all([document.fonts.load(`400 90px ${GRIDO}`), document.fonts.load(`700 40px ${TESTO}`)]).catch(() => undefined);
-  const testo = TESTI.condivisione(app.sim.state === 'won', Math.max(1, Math.ceil(COURSE_LEN - app.sim.s)), TESTI.titoli[app.sim.worn] ?? '', mille(app.score()), app.esito?.posto ?? '');
+  const testo = TESTI.condivisione(app.sim.state === 'won', Math.max(1, Math.ceil(COURSE_LEN - app.sim.s)), TESTI.titoloFinale(app.sim.worn, PERCORSO.id === 'inferno'), mille(app.score()), app.esito?.posto ?? '');
   const tela = componi(app);
   const blob = await new Promise<Blob | null>((ok) => tela.toBlob(ok, 'image/jpeg', 0.9));
   if (!blob) return;

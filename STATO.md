@@ -23,6 +23,7 @@ Tutto quello che è stato chiesto finora è fatto e pubblicato:
 15. [x] Festa secondo i vestiti rimasti (`FESTA` in `src/app.ts`), schermata dei livelli sbloccati, nome con "Invio", classifica coi bottoni sotto, immagine da condividere senza sito.
 16. [x] Cinque corsie a terra con la scia che dice dove passare: logica in `src/game/corsie.ts`, disegno in `src/render/corsie.ts`. Si vedono solo nei primi metri: `GUIDA` in `src/game/levels.ts`.
 17. [x] Via il pavimento doppio all'inizio del percorso degli Uffizi, con una prova automatica che cerca le superfici doppie.
+18. [x] Percorso segreto, l'Inferno (livelli 13-15): si apre dalla botola solo dopo aver battuto Ponte Vecchio. Prima il gioco non ne parla mai (lo controlla `tests/e2e/percorsi.spec.ts`).
 
 ## Come si aggiunge un percorso
 Luogo: `blender/<luogo>.py` (modello e cottura) -> `blender/<luogo>_esporta.py` -> `node scripts/impacchetta.mjs <luogo>` -> `public/citta/<luogo>/`.
@@ -33,6 +34,7 @@ Difficoltà: `.cache/t3.ts` e `.cache/mosse3.ts` (giocatori finti per percorso).
 - Percorso 1: via dei Servi (livelli 1-3) e Lungarno davanti agli Uffizi, verso est (4-5) e verso Ponte Vecchio (6).
 - Percorso 2: piazzale degli Uffizi (7-8) e piazza della Signoria (9).
 - Percorso 3: Ponte Vecchio al tramonto (10-11) e Oltrarno (12). Scena: `blender/ponte.py` (`bozza a…k` per guardare, `prova` veloce, `cuoci` definitiva, circa 4 minuti) -> `blender/ponte_esporta.py` -> `impacchetta.mjs ponte`; atlanti in `blender/foto/{botteghe,muri,riva2,cielo_sera}.py`.
+- Percorso segreto: Porta e gola di lava (13), Città di Dite, cioè via dei Servi che brucia (14), ghiaccio di Cocito con Lucifero (15). Scena: `blender/inferno.py` -> `blender/inferno_esporta.py` -> `impacchetta.mjs inferno` (`inferno modelli` rifà solo i modelli, in un secondo); atlanti in `blender/foto/{inferno_tex,cielo_inferno}.py`; fuochi e fiammate in `src/render/fuoco.ts`; diavoli, fantasmi e Caronte sono i `DANNATI` di `src/render/aspetti.ts`.
 - Classifica: provata nel browser con un archivio finto e una volta con quelli veri (nome finto, scadenza un giorno).
 - Sconfitta con censura, vittoria al banchino, allenamento, pausa, crediti, immagine da condividere, audio sintetizzato.
 - `GIOCA.bat` con codice QR, pubblicazione automatica in `.github/workflows/pubblica.yml`.
@@ -44,7 +46,7 @@ Difficoltà: `.cache/t3.ts` e `.cache/mosse3.ts` (giocatori finti per percorso).
 - La tastiera vera del telefono sopra al campo del nome: provata solo restringendo la finestra.
 
 ## Si può ancora migliorare
-- Alcune facciate viste da vicinissimo sono un po' morbide: c'è ancora margine di peso (circa 26 MB su 35 con tutti e tre i luoghi).
+- Alcune facciate viste da vicinissimo sono un po' morbide: c'è ancora margine di peso (circa 32 MB su 35 con tutti i luoghi: per un altro percorso bisogna prima alleggerire qualcosa).
 
 ## Come si riprende
 ```bash
@@ -54,7 +56,7 @@ npx vite build && npx playwright test
 SITO=https://marvinbonazzo.github.io/permesso-gioco/ npx playwright test partita sconfitta   # le stesse prove sul sito pubblico
 node scripts/foto.mjs shots/prova titolo,s60,s350,s520,perso3@350,vinto3 pc,tel
 python scripts/crediti.py      # riscrive CREDITS.md dalle fonti
-node scripts/buchi.mjs         # percorre le strade col cielo fucsia e dice dove manca un pezzo di città
+node scripts/buchi.mjs         # percorre le strade col cielo fucsia e dice dove manca un pezzo di città (FONDALI=1: anche dove si vede il fondo fra due rocce)
 node scripts/sfarfalla.mjs dist duomo tel 4-590/2 0.4 -   # muri che si contendono lo stesso punto
 node scripts/puntini.mjs duomo tel 6                      # pixel di cielo fra un pezzo e l'altro, che luccicano
 node scripts/lampi.mjs dist duomo tel 4-590               # pezzi di città accesi o spenti in vista

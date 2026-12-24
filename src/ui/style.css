@@ -402,11 +402,18 @@ button:focus-visible { outline: 3px solid var(--ocra); outline-offset: 3px; }
   /* largo quanto i tre sopra, non quanto lo schermo: a destra c'è lui */
   .titolo .percorsi:has(.segreto:not([hidden])) { display: grid; grid-template-columns: repeat(3, auto); width: max-content; }
   .titolo .percorsi button.segreto { grid-column: 1 / -1; }
+  .titolo:has(.segreto:not([hidden])) h1 { font-size: min(calc(var(--u) * 6.4), 14.5vh); margin-top: 1.5vh; }
 }
 @media (orientation: landscape) and (max-height: 480px) {
   /* di traverso non ci stanno tutte le righe: con quattro percorsi il sottotitolo lascia il posto */
   .titolo:has(.segreto:not([hidden])) h2 { display: none; }
   .titolo .percorsi button.segreto { min-height: 36px; padding: .3em .75em .4em; }
-  .titolo:has(.segreto:not([hidden])) .giu { gap: 11px; }
-  .titolo:has(.segreto:not([hidden])) h1 { font-size: calc(var(--u) * 5); }
+  .titolo:has(.segreto:not([hidden])) h1 { font-size: 14.5vh; margin: 3vh 0 .26em; }
+  .titolo:has(.segreto:not([hidden])) .giu { gap: 8px; }
 }
+
+/* usciti dall'Inferno: il cielo scende sopra la scena */
+.stelle { position: absolute; inset: 0 0 auto; height: 42%; pointer-events: none; }
+.stelle canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.stelle canvas + canvas { animation: luccica 2.6s ease-in-out infinite alternate; }
+@keyframes luccica { from { opacity: .25; } to { opacity: 1; } }

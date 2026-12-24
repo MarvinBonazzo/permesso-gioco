@@ -1,8 +1,9 @@
 import { apri, expect, giaArrivato, test } from './base';
 
-for (const { nome, livelli } of [{ nome: 'Duomo e Lungarno', livelli: [1, 2, 3, 4, 5, 6] }, { nome: 'Uffizi e Signoria', livelli: [7, 8, 9] }, { nome: 'Ponte Vecchio', livelli: [10, 11, 12] }]) test(`${nome}: dal titolo alla vittoria, poi rigioca`, async ({ page }, info) => {
+for (const { nome, livelli } of [{ nome: 'Duomo e Lungarno', livelli: [1, 2, 3, 4, 5, 6] }, { nome: 'Uffizi e Signoria', livelli: [7, 8, 9] }, { nome: 'Ponte Vecchio', livelli: [10, 11, 12] }, { nome: 'L’Inferno', livelli: [13, 14, 15] }]) test(`${nome}: dal titolo alla vittoria, poi rigioca`, async ({ page }, info) => {
   const seme = 1000 + info.project.name.length * 37;
-  await giaArrivato(page); // gli altri percorsi si vedono solo dopo aver finito il primo
+  const segreto = livelli[0] === 13;
+  await giaArrivato(page, segreto); // gli altri percorsi si vedono solo dopo aver finito il primo, quello segreto dopo l'ultimo
   await apri(page);
   await page.getByRole('button', { name: nome }).click();
   await expect(page.getByRole('button', { name: nome })).toHaveAttribute('aria-pressed', 'true');
@@ -32,11 +33,12 @@ for (const { nome, livelli } of [{ nome: 'Duomo e Lungarno', livelli: [1, 2, 3, 
   expect(r.stato).toBe('won');
   expect(r.vestiti).toBe(6);
   expect(r.livelli).toEqual(livelli);
-  await expect(page.getByText('Elegante come un Medici')).toBeVisible({ timeout: 8000 });
+  if (nome === 'Ponte Vecchio') await page.locator('.botola').getByRole('button').click({ timeout: 10_000 }); // la prima volta si apre la botola
+  await expect(page.getByText(segreto ? 'Dante, scansati!' : 'Elegante come un Medici')).toBeVisible({ timeout: 8000 });
   await expect(page.getByText('100%')).toBeVisible();
   // finito un percorso si può passare subito al prossimo; l'ultimo invece si rigioca
   const dopo = livelli[livelli.length - 1] + 1, avanti = page.getByRole('button', { name: 'Avanti' });
-  if (dopo <= 12) {
+  if (dopo <= 15) {
     await avanti.click();
     await page.waitForFunction((n) => window.permesso.state === 'run' && window.permesso.sim.level.id === n, dopo, { timeout: 15_000 });
   } else {

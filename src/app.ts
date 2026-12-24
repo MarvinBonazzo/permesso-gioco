@@ -729,7 +729,9 @@ export class App {
       // sul ponte la strada è in ombra: l'occhio si stringe dove si apre sul tramonto e si allarga di nuovo in Oltrarno
       ? 1.24 - 0.2 * Math.min(ease((s - 182) / 16), 1 - ease((s - 238) / 16)) + 0.12 * ease((s - 352) / 24)
       : THREE.MathUtils.lerp(1.08, 0.86, ease(duomo ? (s - 281) / 17 : (s - 402) / 22)));
-    this.city.stelle(this.state === 'won' ? ease((this.endT - 0.6) / 2.2) : 0);
+    const stelle = this.state === 'won' && PERCORSO.id === 'inferno' ? ease((this.endT - 0.9) / 2.2) : 0;
+    this.city.stelle(stelle);
+    this.ui.stelle(stelle);
     this.city.riflessi(this.quality.step.reflect);
     this.city.update(dt, this.time, s, this.cam.cam);
     this.renderer.render(view.scene, this.cam.cam);
@@ -876,7 +878,7 @@ export class App {
     const sim = this.sim;
     this.wonShown = true;
     this.ui.setProssimo(this.training ? undefined : this.dopo);
-    this.ui.won({ title: TESTI.titoli[sim.worn], worn: sim.worn, nears: sim.nears, streak: sim.bestStreak, points: this.score(), time: sim.t, record: this.record, fiorini: sim.premi.fiorino, dribblati: sim.premi.calciante, condividi: !!this.partita });
+    this.ui.won({ title: TESTI.titoloFinale(sim.worn, PERCORSO.id === 'inferno'), worn: sim.worn, nears: sim.nears, streak: sim.bestStreak, points: this.score(), time: sim.t, record: this.record, fiorini: sim.premi.fiorino, dribblati: sim.premi.calciante, condividi: !!this.partita });
   }
 
   /** Fotografa la scena a una misura qualsiasi: serve per l'immagine da condividere. */

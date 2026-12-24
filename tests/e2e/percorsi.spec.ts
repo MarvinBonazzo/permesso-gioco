@@ -2,7 +2,7 @@ import { apri, expect, giaArrivato, test, vinci } from './base';
 
 test('all’inizio c’è un percorso solo: arrivando in fondo si aprono gli altri', async ({ page }) => {
   await apri(page);
-  const scelte = page.locator('.titolo .percorsi button'), invito = page.getByText('s’apron altri due percorsi');
+  const scelte = page.locator('.titolo .percorsi button:not(.segreto)'), segreto = page.locator('.titolo .percorsi button.segreto'), invito = page.getByText('s’apron altri due percorsi');
   await expect(invito).toBeVisible();
   for (const b of await scelte.all()) await expect(b).toBeHidden();
   // neanche allenamento e classifica parlano degli altri
@@ -33,6 +33,7 @@ test('all’inizio c’è un percorso solo: arrivando in fondo si aprono gli alt
   await expect(invito).toBeHidden();
   for (const b of await scelte.all()) await expect(b).toBeVisible();
   await expect(page.locator('.percorsi .etichetta')).toHaveCount(2); // "Nuovo!" finché non si provano
+  await expect(segreto).toBeHidden();
 
   // la seconda volta non è più una notizia, e domani è ancora tutto aperto
   await vinci(page, 12, { continua: false });

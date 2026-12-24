@@ -2,6 +2,7 @@
 import './style.css';
 import { COURSE_LEN, GARMENTS, PERCORSI, type Garment, type PercorsoId } from '../game/levels';
 import { TESTI } from '../text/testi';
+import { cieloStellato } from './stelle';
 import { ICONS, LUCCHETTO, PAUSE, FIAMMA, PEPERONE, RITRATTO, SOUND_OFF, SOUND_ON } from './icons';
 import { Soprannome, type Esito } from './soprannome';
 import CREDITS from '../../CREDITS.md?raw';
@@ -240,6 +241,26 @@ export class Ui {
     b.riprova.textContent = da === 'lost' ? TESTI.riprova : TESTI.rigioca;
     this.avanti[1].hidden = da !== 'won' || this.avanti[0].hidden;
     this.show('board');
+  }
+  private cielo: HTMLElement | null = null;
+  /** il cielo di quando si esce dall'Inferno, 0..1: due strati che luccicano a turno */
+  stelle(k: number): void {
+    if (!k && !this.cielo) return;
+    if (!this.cielo) {
+      this.cielo = el('div', 'stelle');
+      for (const quale of [0, 1]) {
+        const t = el('canvas', '', '', this.cielo) as HTMLCanvasElement, d = Math.min(devicePixelRatio || 1, 2);
+        t.width = Math.round(innerWidth * d);
+        t.height = Math.round(innerHeight * 0.42 * d);
+        cieloStellato(t.getContext('2d')!, t.width, t.height, quale, !quale);
+      }
+      this.root.prepend(this.cielo);
+    }
+    if (k) this.cielo.style.opacity = String(k);
+    else {
+      this.cielo.remove();
+      this.cielo = null;
+    }
   }
   /** la scritta della festa: `addosso` vestiti rimasti, `intatto` se nessuno l'ha mai toccato */
   festa(addosso: number, intatto: boolean, verso = ''): void {

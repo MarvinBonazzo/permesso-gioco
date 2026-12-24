@@ -49,11 +49,11 @@ export async function vinci(page: Page, seme: number, { secondi = 5, continua = 
   const sbloccati = page.getByRole('button', { name: 'Continua' });
   if (continua && (await sbloccati.isVisible())) await sbloccati.click();
 }
-/** Chi ha già finito il primo percorso: gli altri sono aperti. */
-export async function giaArrivato(page: Page): Promise<void> {
-  await page.addInitScript(() => {
-    if (!localStorage.getItem('permesso.v1')) localStorage.setItem('permesso.v1', JSON.stringify({ wins: 1, games: 1, bestMeters: 600, regole: 2 }));
-  });
+/** Chi ha già finito il primo percorso: gli altri sono aperti. Con `tutti` ha battuto anche Ponte Vecchio e la botola l'ha già vista. */
+export async function giaArrivato(page: Page, tutti = false): Promise<void> {
+  await page.addInitScript((tutti) => {
+    if (!localStorage.getItem('permesso.v1')) localStorage.setItem('permesso.v1', JSON.stringify({ wins: 1, games: 1, bestMeters: 600, regole: 2, ...(tutti ? { botola: true, altri: { ponte: { bestPoints: 9, bestWorn: 1, bestMeters: 500, wins: 1, games: 30, reached: 12 } } } : {}) }));
+  }, tutti);
 }
 
 /** Un giocatore che va a sbattere apposta contro tutti. */

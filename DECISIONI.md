@@ -126,3 +126,13 @@ Scelte fatte senza chiedere, con il motivo in una riga.
 ## Pavimento doppio agli Uffizi (24 dicembre 2026)
 - **Il lembo di lastricato aggiunto in fondo alla piazza partiva dal vertice sbagliato** e si stendeva, stirato a righe, sopra tutto il piazzale. Il controllo dei muri doppi c'era, ma l'avevo passato prima di quella correzione: ora è una prova automatica (`tests/e2e/sfondo.spec.ts`) che gira su tutti e tre i percorsi.
 - **Testate dei marciapiedi in grigio pietra**: erano marroni e sembravano un difetto.
+
+## Il percorso segreto: l'Inferno (24 dicembre 2026)
+- **Segreto davvero**: finché non si batte Ponte Vecchio non compare né nel titolo, né in allenamento, né in classifica, né nei crediti. Poi si apre una botola sotto Firenze. Chi aveva già vinto la trova aprendo il gioco.
+- **Dante, ma coi turisti**: la Porta con la scritta, una gola di lava, la Città di Dite (le facciate vere di via dei Servi che bruciano, perché la città dannata di Dante è Firenze) e il lago ghiacciato di Cocito con Lucifero che aspetta col tovagliolo al collo. Fra i soliti turisti ci sono diavoli in camicia a fiori, fantasmi con la macchina fotografica, Caronte, avari che spingono massi.
+- **Effetti nuovi che cambiano il gioco**: colonne di fuoco e lame di ghiaccio escono da terra dove prima si accende un segno, e i massi rotolano. I vestiti si bruciano o si ghiacciano invece di volare via. Quando si vince scende il cielo stellato: «E quindi uscimmo a riveder le stelle».
+- **Quasi impossibile, ma onesto**: si corre fino a 13,6 m/s, quasi il triplo di via dei Servi. Il giocatore finto bravo, quello che batte il primo percorso qualche volta su cento, qui non ha vinto mai in 450 partite. Quello perfetto arriva in fondo senza urti in 1.800 partite su 1.800: il passaggio c'è sempre.
+- **Un errore vecchio trovato qui**: ogni tanto (una partita su novecento) il generatore metteva un'ondata corta quando chi difendeva quella prima era ancora più avanti, e la strada si chiudeva. Ora ricontrolla fino a chi sta più lontano, su tutti i percorsi.
+- **Musica**: il Dies irae gregoriano suonato come una tarantella. È del Duecento, quindi libero.
+- **Insegne**: nelle foto di via dei Servi si leggevano nomi di negozi veri. A Dite sono coperti da dodici insegne inventate (La Farinata, Malebolge, Ricordini Eterni…).
+- **Controllo dei buchi corretto**: non riconosceva la volta della caverna e diceva sempre "nessun buco". Ora la riconosce, e ha trovato una striscia vuota sotto le torri di Dite e alcune aperture fra le rocce, chiuse con altra roccia.

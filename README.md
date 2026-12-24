@@ -14,7 +14,7 @@ Un fiorentino, centinaia di metri di turisti e un panino al lampredotto che si f
 | Uffizi e Signoria | 7-9 | il piazzale degli Uffizi, Palazzo Vecchio, la Loggia dei Lanzi e piazza della Signoria |
 | Ponte Vecchio | 10-12 | sopra il ponte al tramonto, fra le botteghe degli orafi e la terrazza sull'Arno, fino al banchino in Oltrarno |
 
-All'inizio c'è solo il primo: chi arriva in fondo apre gli altri due. Si va dal più facile al più cattivo, ma un passaggio senza urti c'è sempre.
+All'inizio c'è solo il primo: chi arriva in fondo apre gli altri due. Si va dal più facile al più cattivo, ma un passaggio senza urti c'è sempre. E chi batte anche Ponte Vecchio guardi bene dove mette i piedi…
 
 ![I tre percorsi](docs/percorsi.jpg)
 

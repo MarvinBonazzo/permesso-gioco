@@ -157,6 +157,17 @@ export const TESTI = {
     'Quasi elegante',
     'Elegante come un Medici',
   ],
+  /** e quelli di chi esce vivo dal percorso segreto */
+  titoliInferno: [
+    '',
+    'Dannato, ma in mutande',
+    'Cotto a puntino',
+    'Appena abbrustolito',
+    'Più furbo di i’ diavolo',
+    'Quasi un beato',
+    'Dante, scansati!',
+  ],
+  titoloFinale: (addosso: number, inferno: boolean): string => (inferno ? TESTI.titoliInferno : TESTI.titoli)[addosso] ?? '',
   vestitiRimasti: 'Vestiti addosso',
   schivate: 'Per un pelo',
   fiorini: 'Fiorini',
