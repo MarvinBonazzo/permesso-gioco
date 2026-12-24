@@ -21,7 +21,7 @@ for k in GEO['nomi']:
     a, b, n, t, l = (GEO[f'{k}_{c}'] for c in 'abntl'); u0, u1 = FAC[k]['u']; h = FAC[k]['h']; pos = a.copy(); pos[:, 0] -= u0
     mm['f_' + k] = dict(pos=pos, nor=n, uv=np.clip(np.stack([(b[:, 0] - u0) / (u1 - u0), 1 - b[:, 1] / h], 1), 0, 1), uv1=np.clip(np.stack([(l[:, 0] - u0) / (u1 - u0), l[:, 1] / h], 1), .002, .998), tri=t)
 mm['strada'] = dict(pos=M['strada_p'], uv=M['strada_u'] * [1, -1], uv1=M['strada_l'], tri=M['strada_t'])
-kc = np.load(COT + '/servi_kit.npy'); kp, kn, ku, kt = (M['kit_' + c] for c in 'pnut')
+kp, kn, ku, kt = (M['kit_' + c] for c in 'pnut'); kc = scopri(kp, kn, kt, np.load(COT + '/servi_kit.npy'))
 # alle due traverse il fianco dei palazzi arriva fino a terra: si vede quando la camera si gira indietro (sconfitta). Sta sempre in ombra
 # dove due case si toccano ad angolo, il fianco dell'una sta sullo stesso piano della facciata dell'altra: disegnati insieme sfarfallano. Resta la facciata
 q = kp[kt]; grandi = np.ptp(q, axis=1).max(1) > 5; via = (np.abs(q[:, :, 2] - 62) < .02).all(1) & (q[:, :, 1] > 7.9).all(1) & grandi
@@ -41,6 +41,9 @@ for z in (-84., -176.):
                 n = len(kp) + len(ap); ap += [(s * a, ya, z), (s * b, ya, z), (s * b, yb, z), (s * a, yb, z)]; au += [(x0 + (x1 - x0) * u, y0 + (y1 - y0) * v) for u, v in ((0, va), (1, va), (1, vb), (0, vb))]
                 ac += [np.array([.52, .6, .74]) * l * (k if y == ya else min(1, k + .2)) for l, y in ((la, ya), (lb, ya), (lb, yb), (la, yb))]; at += [(n, n + 2, n + 1), (n, n + 3, n + 2)] if s > 0 else [(n, n + 1, n + 2), (n, n + 2, n + 3)]
 kp, ku, kc, kt = (np.concatenate([a, np.array(b, a.dtype)]) for a, b in ((kp, ap), (ku, au), (kc, ac), (kt, at))); kn = np.concatenate([kn, np.tile(np.array([[0, 0, -1]], kn.dtype), (len(ap), 1))])
+# i cavi tesi da una casa all'altra sono più sottili di un pixel: con le tre facce di luce diversa lampeggiano, così hanno tutti lo stesso scuro
+for z, y, f in ((-22, 9.6, .5), (-61, 10.2, .7), (-104, 9.4, .4), (-146, 10.4, .6), (-198, 9.8, .5), (-236, 10.0, .6)):
+    i = (kp[:, 0] + 4.75) / 9.5 * 8; m = np.hypot(kp[:, 1] - (y - f * (1 - (i / 4 - 1) ** 2)), kp[:, 2] - (z + 1.2 * i / 8)) < .02; assert m.sum() == 96, m.sum(); kc[m] = np.array([.62, .64, .70])
 mm['kit'] = dict(pos=kp, nor=kn, uv=ku * [1, -1] + [0, 1], col=np.sqrt(np.clip(kc / SC, 0, 1)), tri=kt)
 du = json.load(open(TEX + '/duomo.json'))
 from triangola import ritaglio

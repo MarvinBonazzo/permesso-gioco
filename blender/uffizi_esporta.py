@@ -3,7 +3,9 @@ import sys, json, os, base64; sys.path[:0] = ['blender', 'blender/foto']
 import numpy as np, cv2
 from esporta import *
 OUT = '.cache/uscita/uffizi'; os.makedirs(OUT, exist_ok=True); COT = '.cache/cotto'; TEX = '.cache/tex'
-D = json.load(open(COT + '/uffizi.json')); M = np.load(COT + '/uffizi_mesh.npz'); FAC = json.load(open(TEX + '/facciate.json')); GEO = np.load(COT + '/uffizi_tipi.npz'); LV = np.load(COT + '/uffizi_luce.npz')
+D = json.load(open(COT + '/uffizi.json')); M = np.load(COT + '/uffizi_mesh.npz'); FAC = json.load(open(TEX + '/facciate.json')); GEO = np.load(COT + '/uffizi_tipi.npz'); LV = dict(np.load(COT + '/uffizi_luce.npz'))
+def nicchia(p): z = (p[:, 2] - D['Z0'] + D['PASSO'] / 2) % D['PASSO'] - D['PASSO'] / 2; x = np.abs(p[:, 0]); return (x > 6.89) & (x < 7.62) & (p[:, 1] > 2.12) & (p[:, 1] < 5.2) & (np.abs(z) < .75) & (p[:, 2] > D['ZF'])
+for k in LV: LV[k] = scopri(M[k + '_p'], M[k + '_n'], M[k + '_t'], LV[k], salta=nicchia(M[k + '_p']))      # le nicchie restano buie: le statue staccano
 SC = 4.6
 f = np.load(COT + '/uffizi_f.npy').astype(np.float32); f = riempi(f, f.sum(-1) < .012, 40); g = schiarisci(cv2.bilateralFilter(f, 5, .25, 1.6)); cv2.imwrite(OUT + '/luce_f.png', codifica(g, SC)[..., ::-1])
 s = np.load(COT + '/uffizi_s.npy').astype(np.float32); s = riempi(s, s.sum(-1) < .012, 8); s, TERRA = terra(schiarisci(cv2.bilateralFilter(s, 5, .3, 1.6)), SC); cv2.imwrite(OUT + '/luce_s.png', s)

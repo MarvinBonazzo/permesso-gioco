@@ -22,8 +22,8 @@ export interface Ponte extends Luogo {
   cielo: Cielo;
 }
 
-/** tratto da cui si vede l'Arno: altrove acqua e rive non si disegnano */
-const FIUME_DA = -28, FIUME_A = -176, SPECCHIO_DA = -58, SPECCHIO_A = -160;
+/** passato il ponte acqua e rive non si vedono più (prima sì: le case dell'altra riva spuntano sopra ai tetti fin dall'inizio) */
+const FIUME_A = -176, SPECCHIO_DA = -58, SPECCHIO_A = -160;
 /** il sole basso: colore sulle facciate, giro del cielo */
 const SOLE = new THREE.Color(4.1, 2.95, 1.95), GIRO = 0.44;
 
@@ -84,7 +84,7 @@ export async function creaPonte(m: Magazzino, r: THREE.WebGLRenderer): Promise<P
     libero: (x, z) => !(z < -114 && z > -122 && x > 6.2 && x < 11.2),
     update(_dt, _t, _s, cam) {
       const z = cam.position.z;
-      fiume.visible = z < FIUME_DA && z > FIUME_A;
+      fiume.visible = z > FIUME_A;
       if (z < SPECCHIO_DA && z > SPECCHIO_A) acqua.aggiorna(cam, g);
     },
   };

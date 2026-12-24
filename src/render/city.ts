@@ -26,7 +26,7 @@ const FOSCHIA = COMUNI.uFog.value.clone(), VELO = COMUNI.uFogK.value, VELO_SERA 
 /** giro del cielo: nei due luoghi il sole sta alle spalle o di lato, e davanti restano azzurro e nuvole basse */
 const GIRO: Record<WorldId, number> = { servi: 0.08, lungarno: 0.36, uffizi: 0.02, ponte: 0 };
 /** tratto in cui i due luoghi si vedono insieme, attraverso il sottopasso */
-const VEDE_DA = 246, LASCIA = 296, CIELO_NUOVO = 270.5;
+const VEDE_DA = 246, LASCIA = 296, CIELO_NUOVO = 269;
 
 /** Servono solo a mandare le forme alla scheda video: con le normali e senza. */
 const SOLO_FORMA = new THREE.MeshBasicMaterial(), SOLO_LISCIA = new THREE.MeshBasicMaterial();
@@ -57,7 +57,7 @@ function provaColori(r: THREE.WebGLRenderer): void {
   for (const f of [() => matTerra(t, t, 1, su), () => matKit(t, 1), () => matKit(t, 1, false), () => matCotto(t, t, 1), () => matFoto(t, c), () => matRiva(t, c), () => creaCielo(t).mesh.material as THREE.Material]) metti(f);
   const riflesso = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType });
   const U = Object.fromEntries(['uSpecchio', 'uOnde'].map((k) => [k, { value: t }]));
-  const acqua = (): THREE.Material => matAcqua({ ...COMUNI, ...U, uP: { value: new THREE.Matrix4() }, uCorpo: { value: c }, uSole: { value: su }, uVero: { value: 1 }, uCielo: { value: c } });
+  const acqua = (): THREE.Material => matAcqua({ ...COMUNI, ...U, uP: { value: new THREE.Matrix4() }, uOcchio: { value: new THREE.Vector3() }, uCorpo: { value: c }, uSole: { value: su }, uVero: { value: 1 }, uCielo: { value: c } });
   const prima = r.getRenderTarget();
   r.setRenderTarget(riflesso);
   r.render(scena, cam);
@@ -203,7 +203,7 @@ export async function createCity(r: THREE.WebGLRenderer, progress: (k: number) =
       if (L) {
         L.group.visible = ora === 'lungarno' || insieme;
         metti(L.group, servi ? unione : null);
-        L.passaggio?.(insieme);
+        L.passaggio?.(insieme, servi);
       }
       if (grigi.servi) grigi.servi.visible = servi;
       if (grigi.lungarno) grigi.lungarno.visible = ora === 'lungarno';
@@ -220,7 +220,7 @@ export async function createCity(r: THREE.WebGLRenderer, progress: (k: number) =
       COMUNI.uFog.value.copy(sera ? FOSCHIA_SERA : FOSCHIA);
       COMUNI.uFogK.value = sera ? VELO_SERA : VELO;
       if (cielo) cielo.mesh.visible = !sera;
-      const g = servi && s > CIELO_NUOVO ? GIRO.lungarno - giro / (2 * Math.PI) : GIRO[ora];
+      const g = servi && s > CIELO_NUOVO ? GIRO.lungarno + giro / (2 * Math.PI) : GIRO[ora];
       cielo?.gira(g);
       if (S?.group.visible) S.update(dt, time, s, cam);
       if (L?.group.visible) {

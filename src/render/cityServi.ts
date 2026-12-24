@@ -1,7 +1,7 @@
 /** Via dei Servi con la Cupola in fondo. */
 import * as THREE from 'three';
 import { matFoto, matKit, matTerra, type TintaTerra } from './cityMat';
-import { creaFacciate, fisso, type DatiFacciata, type Luogo } from './facciate';
+import { creaFacciate, fisso, primaQuesti, type DatiFacciata, type Luogo } from './facciate';
 import { MappaSole, type Magazzino } from './cityLoad';
 
 interface Dati {
@@ -12,6 +12,9 @@ interface Dati {
   muri: Record<string, number[]>;
   sole: { x0: number; z0: number; passo: number; w: number; h: number; d: string };
 }
+
+/** dove comincia la volta del sottopasso, e la sua mezzeria */
+const BOTTE = { x: -5.25, z: -268.2 };
 
 /** Le traverse finiscono contro una casa: senza, quando la camera si volta il cielo arriverebbe fino a terra. [tipo, larghezza, x, z] */
 const CHIUSURE: [string, number, number, number][] = [['34', 9.02, -27.2, -87.5], ['26', 8.48, 22.4, -87.5], ['22', 9.73, -21, -179.5], ['28', 9.27, 26, -179.5]];
@@ -36,6 +39,8 @@ export async function creaServi(m: Magazzino): Promise<Luogo> {
   for (const p of palazzi) fisso(g, p);
   fisso(g, new THREE.Mesh(geo.strada, matTerra(strada, luceS, d.scala, S, d.terra)));
   fisso(g, new THREE.Mesh(geo.kit, matKit(kit, d.scala)));
+  // il sottopasso (blender/servi.py, `botte`): dal Lungarno si vede solo quello, il resto della via coprirebbe le case
+  const volta = primaQuesti(geo.kit, (tre) => tre.every((q) => q.x < BOTTE.x + 0.02 && Math.abs(q.z - BOTTE.z) < 2.75 && q.y < 5.4));
 
   // il Duomo sta lontano: si muove con chi corre, così cresce piano come dal vero
   const cattedrale = new THREE.Group();
@@ -58,6 +63,7 @@ export async function creaServi(m: Magazzino): Promise<Luogo> {
       // dal sottopasso si vedono solo volta, pavimento e facciata con l'arco
       palazzi.forEach((p, i) => { p.visible = !solo || tipi[i] === 'volta'; });
       cattedrale.visible = fondo.visible = !solo;
+      geo.kit.setDrawRange(0, solo ? volta : Infinity);
     },
     update(_dt, _t, s, cam) {
       const vert = THREE.MathUtils.smoothstep(cam.aspect, 0.6, 1.35);

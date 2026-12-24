@@ -48,7 +48,11 @@ interface Actor {
   sun: number;
   /** la posa è già stata calcolata almeno una volta */
   fatto: boolean;
+  /** 0..1: in fondo alla via nessuno compare di colpo, si cresce in un secondo */
+  cresce: number;
 }
+/** secondi per comparire in fondo alla via, e metri oltre i quali chi è di troppo se ne va subito */
+const COMPARE = 1.1, LARGO = 42;
 
 /** Persona ferma nella scena di sconfitta o vittoria. */
 interface Extra {
@@ -150,7 +154,7 @@ export class GameView {
   private rests;
   private laundryRow = 0;
   private comparse = creaComparse();
-  private fermi = new Map<number, { row: number; size: number; sun: number; fatto: boolean }>();
+  private fermi = new Map<number, { row: number; size: number; sun: number; fatto: boolean; cresce: number }>();
   private propRows = new Map<number, number>();
 
   constructor(cast: CastAssets, private city: City) {
@@ -234,7 +238,7 @@ export class GameView {
       const size = dressTourist(this.store, row, def.kind, def.seed, this.aspetti.get(def.id));
       this.palDirty = true;
       const r = new Rng(def.seed ^ 77);
-      a = { row, size, ph: r.range(0, 6.28), t: r.range(0, 20), still: 0, gawk: 0, bump: -1, lastX: def.x, vx: 0, seen: 0, sun: 1, fatto: false };
+      a = { row, size, ph: r.range(0, 6.28), t: r.range(0, 20), still: 0, gawk: 0, bump: -1, lastX: def.x, vx: 0, seen: 0, sun: 1, fatto: false, cresce: this.modeT < 0.2 ? 1 : 0 };
       this.actors.set(def.id, a);
       this.kindOf.set(def.id, def.kind);
     }
@@ -441,7 +445,10 @@ export class GameView {
       const dx = c.x - this.hero.x, dz = c.z - this.hero.z;
       const d = Math.hypot(dx, dz);
       let a = this.fermi.get(i);
-      if (c.luogo !== f.world || this.scansate.has(i) || d > 78 || c.peso > this.vita || s > c.fino || s < c.da || (!run && d < 5.4)) {
+      // se la qualità scende nessuno sparisce sotto al naso: chi è vicino resta finché non lo si passa
+      const troppo = c.peso > this.vita && (!a || d > LARGO);
+      if (troppo && a) a.cresce = Math.min(1, a.cresce) - dt * 2.5;
+      if (c.luogo !== f.world || this.scansate.has(i) || d > 78 || (troppo && (!a || a.cresce <= 0)) || s > c.fino || s < c.da || (!run && d < 5.4)) {
         if (a) {
           this.release(a.row);
           this.fermi.delete(i);
@@ -453,20 +460,21 @@ export class GameView {
         // i turisti da schivare hanno sempre la precedenza
         if (this.free.length < 16) continue;
         const row = this.free.pop()!;
-        a = { row, size: dressTourist(this.store, row, c.kind, c.seed, c.chi), sun: this.city.sunAt(c.luogo, c.x, c.z), fatto: false };
+        a = { row, size: dressTourist(this.store, row, c.kind, c.seed, c.chi), sun: this.city.sunAt(c.luogo, c.x, c.z), fatto: false, cresce: this.modeT < 0.2 || !run ? 1 : 0 };
         this.palDirty = true;
         this.fermi.set(i, a);
       }
       // stanno fermi: basta ricalcolarli ogni tanto
-      if (!a.fatto || (this.stamp + i) % (d > 13 ? 5 : 2) === 0) {
+      if (!troppo && a.cresce < 1) a.cresce = Math.min(1, a.cresce + dt / COMPARE);
+      const fermo = a.cresce === 1;
+      if (!a.fatto || !fermo || (this.stamp + i) % (d > 13 ? 5 : 2) === 0) {
         const rest = this.rests[c.kind].rest;
         comparsaPose(this.pose, rest, time, c.posa, c.kind, c.seed, c.chi);
-        solve(this.pose, rest, c.x, c.y, c.z, c.yaw, a.size, this.store.data, this.store.rowOffset(a.row));
-        a.fatto = true;
+        solve(this.pose, rest, c.x, c.y, c.z, c.yaw, a.size * ease(a.cresce), this.store.data, this.store.rowOffset(a.row));
+        a.fatto = fermo;
       }
       this.gente(c.kind, c.chi, a.row, a.sun, d, 0, c.y);
     }
-    void dt;
   }
 
   /** Disegna una persona alla `distanza` giusta: rifinita, leggera o solo sagoma. L'ombra è sempre quella della sagoma. */
@@ -576,6 +584,8 @@ export class GameView {
       }
       a.lastX = qx;
       a.t += dt;
+      const nuovo = a.cresce < 1;
+      if (nuovo) a.cresce = Math.min(1, a.cresce + dt / COMPARE);
       const stopped = d.stop !== undefined && tau <= d.stop && !(d.vetrina && Math.abs(a.vx) > 0.3);
       const speed = stopped ? 0 : d.w, bottega = d.vetrina ?? 0, m0 = d.moves[0];
       a.still += ((stopped ? 1 : 0) - a.still) * Math.min(1, dt * 14);
@@ -615,18 +625,18 @@ export class GameView {
       const pt = toWorld(f, qx);
       // da lontano un passo di due centimetri non si vede: la posa si ricalcola un fotogramma sì e uno (o due) no
       const passo = ds > 44 ? 3 : ds > 24 ? 2 : 1, chi = this.aspetti.get(d.id);
-      this.ferma = a.fatto && (this.stamp + a.row) % passo !== 0;
+      this.ferma = a.fatto && !nuovo && (this.stamp + a.row) % passo !== 0;
       if (!this.ferma) {
         touristPose(p, this.rests[d.kind].rest, {
           kind: d.kind, chi, ph: a.ph, t: a.t, still: a.still, gawk: d.posa || d.statua || bottega ? 0 : a.gawk, eyes: eyes * verso, shoulders: sh * verso, feet: ft * verso, vx: bottega ? 0 : a.vx * verso,
           sweep: sa, sweepSide: sw?.side ?? 1, bump: a.bump, seed: d.seed, giro, catena: d.catena, posa: d.posa, vetrina: bottega ? ease((m0.from + 0.75 - tau) / 0.3) : undefined,
         });
-        solve(p, this.rests[d.kind].rest, pt.x, su, pt.z, yaw, a.size, this.store.data, this.store.rowOffset(a.row));
+        solve(p, this.rests[d.kind].rest, pt.x, su, pt.z, yaw, a.size * ease(a.cresce), this.store.data, this.store.rowOffset(a.row));
         a.fatto = true;
       }
       const sun = this.sunFor(a, world, pt.x, pt.z, dt || 1);
       this.gente(d.kind, chi, a.row, sun, Math.abs(ds), 0, bottega ? su : 0);
-      this.drawHeld(d, a, tau, qs, qx, f, sun, sa);
+      if (a.cresce > 0.6) this.drawHeld(d, a, tau, qs, qx, f, sun, sa);
       this.ferma = false;
       this.drawMarks(d, tau, f);
     }

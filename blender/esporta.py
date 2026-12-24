@@ -38,6 +38,24 @@ def riempi(a, vuoto, passi=24):
     return a
 
 LUMA = np.array([.2126, .7152, .0722], np.float32)
+def scopri(p, n, t, L, soglia=.02, raggio=2.5, salta=None):
+    """Gli angoli infilati dentro ad altri pezzi escono neri dalla cottura e fanno righe scure lungo le giunture: prendono la luce
+    del resto della loro faccia, o delle facce vicine girate allo stesso modo se è coperta tutta. 'salta' = vertici da lasciare come sono."""
+    L = np.array(L, np.float32); t = np.asarray(t).astype(int); usati = np.zeros(len(p), bool); usati[t.ravel()] = True; l = L.mean(1); veri = usati & (l >= soglia)
+    m = np.zeros(len(p), bool); q = t[(~veri[t]).any(1)]; m[q.ravel()] = True; veri &= ~(m & (l < soglia * 4))          # quasi nero accanto al nero: è coperto anche lui
+    buoni = veri.copy(); neri = usati & ~veri
+    if salta is not None: neri &= ~np.asarray(salta)
+    tutti = int(neri.sum())
+    for _ in range(2):          # due giri lungo i triangoli: bastano per una faccia di quattro lati
+        s, w = np.zeros_like(L), np.zeros(len(p), np.float32)
+        for a in range(3):
+            for b in ((a + 1) % 3, (a + 2) % 3): v = buoni[t[:, b]]; np.add.at(s, t[v, a], L[t[v, b]]); np.add.at(w, t[v, a], 1)
+        q = neri & ~buoni & (w > 0); L[q] = s[q] / w[q][:, None]; buoni |= q
+    nn = n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-6); B = np.where(veri)[0]; o = B[np.argsort(p[B, 2])]; zo = p[o, 2]; resto = np.where(neri & ~buoni)[0]; fatti = 0
+    for k in resto:
+        v = o[np.searchsorted(zo, p[k, 2] - raggio):np.searchsorted(zo, p[k, 2] + raggio)]; v = v[nn[v] @ nn[k] > .7]; d = ((p[v] - p[k]) ** 2).sum(1); j = np.argsort(d)[:6]
+        if len(j) and d[j[0]] < raggio ** 2: w = 1 / (d[j] + .02); L[k] = (L[v[j]] * w[:, None]).sum(0) / w.sum(); fatti += 1
+    print('angoli neri', tutti, 'dalla loro faccia', tutti - len(resto), 'da vicino', fatti); return L
 def terra(s, scala):
     """Luce del terreno: nella texture va solo quanta ce n'è, in grigio (compressa a colori farebbe macchie verdi e viola); la tinta, che dipende solo
     da ombra o sole, si rimette nel gioco. Restituisce immagine e tinte."""

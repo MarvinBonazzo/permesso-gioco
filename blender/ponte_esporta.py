@@ -3,8 +3,9 @@ import sys, json, os, base64; sys.path[:0] = ['blender', 'blender/foto']
 import numpy as np, cv2
 from esporta import *
 OUT = '.cache/uscita/ponte'; os.makedirs(OUT, exist_ok=True); COT = '.cache/cotto'; TEX = '.cache/tex'
-D = json.load(open(COT + '/ponte.json')); M = np.load(COT + '/ponte_mesh.npz'); GEO = np.load(COT + '/ponte_tipi.npz'); LV = np.load(COT + '/ponte_luce.npz'); BT = json.load(open(TEX + '/botteghe.json')); MU = json.load(open(TEX + '/muri.json')); RI = json.load(open(TEX + '/riva2.json')); FAC = json.load(open(TEX + '/facciate.json'))
+D = json.load(open(COT + '/ponte.json')); M = np.load(COT + '/ponte_mesh.npz'); GEO = np.load(COT + '/ponte_tipi.npz'); LV = dict(np.load(COT + '/ponte_luce.npz')); BT = json.load(open(TEX + '/botteghe.json')); MU = json.load(open(TEX + '/muri.json')); RI = json.load(open(TEX + '/riva2.json')); FAC = json.load(open(TEX + '/facciate.json'))
 SC, LA = 4.6, 2048.; CALDO = np.array([1., .86, .62], np.float32); 
+for k in LV: LV[k] = scopri(M[k + '_p'], M[k + '_n'], M[k + '_t'], LV[k])
 def chiaro(L):
     """ombra un po' più chiara; il sole basso resta d'oro invece di sbiancare: un po' meno luce e più colore"""
     L = schiarisci(L, .75, .18); l = np.maximum(L @ LUMA, 1e-5)[..., None]; k = np.clip((l - .9) / 1.6, 0, 1); return np.maximum(l + (L - l) * (1 + .55 * k), 0) / (1 + .30 * np.maximum(l - .8, 0))

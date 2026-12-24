@@ -26,7 +26,7 @@ for k in GEO['nomi']:
     mm['f_' + k] = dict(pos=pos, nor=n, uv=np.clip(np.stack([(b[:, 0] - w0) / (w1 - w0), 1 - b[:, 1] / hh], 1), 0, 1), uv1=np.clip(np.stack([(l[:, 0] - u0) / (u1 - u0), l[:, 1] / hh], 1), .002, .998), tri=t); tipi[k] = dict(img='lungarno/f_' + img, muro=FAC[img]['muro'], da='lungarno')
 mm['strada'] = dict(pos=M['strada_p'], uv=M['strada_u'] * [1, -1], uv1=M['strada_l'], tri=M['strada_t'])
 def pezzi(nome, tagli):          # a tratti lungo la strada: quello che resta alle spalle non si disegna
-    p, u, t = M[nome + '_p'], M[nome + '_u'], M[nome + '_t']; c = np.sqrt(np.clip(np.load(f'{COT}/lungarno_{nome}.npy') / SC, 0, 1)); cx = p[t][:, :, 0].mean(1)
+    p, u, t = M[nome + '_p'], M[nome + '_u'], M[nome + '_t']; c = np.sqrt(np.clip(scopri(p, M[nome + '_n'], t, np.load(f'{COT}/lungarno_{nome}.npy')) / SC, 0, 1)); cx = p[t][:, :, 0].mean(1)
     for i, (a, b) in enumerate(zip([-1e9, *tagli], [*tagli, 1e9])):
         q = t[(cx >= a) & (cx < b)]; i_, r = np.unique(q, return_inverse=True); mm[f'{nome}{i}'] = dict(pos=p[i_], uv=u[i_] * [1, -1] + [0, 1], col=c[i_], tri=r.reshape(-1, 3))
 pezzi('kit', [62]); pezzi('pietre', [32, 110]); pezzi('banco', [])

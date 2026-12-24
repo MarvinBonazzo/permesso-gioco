@@ -10,8 +10,8 @@ export interface Luogo {
   sole: (x: number, z: number) => number;
   S: THREE.Vector3;
   update: (dt: number, time: number, s: number, cam: THREE.PerspectiveCamera) => void;
-  /** vero = si vede solo dal sottopasso: resta il minimo indispensabile */
-  passaggio?: (solo: boolean) => void;
+  /** vero = si vede solo dal sottopasso: resta il minimo indispensabile; `oltre` = ci si guarda dentro dall'altra via */
+  passaggio?: (solo: boolean, oltre?: boolean) => void;
   /** la folla della sconfitta accorre attorno a un punto: butta giù quello che trova */
   folla?: (x: number, z: number, k: number) => void;
   /** si può stare in piedi qui? (cavalletti, ombrelloni, statue) */
@@ -41,6 +41,24 @@ export function creaFacciate(k: string, base: THREE.BufferGeometry, foto: THREE.
 }
 
 /** Aggiunge un oggetto fermo: la matrice si calcola una volta sola. */
+/**
+ * Riordina i triangoli mettendo per primi quelli scelti, e dice quanti indici occupano: con `setDrawRange` si può poi
+ * disegnare solo quella parte, senza un oggetto in più.
+ */
+export function primaQuesti(g: THREE.BufferGeometry, scelto: (tre: THREE.Vector3[]) => boolean): number {
+  const p = g.getAttribute('position'), v = g.index!, vecchi = v.array.slice(), dopo: number[] = [];
+  const tre = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+  let n = 0;
+  for (let t = 0; t < vecchi.length; t += 3) {
+    tre.forEach((q, k) => q.fromBufferAttribute(p, vecchi[t + k]));
+    if (scelto(tre)) for (let k = 0; k < 3; k++) v.setX(n++, vecchi[t + k]);
+    else dopo.push(vecchi[t], vecchi[t + 1], vecchi[t + 2]);
+  }
+  dopo.forEach((i, k) => v.setX(n + k, i));
+  v.needsUpdate = true;
+  return n;
+}
+
 export function fisso(g: THREE.Group, o: THREE.Object3D): void {
   o.matrixAutoUpdate = false;
   o.updateMatrix();

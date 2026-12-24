@@ -43,13 +43,13 @@ export const matAcqua = (uniforms: Record<string, THREE.IUniform>): THREE.Shader
   uniforms,
   vertexShader: /* glsl */ `
     uniform mat4 uP; varying vec3 vW; varying vec2 vP; varying vec4 vS;
-    void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vP = position.xz; vS = uP * w; gl_Position = projectionMatrix * viewMatrix * w; }`,
+    void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = position; vP = position.xz; vS = uP * w; gl_Position = projectionMatrix * viewMatrix * w; }`,
   fragmentShader: /* glsl */ `
     ${CURVA_GLSL}
-    uniform sampler2D uSpecchio, uOnde; uniform vec3 uCorpo, uFog, uSole, uCielo, uBagliore; uniform float uTempo, uVero, uFogK;
+    uniform sampler2D uSpecchio, uOnde; uniform vec3 uCorpo, uFog, uSole, uCielo, uBagliore, uOcchio; uniform float uTempo, uVero, uFogK;
     varying vec3 vW; varying vec2 vP; varying vec4 vS;
     void main(){
-      vec3 V = cameraPosition - vW; float d = length(V); V /= d;
+      vec3 V = uOcchio - vW; float d = length(V); V /= d;
       float t = uTempo;
       vec2 a = texture2D(uOnde, vP * vec2(0.021, 0.034) + t * vec2(0.0045, 0.006)).xy * 2.0 - 1.0;
       vec2 b = texture2D(uOnde, vP.yx * vec2(0.083, 0.061) + t * vec2(-0.013, 0.010)).xy * 2.0 - 1.0;
@@ -87,6 +87,8 @@ export class Acqua {
   private P = new THREE.Matrix4();
   attiva = true;
   private salta = 0;
+  private dove = new THREE.Matrix4();
+  private inversa = new THREE.Matrix4();
 
   constructor(private r: THREE.WebGLRenderer, x0: number, x1: number, z0: number, z1: number, o: { corpo?: THREE.Color; sole?: THREE.Vector3; bagliore?: THREE.Color; cielo?: THREE.Color } = {}) {
     this.rt = new THREE.WebGLRenderTarget(512, 256, { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: true, stencilBuffer: false });
@@ -98,6 +100,7 @@ export class Acqua {
       uCorpo: { value: o.corpo ?? new THREE.Color(0.115, 0.145, 0.085) },
       uSole: { value: o.sole ?? new THREE.Vector3(0.45, 0.71, 0.54).normalize() },
       uBagliore: { value: o.bagliore ?? new THREE.Color(1, 0.9, 0.72) },
+      uOcchio: { value: new THREE.Vector3() },
       uVero: { value: 1 },
       uCielo: { value: o.cielo ?? new THREE.Color(0.75, 0.95, 1.2) },
     };
@@ -118,17 +121,21 @@ export class Acqua {
   /** Disegna il riflesso visto da `cam`; `posto` è la posizione del luogo nel mondo (il gruppo del Lungarno). */
   aggiorna(cam: THREE.PerspectiveCamera, posto: THREE.Object3D): void {
     this.U.uVero.value = this.attiva ? 1 : 0;
+    posto.updateMatrixWorld();
+    // il luogo si sposta quando si passa da una via all'altra: il riflesso di prima non vale più
+    const spostato = !this.dove.equals(posto.matrixWorld);
+    if (spostato) this.inversa.copy(this.dove.copy(posto.matrixWorld)).invert();
+    cam.updateMatrixWorld();
+    this.U.uOcchio.value.setFromMatrixPosition(cam.matrixWorld).applyMatrix4(this.inversa);
     if (!this.attiva) return;
     const verticale = cam.aspect < 1;
     const w = verticale ? 288 : 512, h = verticale ? 448 : 256;
     if (this.rt.width !== w) this.rt.setSize(w, h);
     // un fotogramma sì e uno no basta: l'acqua è comunque mossa
-    if (this.salta++ % 2 && this.salta > 4) return;
-    posto.updateMatrixWorld();
+    if (this.salta++ % 2 && this.salta > 4 && !spostato) return;
     this.gruppo.matrixAutoUpdate = false;
     this.gruppo.matrix.copy(posto.matrixWorld);
     this.gruppo.matrixWorldNeedsUpdate = true;
-    cam.updateMatrixWorld();
     const v = this.vista;
     // camera ribaltata sotto il pelo dell'acqua
     const e = cam.matrixWorld.elements;

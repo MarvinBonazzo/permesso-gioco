@@ -23,7 +23,7 @@ interface Dati {
 const STATUE: readonly [number, number, number][] = [[1.9, -315.2, 1.7], [0.3, -325.5, 1.7], [-9, -363, 4.2], [-15, -384, 2.6]];
 
 /** campate disegnate con tutti i dettagli: una alle spalle, le altre davanti */
-const DIETRO = 1, VICINE = 6;
+const DIETRO = 1, VICINE = 14;
 /** base della torre: da lontano si ingrandisce, così domina il piazzale come dal vero */
 const TORRE = new THREE.Vector3(5.18, 41.9, -327.5), TORRE_LONTANA = 1.55;
 

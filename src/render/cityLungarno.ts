@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { creaCielo, matKit, matRiva, matFoto, matTerra, type TintaTerra } from './cityMat';
 import { MappaSole, type Magazzino } from './cityLoad';
-import { creaFacciate, fisso, type DatiFacciata, type Luogo } from './facciate';
+import { creaFacciate, fisso, primaQuesti, type DatiFacciata, type Luogo } from './facciate';
 import { Acqua } from './acqua';
 import { creaTransenne } from './transenne';
 import type { LightRig } from './charMaterial';
@@ -22,6 +22,9 @@ export interface Lungarno extends Luogo {
   cieloRiflesso: ReturnType<typeof creaCielo>;
 }
 
+/** da via dei Servi, attraverso l'arco, di quello che sta di qua dalle facciate non si vede niente più in alto di così (m) */
+const OLTRE_ARCO = 8;
+
 export async function creaLungarno(m: Magazzino, r: THREE.WebGLRenderer, cielo: THREE.Texture, luce: LightRig): Promise<Lungarno> {
   const [d, geo, geoS] = await Promise.all([m.json<Dati>('lungarno/dati.json'), m.modelli('lungarno/modelli.glb'), m.modelli('servi/modelli.glb')]);
   const tipi = Object.keys(d.tipi);
@@ -34,9 +37,13 @@ export async function creaLungarno(m: Magazzino, r: THREE.WebGLRenderer, cielo: 
   tipi.forEach((k, i) => fisso(g, creaFacciate(k, (d.tipi[k].da === 'servi' ? geoS : geo)[`f_${k}`], foto[i], luceF, d.scala, S, d.tipi[k].muro, d.facciate)));
   fisso(g, new THREE.Mesh(geo.strada, matTerra(strada, luceS, d.scala, S, d.terra, 0.25, new THREE.Color(0.74, 0.73, 0.73))));
   const mk = matKit(kit, d.scala), mp = matKit(pietre, d.scala), mb = matKit(banco, d.scala);
+  const case_: [THREE.BufferGeometry, number][] = [];
   for (const n of Object.keys(geo)) {
-    if (n.startsWith('kit')) fisso(g, new THREE.Mesh(geo[n], mk));
-    if (n.startsWith('pietre')) fisso(g, new THREE.Mesh(geo[n], mp));
+    if (n.startsWith('kit') || n.startsWith('pietre')) {
+      // tetti e fianchi dei palazzi, da via dei Servi, spunterebbero sopra alle sue case
+      case_.push([geo[n], primaQuesti(geo[n], (tre) => tre.some((q) => q.y <= OLTRE_ARCO || q.z >= 0.05))]);
+      fisso(g, new THREE.Mesh(geo[n], n.startsWith('kit') ? mk : mp));
+    }
     if (n.startsWith('banco')) fisso(g, new THREE.Mesh(geo[n], mb));
   }
   const mr = matRiva(riva, new THREE.Color(2.35, 2.15, 1.9));
@@ -76,7 +83,11 @@ export async function creaLungarno(m: Magazzino, r: THREE.WebGLRenderer, cielo: 
   return {
     group: g, S, acqua, cieloRiflesso,
     sole: (x, z) => sole.at(x, z),
-    passaggio(solo) { androne.visible = !solo; collare.visible = solo; },
+    passaggio(solo, oltre) {
+      androne.visible = !solo;
+      collare.visible = solo;
+      for (const [q, n] of case_) q.setDrawRange(0, oltre ? n : Infinity);
+    },
     folla: transenne.folla,
     update(_dt, _t, s, cam) {
       transenne.aggiorna(s, cam);

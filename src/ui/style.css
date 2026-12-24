@@ -182,8 +182,8 @@ button:focus-visible { outline: 3px solid var(--ocra); outline-offset: 3px; }
 .vinto .avanti small { display: block; font: 700 calc(var(--u) * .95)/1.1 'Barlow Condensed', sans-serif; white-space: nowrap; }
 .vinto .piccola { gap: 8px; margin-top: 12px; }
 .vinto .piccola .bottone { font-size: calc(var(--u) * 1.08); min-height: 44px; padding: .45em .7em .55em; }
-.vinto .aperti { position: absolute; left: 50%; top: 0; width: max-content; background: var(--giglio); color: var(--carta); border: 3px solid var(--inchiostro); padding: .22em .7em .3em; font: 700 calc(var(--u) * 1.25)/1.1 'Barlow Condensed', sans-serif; transform: translate(-50%, -58%) rotate(-1.6deg); animation: apre .5s .7s cubic-bezier(.2,1.7,.4,1) both; }
-@keyframes apre { from { transform: translate(-50%, -58%) rotate(8deg) scale(0); } }
+.vinto .aperti { position: absolute; left: 50%; top: 0; width: max-content; background: var(--giglio); color: var(--carta); border: 3px solid var(--inchiostro); padding: .22em .7em .3em; font: 700 calc(var(--u) * 1.25)/1.1 'Barlow Condensed', sans-serif; transform: translate(-50%, var(--su, -62%)) rotate(-1.6deg); animation: apre .5s .7s cubic-bezier(.2,1.7,.4,1) both; }
+@keyframes apre { from { transform: translate(-50%, var(--su, -62%)) rotate(8deg) scale(0); } }
 
 /* il soprannome: si sceglie a ogni partita */
 .soprannome { width: min(520px, 100%); pointer-events: auto; }
@@ -264,7 +264,7 @@ button:focus-visible { outline: 3px solid var(--ocra); outline-offset: 3px; }
   .titolo .giu { gap: 9px; }
   .perso .grido { font-size: min(calc(var(--u) * 3.7), 8.6vw); }
   .perso .riga { margin-top: .6em; }
-  .vinto .scheda { width: min(380px, 47vw); padding: 9px 14px 12px; }
+  .vinto .scheda { width: min(380px, 47vw); padding: 9px 14px 12px; --su: -88%; }
   .vinto h1 { font-size: min(calc(var(--u) * 1.75), 3.1vw); }
   .vinto dl { margin: 6px 0 8px; gap: 0 14px; font-size: calc(var(--u) * 1.05); }
   .vinto .soprannome { margin: 0 -6px 9px; padding: 6px 9px; }
@@ -299,7 +299,7 @@ button:focus-visible { outline: 3px solid var(--ocra); outline-offset: 3px; }
 @media (max-aspect-ratio: 1/1) and (max-height: 720px) {
   /* telefono in verticale con le barre del browser: scheda più bassa, così si vede ancora chi mangia */
   .vinto { padding-bottom: calc(var(--sab) + 16px); }
-  .vinto .scheda { padding: 12px 18px 14px; }
+  .vinto .scheda { padding: 12px 18px 14px; --su: -76%; }
   .vinto h1 { font-size: min(calc(var(--u) * 1.62), 5.5vw); }
   .vinto dl { margin: 8px 0 10px; gap: 1px 1.2em; }
   .vinto .soprannome { margin-bottom: 11px; padding: 7px 10px; }
