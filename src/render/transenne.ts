@@ -95,7 +95,7 @@ async function atlante(cartelli: readonly Cartello[]): Promise<THREE.CanvasTextu
   g.restore();
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = matchMedia('(pointer: coarse)').matches ? 2 : 8;
+  t.anisotropy = matchMedia('(pointer: coarse)').matches ? 4 : 8;
   return t;
 }
 const uv = (x: number, y: number): [number, number] => [x / AW, 1 - y / AH];

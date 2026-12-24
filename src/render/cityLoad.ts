@@ -11,12 +11,27 @@ export class Magazzino {
   private gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   private fatti = 0;
   private totale = 0;
-  constructor(r: THREE.WebGLRenderer, private avanza: (k: number) => void) {
+  constructor(private r: THREE.WebGLRenderer, private avanza: (k: number) => void) {
     this.ktx = new KTX2Loader().detectSupport(r);
-    // sul telefono il filtro del lastricato costa quasi un terzo del disegno, e la differenza non si vede
-    this.ani = Math.min(matchMedia('(pointer: coarse)').matches ? 2 : 8, r.capabilities.getMaxAnisotropy());
+    this.ani = Math.min(matchMedia('(pointer: coarse)').matches ? 4 : 8, r.capabilities.getMaxAnisotropy());
   }
+  /** quanto restano nitidi muri e lastricato visti di taglio */
   private ani: number;
+  private filtrate = new Set<THREE.Texture>();
+  /** Cambia il filtro anche alle immagini già caricate, senza rimandarle alla scheda video. */
+  filtro(n: number): void {
+    n = Math.min(n, this.r.capabilities.getMaxAnisotropy());
+    const gl = this.r.getContext(), e = gl.getExtension('EXT_texture_filter_anisotropic');
+    if (!e || n === this.ani) return;
+    this.ani = n;
+    for (const t of this.filtrate) {
+      t.anisotropy = n;
+      const g = (this.r.properties.get(t) as { __webglTexture?: WebGLTexture }).__webglTexture;
+      if (!g) continue;
+      this.r.state.bindTexture(gl.TEXTURE_2D, g);
+      gl.texParameterf(gl.TEXTURE_2D, e.TEXTURE_MAX_ANISOTROPY_EXT, n);
+    }
+  }
   /** Da qui in poi si gioca: le immagini si scompattano una alla volta, per non rubare il processore alla corsa. */
   conCalma(): void {
     this.ktx.setWorkerLimit(1);
@@ -58,6 +73,7 @@ export class Magazzino {
     return this.una(nome, () => this.conta(this.insisti(() => this.ktx.loadAsync(`${BASE}citta/${nome}.ktx2`)).then((t) => {
       t.colorSpace = THREE.SRGBColorSpace;
       t.anisotropy = this.ani;
+      this.filtrate.add(t);
       if (ripeti) t.wrapS = t.wrapT = THREE.RepeatWrapping;
       t.needsUpdate = true;
       return t as THREE.Texture;

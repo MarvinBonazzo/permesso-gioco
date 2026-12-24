@@ -93,7 +93,7 @@ export function greyProps(): Partial<Record<PropId, THREE.BufferGeometry>> {
   };
 }
 
-/** `finezza` dei personaggi visti da vicino: sul telefono, che ha lo schermo piccolo, ne basta meno. */
+/** `finezza` dei personaggi visti da vicino. */
 export function greyCast(finezza = 1): CastAssets {
   const tourists = {} as Record<Figura, CharAsset>;
   for (const k of KINDS) tourists[k] = { ...greyTourist(k, finezza), lontano: greyTourist(k, 0.55).geo };

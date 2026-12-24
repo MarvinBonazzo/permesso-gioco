@@ -18,6 +18,8 @@ export interface City {
   folla(x: number, z: number, k: number): void;
   /** niente cavalletti o statue in questo punto */
   libero(w: WorldId, x: number, z: number): boolean;
+  /** quanto restano nitidi muri e lastricato visti di taglio (1..16) */
+  filtro(n: number): void;
   /** accende o spegne i riflessi veri sull'acqua */
   riflessi(si: boolean): void;
 }

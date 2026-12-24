@@ -236,6 +236,7 @@ export async function createCity(r: THREE.WebGLRenderer, progress: (k: number) =
     },
     folla: (x, z, k) => luoghi[ora]?.folla?.(x, z, k),
     libero: (w, x, z) => luoghi[w]?.libero?.(x, z) ?? true,
+    filtro: (n) => m.filtro(n),
     riflessi: (si) => { riflessi.valore = si; },
   };
 }

@@ -10,7 +10,7 @@ import { cameraYaw, mondoDi, SWAP_S, UTURN, UTURN_END, type WorldId } from './re
 import { greyCast } from './render/assets';
 import { createCity } from './render/city';
 import type { City } from './render/cityApi';
-import { Quality } from './render/quality';
+import { motore, Quality } from './render/quality';
 import { Controls } from './input';
 import { Ui } from './ui/ui';
 import { GameAudio } from './audio/audio';
@@ -84,11 +84,21 @@ export class App {
     this.renderer.setClearColor(0xbfd9f2);
     // il controllo degli errori ferma il telefono a ogni programma nuovo: serve solo mentre si sviluppa
     this.renderer.debug.checkShaderErrors = import.meta.env.DEV;
-    this.quality = new Quality(this.renderer, params.get('q'));
+    this.quality = new Quality(motore(this.renderer), params.get('q'), this.dito);
     this.controls = new Controls(this.canvas);
     this.bindUi();
-    addEventListener('resize', () => this.resize());
-    addEventListener('orientationchange', () => setTimeout(() => this.resize(), 120));
+    // cambiare misura alla tela la cancella: qui si prende solo nota, ci pensa il prossimo fotogramma un attimo prima di disegnare
+    const cambiata = (): void => { this.cambiata = true; };
+    addEventListener('resize', cambiata);
+    addEventListener('orientationchange', () => setTimeout(cambiata, 120));
+    if (typeof ResizeObserver !== 'undefined') {
+      const oss = new ResizeObserver((e) => {
+        const b = e[0].devicePixelContentBoxSize?.[0];
+        this.punti = b ? [b.inlineSize, b.blockSize] : null;
+        cambiata();
+      });
+      try { oss.observe(this.canvas, { box: 'device-pixel-content-box' }); } catch { oss.observe(this.canvas); }
+    }
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
         this.pause();
@@ -104,7 +114,7 @@ export class App {
     this.canvas.addEventListener('webglcontextrestored', () => {
       this.contextLost = false;
       this.view.mats.main.needsUpdate = true;
-      this.resize();
+      this.quality.rimetti();
     });
   }
 
@@ -115,21 +125,41 @@ export class App {
     this.ui.setMuted(this.save.muted);
     usaPercorso(this.percorso);
     this.city = await createCity(this.renderer, (k) => this.ui.progress(k), inizio(this.percorso));
-    const cast = greyCast(this.dito ? 0.8 : 1);
+    const cast = greyCast();
     this.view = new GameView(cast, this.city);
     this.view.prime(this.renderer, this.cam.cam);
     if (this.dito) this.view.preavviso = TELEFONO.preavviso;
     this.view.onFlash = () => this.audio.flash();
     this.view.onStep = (f, bare) => this.audio.step(f, bare);
-    this.resize();
     this.ui.prova(false);
     this.home();
+    this.tara();
+    if (params.has('fps')) this.contagiri();
     this.last = performance.now();
     this.renderer.setAnimationLoop((t) => this.frame(t));
     this.audio.prepara();
     void this.codicePerTelefono();
     const auto = params.get('auto');
     if (auto !== null || this.botKind) this.start(Number(params.get('level') ?? 0) || undefined, Number(params.get('seed') ?? 0) || undefined);
+  }
+
+  /** Prova quanto disegna in fretta questo telefono, sulla strada vista come quando si corre: è ancora coperta dalla schermata di caricamento. */
+  private tara(): void {
+    this.intro = 0;
+    this.quality.tara(() => this.tick(0));
+    this.intro = 1;
+    if (this.quality.comoda) this.city.filtro(8);
+  }
+
+  /** `?fps` nell'indirizzo: quanto va veloce e a che definizione, per capire cosa succede su un telefono che non ho sottomano. */
+  private contagiri(): void {
+    const d = document.createElement('div'), q = this.quality;
+    d.style.cssText = 'position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 4px);transform:translateX(-50%);z-index:99;padding:3px 9px;border-radius:9px;background:#000b;color:#fff;font:12px/1.4 monospace;text-align:center;pointer-events:none;white-space:nowrap';
+    document.body.append(d);
+    setInterval(() => {
+      const c = this.canvas;
+      d.innerHTML = `${q.fps.toFixed(0)} fps &middot; ${c.width}x${c.height} (${Math.round(q.parte() * 100)}%)<br>gradino ${q.level} &middot; cura ${q.magra} &middot; calcoli ${q.js.toFixed(1)} &middot; disegno ${q.disegno.toFixed(1)} ms`;
+    }, 500);
   }
 
   /** Avviato da GIOCA.bat: sul titolo compare il QR per aprirlo dal telefono sulla stessa rete. */
@@ -513,11 +543,16 @@ export class App {
 
   // ---------------------------------------------------------------- fotogramma
 
+  private cambiata = true;
+  /** la tela in punti veri dello schermo, se il browser li dice: anche mezzo punto di differenza sfoca tutto */
+  private punti: [number, number] | null = null;
+  /** Mette a misura tela e inquadratura. */
   resize(): void {
-    const w = this.canvas.clientWidth || innerWidth;
-    const h = this.canvas.clientHeight || innerHeight;
+    this.cambiata = false;
+    const c = this.canvas, w = c.clientWidth || innerWidth, h = c.clientHeight || innerHeight, d = window.devicePixelRatio || 1, p = this.punti;
     this.largo = Math.max(1, innerWidth);
-    this.quality.resize(w, h);
+    if (p && Math.abs(p[0] - w * d) < 2 && Math.abs(p[1] - h * d) < 2) this.quality.resize(p[0], p[1], d);
+    else this.quality.resize(Math.round(w * d), Math.round(h * d), d);
     this.cam.resize(w, h);
   }
 
@@ -527,12 +562,17 @@ export class App {
     const vero = (now - this.last) / 1000, real = Math.min(0.05, Math.max(0, vero));
     this.last = now;
     if (this.contextLost) return;
+    const t0 = performance.now();
     this.tick(real);
-    this.quality.frame(vero, this.state === 'run' && !this.attesa, this.state === 'title' || this.state === 'menu');
+    this.quality.frame(vero, performance.now() - t0, this.state === 'run' && !this.attesa);
   }
 
   /** Un fotogramma di `real` secondi. I test lo chiamano a mano per avere scatti ripetibili. */
   tick(real: number, draw = true): void {
+    if (draw) {
+      if (this.cambiata) this.resize();
+      this.quality.applica();
+    }
     let dt = real * this.speed;
     const sim = this.sim, duomo = PERCORSO.id === 'duomo';
     if (this.state === 'paused') dt = 0;
@@ -714,9 +754,10 @@ export class App {
   /** Fotografa la scena a una misura qualsiasi: serve per l'immagine da condividere. */
   scatta(w: number, h: number, su: number): HTMLCanvasElement {
     const r = this.renderer, c = this.cam;
-    const era = [c.spostaX, c.spostaY] as const, pr = r.getPixelRatio();
+    const era = [c.spostaX, c.spostaY] as const;
     this.endT = Math.max(this.endT, 1.8);
-    r.setPixelRatio(1);
+    this.resize();
+    this.quality.applica(); // niente misure in sospeso: cambierebbero la foto
     r.setSize(w, h, false);
     c.resize(w, h);
     c.spostaX = 0;
@@ -727,8 +768,8 @@ export class App {
     foto.height = h;
     foto.getContext('2d')!.drawImage(r.domElement, 0, 0);
     [c.spostaX, c.spostaY] = era;
-    r.setPixelRatio(pr);
-    this.resize();
+    this.quality.rimetti();
+    this.cambiata = true;
     this.tick(0);
     return foto;
   }
