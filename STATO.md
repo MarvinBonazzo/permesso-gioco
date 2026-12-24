@@ -14,14 +14,20 @@ Lavoro in corso, un pezzo alla volta, pubblicando ogni pezzo finito:
 6. [ ] Personaggi nuovi e leggeri (bozza non compilabile in `.cache/aspetti-bozza.ts`).
 7. [ ] Classifica pubblica col nome legato al telefono.
 
-## Percorso 2 (Uffizi e Signoria): progetto
-- Si corre verso nord: piazzale degli Uffizi con la torre di Palazzo Vecchio in asse, poi piega leggera a sinistra e piazza della Signoria. Arrivo in fondo alla piazza: la scena della vittoria guarda indietro verso Palazzo Vecchio e Loggia dei Lanzi.
-- Ora: pomeriggio (sole alle spalle a sinistra, elevazione circa 50 gradi): ala destra, torre e palazzo in sole, ala sinistra in ombra. Ponte Vecchio (percorso 3) sara' al tramonto.
-- Piante vere in `.cache/osm/{signoria,ponte}.json` (disegno con `.cache/osm/pianta.py`). Asse del piazzale a 18,9 gradi da nord; facciate a circa 13 m l'una dall'altra; lo spigolo di Palazzo Vecchio sporge fino all'asse.
-- Foto: `.cache/foto/Façana_de_les_porxades_dels_Uffizi_de_Florència.jpg` (campata intera, quasi frontale), `Uffizi_13398546573.jpg` (pilastri con le statue), `2016_Piazzale_degli_Uffizi.jpg` (inquadratura di riferimento). Liste in `.cache/commons`, fogli con `.cache/fogli.py`.
+## Percorso 2 (Uffizi e Signoria): progetto e misure
+Fatto: `blender/foto/uffizi_orto.py` (campata degli Uffizi), `uff_orto.py` (piani raddrizzati: pv, pv85, gen, nord, case), `rilievi_uff.py`, `componi_uff.py` -> `.cache/tex/f_{uffizi,pv,gen,case,nord}.png`; `statue.py` + `pezzi_uff.py` -> `.cache/tex/pezzi.png/json` (statue ritagliate, torre, colonna, bugna, intonaco, cornice, fascia).
+Da fare, in ordine: `blender/uffizi.py` (scena, cottura), `uffizi_esporta.py`, voce `uffizi` in `scripts/impacchetta.mjs`, `src/render/cityUffizi.ts`, percorsi nel gioco (levels/course/path/sim/bots/app/ui/save), livelli 7-9, prove, pubblicazione. Poi percorso 3 (Ponte Vecchio).
 
-- Altre foto gia' scaricate: `Palazzo_Vecchio_panorama_verticale.jpg` (prospetto con la torre, la migliore), `Palacio_Viejo_..._DD_97.jpg`, `Firenze_Palazzo_Vecchio_Esterno_Lato_Ovest_7.jpg`, `Firenze_loggia_dei_lanzi_2020_03.jpg` (prospetto senza folla). Lato sud del palazzo: riusare le colonne di finestre di sinistra della facciata.
-- Misure vere: palazzo largo 45 m, merli a 43 m, torre 94 m; loggia larga circa 38 m, alta 21 m; campata degli Uffizi circa 11 m, gronda a circa 20 m.
+Coordinate di gioco (x a destra, corsa verso -z, metri):
+- Piazzale da z=+33 a z=-297: ali con il muro a x=-7 e x=+7, 30 campate da 11 m per parte. Terreno 0; gradini fino a x=+-5,8 (tre alzate, in cima .45); colonne sotto il muro; loggia fonda 5,5 m; la facciata `uffizi` parte da y=6,4 (la sua quota 0 e' sotto la trabeazione); gronda a y=22,7. Corsia +-2,5 al centro.
+- Palazzo Vecchio: spigolo di sud-ovest in (5, -310); la facciata sulla piazza va da li' a (-0,7, -355), cioe' e' girata di 7,3 gradi a sinistra; u della texture cresce da nord a sud (u=44,9 allo spigolo sud). Il fianco sud va da (5,-310) verso +x. Torre: asse a 17,2 m dallo spigolo sud, fronte a filo del ballatoio (d=1,75), larga 8,3 m il fusto e 11 m il coronamento, cima dei merli a 88 m, si parte da 42 m.
+- Loggia dei Lanzi: fianco sul prolungamento dell'ala sinistra (x=-7, z da -297 a -310), fronte sulla piazza a z=-310 da x=-7 a x=-44, tre archi, alta 24 m.
+- Strada: dritta fino a z=-300, curva a sinistra con raggio 35 per 49 gradi (centro in (-35,-300)), poi dritta per 60-65 m da (-12,-326,4) nella direzione (-.755,-.656). Transenne ai lati nella piazza.
+- Ercole in (1,7, -314,8), David in (.1,-325), Nettuno verso (-5,-362), Cosimo a cavallo piu' a nord.
+- Palazzo di fronte (`gen`, 38 m) da (-61,9,-332,8) a (-74,2,-368,7), guarda verso est. Lato nord: linea da (-69,6,-383) nella direzione (.946,-.324): prima `nord` (42 m), poi `case`. `case` anche a ovest della loggia, da (-47,-312) verso (-80,-335).
+- Dietro la partenza (z=+35) la Serliana verso l'Arno: si riusa `lungarno/f_uff`.
+- Sole: S = (-.478, .788, .387), pomeriggio, alle spalle a sinistra: ala sinistra e corsia in ombra, ala destra, torre e piazza al sole.
+- La signora/il signore in bianco fermo davanti al pilastro (foto 107) e' una statua vivente: buona idea per un personaggio.
 
 ## Finito
 - Sei livelli in due luoghi: via dei Servi (1-3) e Lungarno davanti agli Uffizi, verso est (4-5) e verso Ponte Vecchio (6).
