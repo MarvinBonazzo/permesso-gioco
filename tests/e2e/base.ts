@@ -35,7 +35,7 @@ export const stato = (page: Page): Promise<string> => page.evaluate(() => window
  * (o prima sui percorsi appena aperti, se `continua` è falso). */
 export async function vinci(page: Page, seme: number, { secondi = 5, continua = true } = {}): Promise<void> {
   // tutta la partita passa in un attimo: il secondo luogo dev'essere già arrivato, sennò il gioco si ferma ad aspettarlo
-  await page.waitForFunction(() => window.permesso.city.ready('lungarno'), null, { timeout: 40_000 });
+  await page.waitForFunction(() => window.permesso.city.ready(({ duomo: 'lungarno', signoria: 'uffizi', ponte: 'ponte', inferno: 'inferno' } as Record<string, string>)[window.permesso.percorso]), null, { timeout: 60_000 });
   await page.evaluate(([seme, secondi]) => {
     const g = window.permesso, poll = g.controls.poll;
     g.start(undefined, seme);

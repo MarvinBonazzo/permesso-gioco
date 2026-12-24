@@ -18,7 +18,7 @@ const browser = await chromium.launch({ channel: 'chromium', args: ['--use-angle
 const page = await (await browser.newContext(V[vista])).newPage();
 await page.goto(`http://127.0.0.1:${port}/?mute=1&q=alta&tutto&percorso=${percorso}`);
 await page.waitForFunction(() => window.permesso?.state === 'title', null, { timeout: 60000 });
-await page.waitForFunction((p) => ({ duomo: ['servi', 'lungarno'], signoria: ['uffizi'], ponte: ['ponte'] })[p].every((w) => window.permesso.city.ready(w)), percorso, { timeout: 60000 });
+await page.waitForFunction((p) => ({ duomo: ['servi', 'lungarno'], signoria: ['uffizi'], ponte: ['ponte'], inferno: ['inferno'] })[p].every((w) => window.permesso.city.ready(w)), percorso, { timeout: 60000 });
 const r = await page.evaluate(([da, a, cura, seme]) => {
   const g = window.permesso, vi = g.view, W = innerWidth, H = innerHeight;
   g.renderer.setAnimationLoop(null);

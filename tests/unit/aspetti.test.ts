@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { generateCourse, usaPercorso } from '../../src/game/course';
-import { ASPETTI, assegna, creaAspetto, numero } from '../../src/render/aspetti';
+import { ASPETTI, assegna, creaAspetto, DANNATI, numero } from '../../src/render/aspetti';
 import { BoneStore, PAL } from '../../src/render/charMaterial';
 import { dressTourist } from '../../src/render/cast';
 
 describe('personaggi speciali', () => {
-  it.each(['duomo', 'signoria', 'ponte'] as const)('%s: dallo stesso seme sempre gli stessi, mai due uguali vicini', (p) => {
+  it.each(['duomo', 'signoria', 'ponte', 'inferno'] as const)('%s: dallo stesso seme sempre gli stessi, mai due uguali vicini', (p) => {
     usaPercorso(p);
     const visti = new Set<string>();
     for (let seme = 1; seme <= 20; seme++) {
@@ -18,7 +18,7 @@ describe('personaggi speciali', () => {
         visti.add(a);
         // la statua che salta è una mossa, non una comparsata: può capitare più spesso
         if (t.statua) { expect(a).toBe('statua'); dove.set(a, t.sc); continue; }
-        expect(t.sc - (dove.get(a) ?? -1e9), `${a} al metro ${t.sc.toFixed(0)}`).toBeGreaterThan(60);
+        expect(t.sc - (dove.get(a) ?? -1e9), `${a} al metro ${t.sc.toFixed(0)}`).toBeGreaterThan(DANNATI.includes(a) ? 6.9 : 60);
         dove.set(a, t.sc);
         // chi ha una mossa sua deve tenere in mano quello che gli serve
         expect(t.giro || t.spalle || t.vetrina, a).toBeFalsy();
@@ -27,11 +27,14 @@ describe('personaggi speciali', () => {
       }
       // un po' di pepe, non una parata
       expect(chi.size / tutti.length).toBeGreaterThan(0.05);
-      expect(chi.size / tutti.length).toBeLessThan(0.4);
+      expect(chi.size / tutti.length).toBeLessThan(p === 'inferno' ? 0.6 : 0.4);
     }
     usaPercorso('duomo');
     // la nonna arriva solo dove passano i trolley
-    expect(ASPETTI.filter((a) => !visti.has(a) && a !== 'nonna')).toEqual([]);
+    if (p === 'inferno') expect(DANNATI.filter((a) => !visti.has(a)), 'laggiù ci sono tutti').toEqual([]);
+    else expect(ASPETTI.filter((a) => !visti.has(a) && a !== 'nonna' && !DANNATI.includes(a))).toEqual([]);
+    // diavoli e anime restano laggiù: a Firenze non se ne parla
+    if (p !== 'inferno') expect(DANNATI.filter((a) => visti.has(a))).toEqual([]);
   });
 
   it('ognuno ha un colore per ogni pezzo che ha addosso', () => {

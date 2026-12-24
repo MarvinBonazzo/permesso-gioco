@@ -73,7 +73,7 @@ test('pausa da sola quando cambi app, rotazione, memoria negata', async ({ page 
   expect(m.buffer).toBeCloseTo(v.height / v.width, 1);
 });
 
-for (const percorso of ['duomo', 'signoria', 'ponte'] as const) test(`pesi: poco per cominciare, poco in tutto: ${percorso}`, async ({ page }, info) => {
+for (const percorso of ['duomo', 'signoria', 'ponte', 'inferno'] as const) test(`pesi: poco per cominciare, poco in tutto: ${percorso}`, async ({ page }, info) => {
   test.skip(!info.project.name.startsWith('chromium'), 'basta un motore');
   const peso = new Map<string, number>(), prima = new Set<string>();
   let titolo = false;
@@ -81,7 +81,7 @@ for (const percorso of ['duomo', 'signoria', 'ponte'] as const) test(`pesi: poco
   page.on('response', async (r) => { peso.set(r.url(), (await r.body().catch(() => Buffer.alloc(0))).length); });
   await apri(page, `percorso=${percorso}`);
   titolo = true;
-  await page.waitForFunction((w) => window.permesso.city.ready(w), ({ duomo: 'lungarno', signoria: 'uffizi', ponte: 'ponte' } as const)[percorso], { timeout: 40_000 });
+  await page.waitForFunction((w) => window.permesso.city.ready(w), ({ duomo: 'lungarno', signoria: 'uffizi', ponte: 'ponte', inferno: 'inferno' } as const)[percorso], { timeout: 40_000 });
   await page.waitForTimeout(300);
   const mb = (f: (u: string) => boolean): number => [...peso].filter(([u]) => f(u)).reduce((a, [, n]) => a + n, 0) / 1e6;
   const inizio = mb((u) => prima.has(u) && (percorso !== 'duomo' || !u.includes('/lungarno/'))), tutto = mb(() => true);

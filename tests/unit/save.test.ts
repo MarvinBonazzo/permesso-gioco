@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { load, primato, sbloccati, store } from '../../src/save';
+import { apertoSegreto, load, primato, sbloccati, store } from '../../src/save';
 
 /** la memoria del browser, finta */
 function memoria(dentro: Record<string, string> = {}): Record<string, string> {
@@ -22,6 +22,18 @@ describe('memoria delle partite', () => {
     expect(sbloccati(s)).toBe(true);
     store(s);
     expect(sbloccati(load()), 'resta così anche domani').toBe(true);
+  });
+  it('il percorso segreto si apre solo battendo l’ultimo, non prima', () => {
+    memoria();
+    const s = load();
+    expect(apertoSegreto(s, 'inferno')).toBe(false);
+    for (const id of ['duomo', 'signoria'] as const) primato(s, id).wins = 5;
+    Object.assign(primato(s, 'ponte'), { games: 40, reached: 12, bestMeters: 499 });
+    expect(apertoSegreto(s, 'inferno'), 'non basta arrivarci vicino').toBe(false);
+    primato(s, 'ponte').wins = 1;
+    expect(apertoSegreto(s, 'inferno')).toBe(true);
+    store(s);
+    expect(apertoSegreto(load(), 'inferno'), 'resta così anche domani').toBe(true);
   });
   it('chi era già arrivato in fondo prima di questa versione ha tutto aperto', () => {
     memoria({ 'permesso.v1': JSON.stringify({ bestPoints: 30000, wins: 2, games: 40, reached: 6, muted: true, percorso: 'ponte', regole: 2, altri: {} }) });

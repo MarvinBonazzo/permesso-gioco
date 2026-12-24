@@ -15,7 +15,7 @@ const { server, port } = await serve(process.env.DIST ?? 'dist', 0, '127.0.0.1')
 const browser = await chromium.launch({ channel: 'chromium', args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'] });
 const page = await (await browser.newContext({ viewport: { width: VISTE[0], height: VISTE[1] }, deviceScaleFactor: VISTE[2] })).newPage();
 await page.goto(`http://127.0.0.1:${port}/?mute=1&q=alta&tutto&percorso=${percorso}`);
-await page.waitForFunction((w) => window.permesso?.state === 'title' && w.every((x) => window.permesso.city.ready(x)), { duomo: ['servi', 'lungarno'], signoria: ['uffizi'], ponte: ['ponte'] }[percorso], { timeout: 60000 });
+await page.waitForFunction((w) => window.permesso?.state === 'title' && w.every((x) => window.permesso.city.ready(x)), { duomo: ['servi', 'lungarno'], signoria: ['uffizi'], ponte: ['ponte'], inferno: ['inferno'] }[percorso], { timeout: 60000 });
 const r = await page.evaluate(([passo, foto]) => {
   const g = window.permesso, gl = g.renderer.getContext(), out = [], somma = new Map();
   g.renderer.setAnimationLoop(null); g.home(); g.start(undefined, 77);

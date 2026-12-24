@@ -87,4 +87,14 @@ describe('giocatori finti', () => {
     expect(w).toBeGreaterThan(0);
     expect(w).toBeLessThan(0.035);
   }, 240000);
+
+  it('il percorso segreto è quasi impossibile, ma un passaggio c’è sempre', async () => {
+    const [p, b] = [await torneo('perfetto', 300, false, 'inferno'), await torneo('bravo', 400, false, 'inferno')];
+    expect(p.length).toBe(300);
+    expect(p.filter((x) => !x.won || x.hits)).toEqual([]);
+    const w = b.filter((x) => x.won).length / b.length, oltre = b.filter((x) => x.level > 13).length / b.length;
+    process.stdout.write(`inferno: bravo ${(w * 100).toFixed(1)}% su ${b.length}, oltre il primo livello ${(oltre * 100).toFixed(0)}%\n`);
+    expect(w).toBeLessThan(0.006);
+    expect(oltre, 'il secondo livello almeno si deve vedere').toBeGreaterThan(0.4);
+  }, 240000);
 });

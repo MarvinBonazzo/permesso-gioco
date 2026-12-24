@@ -103,7 +103,7 @@ describe.each(PERCORSI.map((p) => [p.id, p] as const))('percorso %s', (id, def) 
   it('sei urti e si perde', () => {
     const c = generateCourse(7);
     const sim = new Sim(c);
-    let hits = 0;
+    let hits = 0, ripresi = 0;
     let guard = 0;
     while (sim.state === 'run' && guard++ < 60 * 240) {
       // si butta apposta addosso al turista più vicino
@@ -114,11 +114,11 @@ describe.each(PERCORSI.map((p) => [p.id, p] as const))('percorso %s', (id, def) 
         if (d > 0 && d < bd) { bd = d; best = t.x; }
       }
       sim.step({ ...emptyInput(), target: best });
-      for (const e of sim.events) if (e.type === 'hit') hits++;
+      for (const e of sim.events) if (e.type === 'hit') hits++; else if (e.type === 'laundry' && e.garment) ripresi++;
       sim.events.length = 0;
     }
     expect(sim.state).toBe('lost');
-    expect(hits).toBe(6);
+    expect(hits - ripresi).toBe(6);
     expect(sim.worn).toBe(0);
   });
 
@@ -126,9 +126,10 @@ describe.each(PERCORSI.map((p) => [p.id, p] as const))('percorso %s', (id, def) 
     const c = generateCourse(11);
     const boxes: Box[] = [];
     for (const w of c.waves) for (const t of w.tourists) {
+      if (t.fuoco) continue; // le fiammate ci sono solo quando bruciano
       const n = touristBoxes(t, ownTau(t, w, 0.5), boxes);
       expect(n).toBeGreaterThan(0);
-      for (let i = 0; i < n; i++) expect(boxes[i].hw).toBeLessThan(t.giro ? 0.7 : 0.4);
+      for (let i = 0; i < n; i++) expect(boxes[i].hw).toBeLessThan(t.giro ? 0.7 : t.masso ? 0.5 : 0.4);
     }
   });
 });

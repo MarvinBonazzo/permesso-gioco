@@ -10,7 +10,7 @@ const [dist = 'dist', percorso = 'duomo'] = process.argv.slice(2);
 const V = { tel: { viewport: { width: 412, height: 915 }, hasTouch: true, isMobile: true }, telo: { viewport: { width: 915, height: 412 }, hasTouch: true, isMobile: true }, pc: { viewport: { width: 1280, height: 720 } } };
 const { server, port } = await serve(dist, 0, '127.0.0.1');
 const browser = await chromium.launch({ channel: 'chromium', args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'] });
-const luogo = { duomo: 'lungarno', signoria: 'uffizi', ponte: 'ponte' }[percorso];
+const luogo = { duomo: 'lungarno', signoria: 'uffizi', ponte: 'ponte', inferno: 'inferno' }[percorso];
 await Promise.all(Object.entries(V).map(async ([vista, v]) => {
   const p = await (await browser.newContext(v)).newPage();
   await p.goto(`http://127.0.0.1:${port}/?mute=1&q=bassa&tutto&percorso=${percorso}`);
@@ -34,7 +34,7 @@ await Promise.all(Object.entries(V).map(async ([vista, v]) => {
       if (dp > 0.06 + 2.5 * vicini(0) || df > 0.004 + 2.5 * vicini(1) || da > 0.15 + 2.5 * vicini(2)) out.push(`${q[i].s.toFixed(2)} m: posizione ${dp.toFixed(3)}, mira ${df.toFixed(4)}, apertura ${da.toFixed(2)}`);
     }
     return { n: q.length, fino: q.at(-1)?.s, out };
-  }, { duomo: 592, signoria: 492, ponte: 492 }[percorso]);
+  }, { duomo: 592, signoria: 492, ponte: 492, inferno: 592 }[percorso]);
   console.log(`${percorso} ${vista}: ${r.n} passi fino a ${r.fino?.toFixed(0)} m, ${r.out.length} scatti${r.out.length ? '\n  ' + r.out.slice(0, 12).join('\n  ') : ''}`);
 }));
 await browser.close();

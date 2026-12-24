@@ -8,6 +8,7 @@ for (const [percorso, luoghi, metri] of [
   ['duomo', ['servi', 'lungarno'], [3, 40, 86, 150, 230, 300, 380, 470, 560]],
   ['signoria', ['uffizi'], [1, 5, 9, 16, 24, 60, 180, 320, 420, 480]],
   ['ponte', ['ponte'], [2, 9, 60, 160, 260, 360, 470]],
+  ['inferno', ['inferno'], [2, 12, 60, 130, 192, 204, 280, 388, 404, 480, 570]],
 ] as const) {
   test(`niente superfici doppie nello sfondo: ${percorso}`, async ({ page, browserName }) => {
     test.skip(browserName !== 'chromium', 'la città è la stessa in tutti i browser');

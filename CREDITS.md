@@ -135,16 +135,19 @@ Da Wikimedia Commons, usate per le texture della città o come riferimento. Sono
 ## Materiali e cielo
 
 - [Poly Haven](https://polyhaven.com/license), CC0. Cieli: kloofendal_48d_partly_cloudy_puresky (mattina) e kloppenheim_06_puresky (tramonto). Materiali scaricati per le superfici: beige_wall_002, clay_roof_tiles_02, clay_roof_tiles_03, concrete_wall_006, concrete_wall_008, damaged_plaster, granite_tile, grey_plaster_02, grey_plaster_03, large_sandstone_blocks_01, marble_01, medieval_blocks_03, medieval_red_brick, mossy_sandstone, oak_wood_planks, old_sandstone_02, pavement_01, plastered_wall_03, rock_tile_floor, roof_09, rough_pine_door, rustic_stone_wall, sandstone_blocks_08, seaworn_sandstone_brick, stone_pavers, white_plaster_02, wood_planks, wooden_garage_door, worn_mossy_plasterwall, yellow_plaster.
+- Altre pietre da [Poly Haven](https://polyhaven.com/license), CC0: rocce scansionate mountainside, namaqualand_cliff_01, namaqualand_cliff_02, rock_07, rock_face_01 e la statua gothic_statue; materiali dark_rock, medieval_wall_02, rock_wall_10, volcanic_rock_tiles.
+- [ambientCG](https://ambientcg.com), CC0: Rock035, Lava001, Ice003, Ice004.
 
 ## Caratteri
 
 - Bowlby One, ridotto e rinominato "Permesso Grido", e Barlow Condensed: [SIL Open Font License 1.1](https://openfontlicense.org), testo completo nella cartella `licenze`.
-- Insegne dipinte con Lobster, Limelight, Old Standard TT, Great Vibes, Playfair Display SC e Federo, da Google Fonts: SIL Open Font License 1.1.
+- Insegne dipinte con Lobster, Limelight, Old Standard TT, Great Vibes, Playfair Display SC e Federo, iscrizioni su pietra con Cinzel, da Google Fonts: SIL Open Font License 1.1.
 
 ## Musica e suoni
 
 - Tutto sintetizzato dal codice del gioco: nessuna registrazione, nessun campione. Gli arrangiamenti sono originali.
-- Melodie, tutte di pubblico dominio: *Tarantella napoletana* e *Quadriglia napoletana* (tradizionali), *Funiculì funiculà* (Luigi Denza, 1880), *Santa Lucia* (aria napoletana pubblicata da Teodoro Cottrau, 1849).
+- Melodie, tutte di pubblico dominio: *Tarantella napoletana* e *Quadriglia napoletana* (tradizionali), *Funiculì funiculà* (Luigi Denza, 1880), *Santa Lucia* (aria napoletana pubblicata da Teodoro Cottrau, 1849), *Dies irae* (sequenza gregoriana del Duecento).
+- I versi antichi che capita di leggere in giro sono di Dante Alighieri, pubblico dominio.
 - Note controllate sulle trascrizioni raccolte da [abcnotation.com](https://abcnotation.com) e [The Session](https://thesession.org).
 
 ## Programmi

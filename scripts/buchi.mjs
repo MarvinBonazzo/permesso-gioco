@@ -8,11 +8,11 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { serve } from './statico.mjs';
 const QUANTI = +(process.env.QUANTI ?? 14), FOTO = process.env.FOTO;
 if (FOTO) mkdirSync(FOTO, { recursive: true });
-const [quali = 'duomo,signoria,ponte', viste = 'pc,tel', passo = '2'] = process.argv.slice(2);
+const [quali = 'duomo,signoria,ponte,inferno', viste = 'pc,tel', passo = '2'] = process.argv.slice(2);
 const { server, port } = await serve(process.env.DIST ?? 'dist', 0, '127.0.0.1');
 const browser = await chromium.launch({ channel: 'chromium', args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'] });
 const VISTE = { pc: [800, 450], tel: [270, 600], telo: [800, 369], tavola: [450, 600] };
-const MONDI = { duomo: ['servi', 'lungarno'], signoria: ['uffizi'], ponte: ['ponte'] };
+const MONDI = { duomo: ['servi', 'lungarno'], signoria: ['uffizi'], ponte: ['ponte'], inferno: ['inferno'] };
 let male = 0;
 await Promise.all(quali.split(',').flatMap((p) => viste.split(',').map(async (v) => {
   const page = await browser.newPage({ viewport: { width: VISTE[v][0], height: VISTE[v][1] } });

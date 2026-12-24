@@ -197,21 +197,21 @@ const PONTE: LevelDef[] = [
 const INFERNO: LevelDef[] = [
   {
     id: 13, place: 'gola', from: 0, to: 200, speed: 10.6, speedEnd: 11.2,
-    warn: 0.36, warnChance: 0.5, minGap: 0.8, gap: [0.84, 0.98], beat: [0.84, 0.7], free: 20, tail: 1.2,
+    warn: 0.36, warnChance: 0.5, minGap: 0.8, gap: [0.84, 0.96], beat: [0.84, 0.68], free: 20, tail: 1.2,
     fill: 1, move: 0.92,
-    weights: { fiammata: 1.5, masso: 1.0, muro: 1.0, comitiva: 0.5, selfie: 0.6, slalom: 0.6, zigzag: 0.5, catena: 0.6, giravolta: 0.6, coppia: 0.6, finta: 0.4 }, laundry: true, difesa: 0.55,
+    weights: { fiammata: 1.6, masso: 1.0, muro: 1.0, comitiva: 0.5, selfie: 0.6, slalom: 0.6, zigzag: 0.5, catena: 0.6, giravolta: 0.6, coppia: 0.5, finta: 0.4 }, laundry: true, difesa: 0.6,
   },
   {
     id: 14, place: 'dite', from: 200, to: 400, speed: 11.4, speedEnd: 12.0,
-    warn: 0, warnChance: 0, minGap: 0.8, gap: [0.83, 0.96], beat: [0.78, 0.66], free: 16, tail: 1.2,
+    warn: 0, warnChance: 0, minGap: 0.8, gap: [0.82, 0.9], beat: [0.68, 0.56], free: 16, tail: 1.2,
     fill: 1, move: 0.94,
-    weights: { fiammata: 1.8, masso: 0.6, statua: 1.0, attraversa: 0.6, finta: 0.8, trappola: 0.9, muro: 1.1, slalom: 0.6, indietro: 0.6, zigzag: 0.5, giravolta: 0.5, coppia: 0.5 }, laundry: true, difesa: 0.6,
+    weights: { fiammata: 2.0, masso: 0.6, statua: 0.8, attraversa: 0.5, finta: 0.6, trappola: 0.9, muro: 1.5, slalom: 1.2, indietro: 0.6, zigzag: 0.9, giravolta: 0.5, coppia: 0.4 }, laundry: true, difesa: 0.7,
   },
   {
-    id: 15, place: 'cocito', from: 400, to: 600, speed: 12.2, speedEnd: 13.0,
-    warn: 0.32, warnChance: 0.3, minGap: 0.8, gap: [0.82, 0.92], beat: [0.72, 0.58], free: 16, tail: 1.2,
+    id: 15, place: 'cocito', from: 400, to: 600, speed: 12.4, speedEnd: 13.6,
+    warn: 0.32, warnChance: 0.3, minGap: 0.8, gap: [0.82, 0.88], beat: [0.64, 0.52], free: 14, tail: 1.0,
     fill: 1, move: 0.92,
-    weights: { fiammata: 1.5, masso: 0.9, muro: 1.6, comitiva: 0.6, slalom: 0.9, trappola: 0.9, statua: 0.7, catena: 0.6, giravolta: 0.5, attraversa: 0.4, zigzag: 0.5, coppia: 0.5 }, laundry: true, difesa: 0.65,
+    weights: { fiammata: 1.8, masso: 0.8, muro: 2.0, comitiva: 0.8, slalom: 1.6, trappola: 0.9, statua: 0.6, catena: 0.4, giravolta: 0.5, attraversa: 0.4, zigzag: 1.0, coppia: 0.4 }, laundry: true, difesa: 0.75,
   },
 ];
 

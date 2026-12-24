@@ -8,11 +8,14 @@ o = ['# Crediti', '', "Fonti e licenze di tutto quello che c'è nel gioco. Gioco
 for v in sorted(F.values(), key=lambda v: (pulito(v['by']).lower(), v['title'])):
     t = pulito(re.sub(r'^File:|\.(jpe?g|png|tiff?)$', '', v['title'], flags=re.I)); u = v['page'].replace('(', '%28').replace(')', '%29'); l = v.get('licurl') or ''
     o.append(f"- [{t}]({u}), {pulito(v['by'])}, " + (f"[{v['lic']}]({l})" if l else v['lic']))
-o += ['', '## Materiali e cielo', '', '- [Poly Haven](https://polyhaven.com/license), CC0. Cieli: kloofendal_48d_partly_cloudy_puresky (mattina) e kloppenheim_06_puresky (tramonto). Materiali scaricati per le superfici: ' + ', '.join(PH) + '.', '',
+o += ['', '## Materiali e cielo', '', '- [Poly Haven](https://polyhaven.com/license), CC0. Cieli: kloofendal_48d_partly_cloudy_puresky (mattina) e kloppenheim_06_puresky (tramonto). Materiali scaricati per le superfici: ' + ', '.join(PH) + '.',
+ '- Altre pietre da [Poly Haven](https://polyhaven.com/license), CC0: rocce scansionate mountainside, namaqualand_cliff_01, namaqualand_cliff_02, rock_07, rock_face_01 e la statua gothic_statue; materiali dark_rock, medieval_wall_02, rock_wall_10, volcanic_rock_tiles.',
+ '- [ambientCG](https://ambientcg.com), CC0: Rock035, Lava001, Ice003, Ice004.', '',
  '## Caratteri', '', '- Bowlby One, ridotto e rinominato "Permesso Grido", e Barlow Condensed: [SIL Open Font License 1.1](https://openfontlicense.org), testo completo nella cartella `licenze`.',
- '- Insegne dipinte con Lobster, Limelight, Old Standard TT, Great Vibes, Playfair Display SC e Federo, da Google Fonts: SIL Open Font License 1.1.', '',
+ '- Insegne dipinte con Lobster, Limelight, Old Standard TT, Great Vibes, Playfair Display SC e Federo, iscrizioni su pietra con Cinzel, da Google Fonts: SIL Open Font License 1.1.', '',
  '## Musica e suoni', '', '- Tutto sintetizzato dal codice del gioco: nessuna registrazione, nessun campione. Gli arrangiamenti sono originali.',
- '- Melodie, tutte di pubblico dominio: *Tarantella napoletana* e *Quadriglia napoletana* (tradizionali), *Funiculì funiculà* (Luigi Denza, 1880), *Santa Lucia* (aria napoletana pubblicata da Teodoro Cottrau, 1849).',
+ '- Melodie, tutte di pubblico dominio: *Tarantella napoletana* e *Quadriglia napoletana* (tradizionali), *Funiculì funiculà* (Luigi Denza, 1880), *Santa Lucia* (aria napoletana pubblicata da Teodoro Cottrau, 1849), *Dies irae* (sequenza gregoriana del Duecento).',
+ '- I versi antichi che capita di leggere in giro sono di Dante Alighieri, pubblico dominio.',
  '- Note controllate sulle trascrizioni raccolte da [abcnotation.com](https://abcnotation.com) e [The Session](https://thesession.org).', '',
  '## Programmi', '', '- [three.js](https://threejs.org), MIT.', '- [noble-secp256k1](https://github.com/paulmillr/noble-secp256k1) e [noble-hashes](https://github.com/paulmillr/noble-hashes) di Paul Miller, MIT: firmano i punteggi della classifica.', '- La classifica usa archivi pubblici della rete aperta [Nostr](https://github.com/nostr-protocol/nips).', '- [meshoptimizer](https://github.com/zeux/meshoptimizer), MIT.', '- [Basis Universal](https://github.com/BinomialLLC/basis_universal), Apache 2.0.', '- [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator), MIT.',
  '- Modelli e luci fatti con [Blender](https://www.blender.org) (Cycles).', '']

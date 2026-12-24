@@ -42,6 +42,64 @@ test('all’inizio c’è un percorso solo: arrivando in fondo si aprono gli alt
   for (const b of await scelte.all()) await expect(b).toBeVisible();
 });
 
+test('il percorso segreto: nessuno ne parla finché non si batte l’ultimo, poi si apre la botola', async ({ page }) => {
+  await giaArrivato(page);
+  await apri(page);
+  const bottone = page.locator('.titolo .percorsi button.segreto'), inferno = /inferno/i;
+  const parla = (): Promise<string> => page.evaluate(() => document.body.innerText);
+  await expect(bottone).toBeHidden();
+  expect(await parla()).not.toMatch(inferno);
+  await page.getByRole('button', { name: 'Allenamento' }).first().click();
+  await expect(page.locator('.livelli button')).toHaveCount(12);
+  expect(await parla()).not.toMatch(inferno);
+  await page.locator('.pannello.on').getByRole('button', { name: 'Indietro' }).click();
+  await page.getByRole('button', { name: 'Crediti' }).first().click();
+  expect(await parla()).not.toMatch(inferno);
+  await page.locator('.pannello.on').getByRole('button', { name: 'Indietro' }).click();
+
+  // si batte Ponte Vecchio
+  await page.getByRole('button', { name: 'Ponte Vecchio' }).click();
+  await page.waitForFunction(() => window.permesso.city.ready('ponte') && window.permesso.view.mondo === 'ponte', null, { timeout: 40_000 });
+  await vinci(page, 21, { continua: false });
+  const notizia = page.getByRole('heading', { name: 'aperta una botola' }), continua = page.locator('.botola').getByRole('button');
+  await expect(notizia).toBeVisible();
+  await expect(page.locator('.botola')).toContainText(inferno);
+  await expect(continua).toBeInViewport({ ratio: 1 });
+  await continua.click();
+  await expect(page.locator('.vinto .scheda')).toBeVisible();
+  // e domani c'è ancora, senza ridirlo
+  await apri(page);
+  await expect(notizia).toBeHidden();
+  await expect(bottone).toBeVisible();
+  await expect(bottone).toBeInViewport({ ratio: 1 });
+  for (const n of ['Gioca', 'Crediti']) await expect(page.locator('.titolo').getByRole('button', { name: n, exact: true })).toBeInViewport({ ratio: 1 });
+  await bottone.click();
+  await page.waitForFunction(() => window.permesso.city.ready('inferno') && window.permesso.view.mondo === 'inferno', null, { timeout: 60_000 });
+
+  // si gioca fino in fondo, e alla fine si rivedono le stelle
+  await vinci(page, 22, { secondi: 2, continua: false });
+  await expect(page.locator('.festa')).toContainText('riveder le stelle');
+  await page.evaluate(() => { for (let i = 0; i < 300; i++) window.permesso.tick(1 / 60, false); });
+  await expect(page.locator('.vinto .scheda')).toBeVisible();
+  await expect(notizia).toBeHidden();
+});
+
+test('chi aveva già battuto l’ultimo percorso trova la botola aprendo il gioco', async ({ page }) => {
+  await giaArrivato(page);
+  await page.addInitScript(() => {
+    try {
+      const s = JSON.parse(localStorage.getItem('permesso.v1') ?? '{}');
+      if (!s.altri?.ponte) localStorage.setItem('permesso.v1', JSON.stringify({ ...s, altri: { ...s.altri, ponte: { bestPoints: 9, bestWorn: 1, bestMeters: 500, wins: 1, games: 30, reached: 12 } } }));
+    } catch { /* memoria negata */ }
+  });
+  await page.goto('./');
+  const continua = page.locator('.botola').getByRole('button');
+  await expect(continua).toBeVisible({ timeout: 40_000 });
+  await continua.click();
+  await expect(page.locator('.titolo .percorsi button.segreto')).toBeVisible();
+  expect(await page.evaluate(() => window.permesso.state)).toBe('title');
+});
+
 test('più vestiti restano, più grande è la festa', async ({ page }) => {
   await giaArrivato(page);
   await apri(page);

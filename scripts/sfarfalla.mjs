@@ -11,7 +11,7 @@ const { server, port } = await serve(dist, 0, '127.0.0.1');
 const b = await chromium.launch({ channel: 'chromium', args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'] });
 const page = await b.newPage(v === 'tel' ? { viewport: { width: 412, height: 915 } } : { viewport: { width: 1280, height: 720 } });
 await page.goto(`http://127.0.0.1:${port}/?mute=1&q=alta&percorso=${percorso}`);
-const MONDI = { duomo: ['servi', 'lungarno'], signoria: ['uffizi'], ponte: ['ponte'] };
+const MONDI = { duomo: ['servi', 'lungarno'], signoria: ['uffizi'], ponte: ['ponte'], inferno: ['inferno'] };
 await page.waitForFunction((w) => window.permesso?.state === 'title' && w.every((x) => window.permesso.city.ready(x)), MONDI[percorso], { timeout: 60000 });
 const r = await page.evaluate(({ metri, vicino, conFoto, giro }) => {
   const g = window.permesso, gl = g.renderer.getContext(), out = [];

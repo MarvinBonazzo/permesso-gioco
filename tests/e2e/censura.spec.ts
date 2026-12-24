@@ -6,10 +6,10 @@ import { apri, expect, test } from './base';
  * Prova di geometria: ogni vertice del corpo legato al bacino (più l'attaccatura delle gambe) sta dentro il rettangolo del mosaico.
  * Prova sui pixel: dentro il rettangolo ci sono solo i colori del mosaico. In più, un foglio di provini da guardare.
  */
-const POSTI = { duomo: [60, 200, 350, 480, 570], signoria: [60, 300, 420, 470], ponte: [60, 215, 320, 470] };
-const MONDO = { duomo: 'lungarno', signoria: 'uffizi', ponte: 'ponte' };
+const POSTI = { duomo: [60, 200, 350, 480, 570], signoria: [60, 300, 420, 470], ponte: [60, 215, 320, 470], inferno: [60, 300, 460, 570] };
+const MONDO = { duomo: 'lungarno', signoria: 'uffizi', ponte: 'ponte', inferno: 'inferno' };
 
-for (const percorso of ['duomo', 'signoria', 'ponte'] as const) test(`il mosaico copre sempre: ${percorso}`, async ({ page }, info) => {
+for (const percorso of ['duomo', 'signoria', 'ponte', 'inferno'] as const) test(`il mosaico copre sempre: ${percorso}`, async ({ page }, info) => {
   await apri(page, `q=media&percorso=${percorso}`);
   await page.waitForFunction((w) => window.permesso.city.ready(w), MONDO[percorso], { timeout: 40_000 });
   const esito = await page.evaluate(async ({ posti, lungo }) => {
@@ -106,7 +106,7 @@ for (const percorso of ['duomo', 'signoria', 'ponte'] as const) test(`il mosaico
     const c2 = foglio.getContext('2d')!;
     provini.forEach((k, i) => c2.drawImage(k, (i % col) * cw, Math.floor(i / col) * ch));
     return { punti: punti.length, fotogrammi, angoli, pixel, margine, fuori: fuori.slice(0, 5), macchie: macchie.slice(0, 5), nFuori: fuori.length, nMacchie: macchie.length, foglio: foglio.toDataURL('image/jpeg', 0.85) };
-  }, { posti: POSTI[percorso], lungo: percorso === 'duomo' ? 600 : 500 });
+  }, { posti: POSTI[percorso], lungo: percorso === 'duomo' || percorso === 'inferno' ? 600 : 500 });
   mkdirSync('shots', { recursive: true });
   writeFileSync(`shots/censura-${percorso}-${info.project.name}.jpg`, Buffer.from(esito.foglio.split(',')[1], 'base64'));
   console.log(info.project.name, JSON.stringify({ ...esito, foglio: undefined }));

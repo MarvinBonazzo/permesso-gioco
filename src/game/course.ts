@@ -937,7 +937,8 @@ export function generateCourse(seed: number): Course {
         waves.push(wave);
         // riparte da poco prima dell'ondata: le code delle ondate vicine possono sovrapporsi
         const k0 = Math.max(1, Math.floor(nominalTimeAt(waveStart(wave) - 1.4) / PATH_DT));
-        const k1 = Math.min(steps - 1, Math.ceil(nominalTimeAt(waveEnd(wave) + 1.1) / PATH_DT));
+        // fin dove si era già arrivati: l'ultimo dell'ondata prima (un calciante) può stare più avanti di questa, e si deve passare ancora
+        const k1 = Math.min(steps - 1, Math.max(done, Math.ceil(nominalTimeAt(waveEnd(wave) + 1.1) / PATH_DT)));
         if (done < k0 - 1) propagate(done + 1, k0 - 1);
         if (propagate(k0, k1)) {
           done = k1;
