@@ -3,7 +3,7 @@
  * muove protagonista e turisti, e segnala cosa è successo in `events`.
  */
 import {
-  COURSE_LEN, GARMENTS, LANE_HALF, LEVELS, PLAYER, levelAt, speedAt, type Garment, type LevelDef,
+  COURSE_LEN, GARMENTS, LANE_HALF, LEVELS, PLAYER, levelAt, livello, speedAt, type Garment, type LevelDef,
 } from './levels';
 import {
   HORIZON, ownTau, touristBoxes, touristS, touristX, type Box, type Course, type LaundryDef, type TouristDef, type WaveDef,
@@ -98,8 +98,8 @@ export class Sim {
   private streakT = 0;
 
   constructor(readonly course: Course, readonly opts: SimOptions = {}) {
-    const first = LEVELS[(opts.startLevel ?? 1) - 1];
-    const last = LEVELS[(opts.endLevel ?? LEVELS.length) - 1];
+    const first = opts.startLevel ? livello(opts.startLevel) : LEVELS[0];
+    const last = opts.endLevel ? livello(opts.endLevel) : LEVELS[LEVELS.length - 1];
     this.startS = first.from;
     this.endS = Math.min(COURSE_LEN, last.to);
     this.s = this.startS;

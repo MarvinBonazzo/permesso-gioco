@@ -4,7 +4,7 @@
  * Girano sia nei test sia nel gioco vero, con ?bot=perfetto|medio|bravo.
  */
 import { NOMINAL_S, giroAmount, touristX, type Course } from './course';
-import { LANE_HALF, PLAYER } from './levels';
+import { LANE_HALF, LEVELS, PLAYER } from './levels';
 import { Rng, clamp, lerp } from './rng';
 import { emptyInput, type Input, type Sim } from './sim';
 
@@ -256,11 +256,11 @@ export interface RunResult {
 
 /** Gioca una partita intera senza grafica. */
 export function playOut(sim: Sim, bot: Bot): RunResult {
-  const per = [0, 0, 0, 0, 0, 0];
+  const per = LEVELS.map(() => 0);
   let guard = 0;
   while (sim.state === 'run' && guard++ < 120 * 400) {
     sim.step(bot.think(sim));
-    for (const e of sim.events) if (e.type === 'hit') per[sim.level.id - 1]++;
+    for (const e of sim.events) if (e.type === 'hit') per[LEVELS.indexOf(sim.level)]++;
     sim.events.length = 0;
   }
   return { won: sim.state === 'won', s: sim.s, level: sim.level.id, hits: sim.hits, nears: sim.nears, time: sim.t, hitsPerLevel: per };

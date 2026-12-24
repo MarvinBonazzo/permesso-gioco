@@ -2,7 +2,8 @@
  * Regole del gioco: tutti i numeri che contano stanno qui.
  * I valori sono stati regolati con i giocatori finti (vedi tests/unit/bilanciamento.test.ts).
  */
-export const COURSE_LEN = 600;
+/** Lunghezza del percorso scelto (m): cambia con `scegliPercorso`. */
+export let COURSE_LEN = 600;
 /** Mezza larghezza della corsia giocabile (m). */
 export const LANE_HALF = 2.5;
 
@@ -61,7 +62,7 @@ export type Pattern =
   | 'giravolta'
   | 'trappola';
 
-export type PlaceId = 'servi' | 'lungarno-est' | 'lungarno-ovest';
+export type PlaceId = 'servi' | 'lungarno-est' | 'lungarno-ovest' | 'uffizi' | 'signoria';
 
 export interface LevelDef {
   id: number;
@@ -93,7 +94,7 @@ export interface LevelDef {
   difesa?: number;
 }
 
-export const LEVELS: LevelDef[] = [
+const DUOMO: LevelDef[] = [
   {
     id: 1, place: 'servi', from: 0, to: 80, speed: 4.9, speedEnd: 5.3,
     warn: 0.9, warnChance: 1, minGap: 1.0, gap: [1.2, 1.6], beat: [1.6, 1.28], free: 14, tail: 1.2,
@@ -132,6 +133,46 @@ export const LEVELS: LevelDef[] = [
     laundry: true, difesa: 0.5,
   },
 ];
+const SIGNORIA: LevelDef[] = [
+  {
+    id: 7, place: 'uffizi', from: 0, to: 170, speed: 7.8, speedEnd: 8.3,
+    warn: 0.42, warnChance: 0.6, minGap: 0.8, gap: [0.86, 1.04], beat: [1.02, 0.84], free: 16, tail: 1.2,
+    fill: 0.92, move: 0.85,
+    weights: { comitiva: 0.8, fila: 0.4, selfie: 0.7, muro: 0.8, slalom: 0.5, zigzag: 0.6, catena: 0.7, giravolta: 0.7, fermo: 0.4, coppia: 0.4 }, laundry: true, difesa: 0.45,
+  },
+  {
+    id: 8, place: 'uffizi', from: 170, to: 345, speed: 8.7, speedEnd: 9.1,
+    warn: 0, warnChance: 0, minGap: 0.8, gap: [0.84, 1.0], beat: [0.92, 0.76], free: 12, tail: 1.2,
+    fill: 0.94, move: 0.9,
+    weights: { attraversa: 0.7, finta: 0.9, trappola: 0.8, muro: 0.8, slalom: 0.7, indietro: 0.6, zigzag: 0.5, selfie: 0.4, coppia: 0.5 }, laundry: true, difesa: 0.5,
+  },
+  {
+    id: 9, place: 'signoria', from: 345, to: 500, speed: 9.4, speedEnd: 10.0,
+    warn: 0.38, warnChance: 0.35, minGap: 0.8, gap: [0.82, 0.96], beat: [0.8, 0.64], free: 14, tail: 1.2,
+    fill: 1, move: 0.88,
+    weights: { muro: 1.5, comitiva: 0.7, slalom: 0.7, trappola: 0.7, finta: 0.6, catena: 0.6, giravolta: 0.5, attraversa: 0.5, zigzag: 0.4, coppia: 0.4 }, laundry: true, difesa: 0.55,
+  },
+];
+
+/** I percorsi: ognuno è una partita a sé, dal primo metro al suo banchino. */
+export type PercorsoId = 'duomo' | 'signoria';
+export interface PercorsoDef { id: PercorsoId; lungo: number; livelli: LevelDef[] }
+export const PERCORSI: readonly PercorsoDef[] = [
+  { id: 'duomo', lungo: 600, livelli: DUOMO },
+  { id: 'signoria', lungo: 500, livelli: SIGNORIA },
+];
+export let PERCORSO: PercorsoDef = PERCORSI[0];
+/** I livelli del percorso scelto. */
+export let LEVELS: LevelDef[] = DUOMO;
+/** Da usare tramite `usaPercorso` di course.ts, che aggiorna anche le tabelle dei tempi. */
+export function scegliPercorso(id: PercorsoId): void {
+  PERCORSO = PERCORSI.find((p) => p.id === id) ?? PERCORSI[0];
+  LEVELS = PERCORSO.livelli;
+  COURSE_LEN = PERCORSO.lungo;
+}
+/** Il percorso a cui appartiene un livello (i livelli sono numerati di seguito). */
+export const percorsoDi = (livello: number): PercorsoId => PERCORSI.find((p) => p.livelli.some((l) => l.id === livello))?.id ?? 'duomo';
+export const livello = (id: number): LevelDef => LEVELS.find((l) => l.id === id) ?? LEVELS[0];
 
 export function levelAt(s: number): LevelDef {
   for (const l of LEVELS) if (s < l.to) return l;
@@ -143,7 +184,7 @@ export function speedAt(s: number): number {
   const l = levelAt(s);
   const k = Math.max(0, Math.min(1, (s - l.from) / (l.to - l.from)));
   let v = l.speed + (l.speedEnd - l.speed) * k;
-  const prev = LEVELS[l.id - 2];
+  const prev = LEVELS[LEVELS.indexOf(l) - 1];
   if (prev && s - l.from < 6) {
     const b = Math.max(0, (s - l.from) / 6);
     v = prev.speedEnd + (v - prev.speedEnd) * b;

@@ -7,7 +7,9 @@
  *                   sinistra verso est, a 460 m dietrofront e si torna verso ovest,
  *                   con Ponte Vecchio davanti.
  */
-export type WorldId = 'servi' | 'lungarno';
+import { PERCORSO } from '../game/levels';
+
+export type WorldId = 'servi' | 'lungarno' | 'uffizi';
 
 export interface Frame {
   world: WorldId;
@@ -32,7 +34,23 @@ export const UTURN_X = TURN_B.r + (UTURN.at - TURN_B.at - LEN_B);
 export const FINISH_X = UTURN_X - (600 - UTURN.at - LEN_U);
 export const UTURN_END = UTURN.at + LEN_U;
 
+/**
+ * Mondo "uffizi": il piazzale verso la torre di Palazzo Vecchio (-Z), poi si passa fra la Loggia dei Lanzi
+ * e il palazzo e la strada piega a sinistra nella piazza.
+ */
+export const SIGNORIA = { z0: 108, curva: 408, r: 35, ang: (49 * Math.PI) / 180 };
+const LEN_S = SIGNORIA.r * SIGNORIA.ang;
+function frameSignoria(s: number, out: Frame): Frame {
+  const a = Math.max(0, Math.min(SIGNORIA.ang, (s - SIGNORIA.curva) / SIGNORIA.r)), d = Math.max(0, s - SIGNORIA.curva - LEN_S);
+  out.world = 'uffizi';
+  out.x = -SIGNORIA.r * (1 - Math.cos(a)) - Math.sin(a) * d;
+  out.z = SIGNORIA.z0 - Math.min(s, SIGNORIA.curva) - SIGNORIA.r * Math.sin(a) - Math.cos(a) * d;
+  out.yaw = a;
+  return out;
+}
+
 export function frameAt(s: number, out: Frame = { world: 'servi', x: 0, z: 0, yaw: 0 }): Frame {
+  if (PERCORSO.id === 'signoria') return frameSignoria(s, out);
   if (s < SWAP_S) {
     out.world = 'servi';
     if (s < TURN_A.at) {
@@ -82,6 +100,7 @@ export function cameraYaw(s: number): number {
     const k = Math.max(0, Math.min(1, (s - a) / (b - a)));
     return k * k * k * (k * (k * 6 - 15) + 10);
   };
+  if (PERCORSO.id === 'signoria') return SIGNORIA.ang * ease(SIGNORIA.curva - 6, SIGNORIA.curva + LEN_S + 6);
   if (s < SWAP_S) return HALF_PI * ease(TURN_A.at - 1.5, TURN_A.at + LEN_A + 2.5);
   if (s < 400) return Math.PI + HALF_PI * ease(TURN_B.at - 2.5, TURN_B.at + LEN_B + 3);
   return Math.PI * 1.5 - Math.PI * ease(UTURN.at - 1, UTURN.at + LEN_U + 5);

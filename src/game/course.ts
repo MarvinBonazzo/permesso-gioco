@@ -13,7 +13,7 @@
  * E dietro a un varco unico non c'è nessuno nascosto: vedi `STRETTOIA`.
  */
 import { Rng, clamp, lerp, smooth } from './rng';
-import { COURSE_LEN, LANE_HALF, LEVELS, MURO, PLAYER, PORTA, STRETTOIA, levelAt, speedAt, type LevelDef, type Pattern } from './levels';
+import { COURSE_LEN, LANE_HALF, LEVELS, MURO, PERCORSO, PLAYER, PORTA, STRETTOIA, levelAt, scegliPercorso, speedAt, type LevelDef, type Pattern, type PercorsoId } from './levels';
 
 export const KINDS = [
   'selfie', 'mappa', 'gelato', 'trolley', 'cappellone', 'guida', 'fotografo',
@@ -110,6 +110,7 @@ export interface LaundryDef {
 }
 
 export interface Course {
+  percorso: PercorsoId;
   seed: number;
   waves: WaveDef[];
   laundry: LaundryDef[];
@@ -213,7 +214,16 @@ function nominalTimeline(): Float32Array {
   }
   return Float32Array.from(arr);
 }
-export const NOMINAL_S = nominalTimeline();
+export let NOMINAL_S = nominalTimeline();
+const TABELLE = new Map<PercorsoId, Float32Array>([[PERCORSO.id, NOMINAL_S]]);
+
+/** Cambia percorso: livelli, lunghezza e tabella dei tempi. */
+export function usaPercorso(id: PercorsoId): void {
+  if (id === PERCORSO.id) return;
+  scegliPercorso(id);
+  NOMINAL_S = TABELLE.get(PERCORSO.id) ?? nominalTimeline();
+  TABELLE.set(PERCORSO.id, NOMINAL_S);
+}
 
 export function nominalTimeAt(s: number): number {
   let lo = 0;
@@ -803,7 +813,7 @@ export function generateCourse(seed: number): Course {
     while (t < tEnd) {
       const sc = sAtNominalTime(t);
       const prog = clamp((sc - lv.from - lv.free) / (lv.to - lv.from - lv.free), 0, 1);
-      const final = lv.id === 6 && sc > COURSE_LEN - MURO.ultimi;
+      const final = lv === LEVELS[LEVELS.length - 1] && sc > COURSE_LEN - MURO.ultimi;
       const v = speedAt(sc);
       const waveId = waves.length;
       let placed = false;
@@ -900,7 +910,7 @@ export function generateCourse(seed: number): Course {
     i = best;
     safe[k] = cellX(i);
   }
-  return { seed, waves, laundry, safe, safeS: NOMINAL_S, retries };
+  return { seed, percorso: PERCORSO.id, waves, laundry, safe, safeS: NOMINAL_S, retries };
 }
 
 function edgeCost(set: Uint8Array, j: number): number {

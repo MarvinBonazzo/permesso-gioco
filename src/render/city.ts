@@ -1,4 +1,4 @@
-/** La città: due luoghi veri, caricati uno dopo l'altro mentre si gioca. */
+/** La città: i due luoghi del primo percorso, caricati uno dopo l'altro mentre si gioca, e quelli degli altri percorsi, solo se servono. */
 import * as THREE from 'three';
 import type { City } from './cityApi';
 import type { LightRig } from './charMaterial';
@@ -9,15 +9,17 @@ import { matOmbraTransenne, matTransenne } from './transenne';
 import { Magazzino } from './cityLoad';
 import { creaServi } from './cityServi';
 import { creaLungarno, type Lungarno } from './cityLungarno';
+import { creaUffizi } from './cityUffizi';
 import type { Luogo } from './facciate';
 import { greyLungarno, greyServi } from './greyworld';
 
 const LUCI: Record<WorldId, LightRig> = {
   servi: { sunDir: new THREE.Vector3(-0.269, 0.819, 0.507), sunColor: new THREE.Color(3.5, 3.0, 2.35), sky: new THREE.Color(0.62, 0.68, 0.8), ground: new THREE.Color(0.52, 0.46, 0.38) },
   lungarno: { sunDir: new THREE.Vector3(0.45, 0.71, 0.54), sunColor: new THREE.Color(3.5, 3.0, 2.35), sky: new THREE.Color(0.8, 0.9, 1.08), ground: new THREE.Color(0.62, 0.55, 0.45) },
+  uffizi: { sunDir: new THREE.Vector3(-0.478, 0.788, 0.387), sunColor: new THREE.Color(3.5, 3.0, 2.35), sky: new THREE.Color(0.66, 0.72, 0.84), ground: new THREE.Color(0.52, 0.47, 0.4) },
 };
 /** giro del cielo: nei due luoghi il sole sta alle spalle o di lato, e davanti restano azzurro e nuvole basse */
-const GIRO: Record<WorldId, number> = { servi: 0.08, lungarno: 0.36 };
+const GIRO: Record<WorldId, number> = { servi: 0.08, lungarno: 0.36, uffizi: 0.02 };
 /** tratto in cui i due luoghi si vedono insieme, attraverso il sottopasso */
 const VEDE_DA = 246, LASCIA = 296, CIELO_NUOVO = 270.5;
 
@@ -115,9 +117,10 @@ async function riscalda(r: THREE.WebGLRenderer, l: Lungarno): Promise<void> {
 export async function createCity(r: THREE.WebGLRenderer, progress: (k: number) => void): Promise<City> {
   const group = new THREE.Group();
   const m = new Magazzino(r, progress);
-  const luoghi: { servi?: Luogo; lungarno?: Lungarno } = {};
+  const luoghi: { servi?: Luogo; lungarno?: Lungarno; uffizi?: Luogo } = {};
   const vuoto = (w: WorldId): THREE.Group => {
-    const g = w === 'servi' ? greyServi() : greyLungarno();
+    const g = w === 'servi' ? greyServi() : w === 'lungarno' ? greyLungarno() : new THREE.Group();
+    if (w === 'uffizi') g.add(new THREE.Mesh(new THREE.PlaneGeometry(300, 900).rotateX(-Math.PI / 2).translate(0, 0, -200), new THREE.MeshLambertMaterial({ color: 0xb9ad98 })));
     g.add(new THREE.HemisphereLight(0xcfe3ff, 0x9a8870, 3.2));
     g.visible = false;
     group.add(g);
@@ -164,6 +167,19 @@ export async function createCity(r: THREE.WebGLRenderer, progress: (k: number) =
     }
   })());
 
+  let uffizi: Promise<void> | null = null;
+  const caricaUffizi = (): Promise<void> => (uffizi ??= (async () => {
+    try {
+      const l = await creaUffizi(m);
+      group.add(l.group);
+      l.group.visible = false;
+      luoghi.uffizi = l;
+    } catch (e) {
+      console.warn('Il piazzale degli Uffizi non si è caricato: uso quello semplice.', e);
+      grigi.uffizi = vuoto('uffizi');
+    }
+  })());
+
   let ora: WorldId = 'servi';
   const riflessi = { valore: true };
   return {
@@ -176,20 +192,26 @@ export async function createCity(r: THREE.WebGLRenderer, progress: (k: number) =
     update(dt, time, s, cam) {
       COMUNI.uTempo.value = time;
       const S = luoghi.servi, L = luoghi.lungarno;
-      const servi = ora === 'servi', insieme = s > VEDE_DA && s < LASCIA;
+      const altrove = ora === 'uffizi', servi = ora === 'servi', insieme = !altrove && s > VEDE_DA && s < LASCIA;
       if (S) {
         S.group.visible = servi || insieme;
         metti(S.group, servi ? null : inversa);
         S.passaggio?.(!servi);
       }
       if (L) {
-        L.group.visible = !servi || insieme;
+        L.group.visible = ora === 'lungarno' || insieme;
         metti(L.group, servi ? unione : null);
         L.passaggio?.(insieme);
       }
       if (grigi.servi) grigi.servi.visible = servi;
-      if (grigi.lungarno) grigi.lungarno.visible = !servi;
-      const g = servi ? (s > CIELO_NUOVO ? GIRO.lungarno - giro / (2 * Math.PI) : GIRO.servi) : GIRO.lungarno;
+      if (grigi.lungarno) grigi.lungarno.visible = ora === 'lungarno';
+      if (grigi.uffizi) grigi.uffizi.visible = altrove;
+      const U = luoghi.uffizi;
+      if (U) {
+        U.group.visible = altrove;
+        if (altrove) U.update(dt, time, s, cam);
+      }
+      const g = servi && s > CIELO_NUOVO ? GIRO.lungarno - giro / (2 * Math.PI) : GIRO[ora];
       cielo?.gira(g);
       if (S?.group.visible) S.update(dt, time, s, cam);
       if (L?.group.visible) {
@@ -198,10 +220,10 @@ export async function createCity(r: THREE.WebGLRenderer, progress: (k: number) =
         L.update(dt, time, s, cam);
       }
     },
-    ready: (w) => (w === 'servi' ? true : !!luoghi.lungarno || errore),
+    ready: (w) => (w === 'servi' ? true : w === 'uffizi' ? !!(luoghi.uffizi || grigi.uffizi) : !!luoghi.lungarno || errore),
     load: (w, avanza) => {
       if (avanza) m.onProgress(avanza);
-      return w === 'servi' ? Promise.resolve() : caricaLungarno();
+      return w === 'servi' ? Promise.resolve() : w === 'uffizi' ? caricaUffizi() : caricaLungarno();
     },
     folla: (x, k) => luoghi[ora]?.folla?.(x, k),
     riflessi: (si) => { riflessi.valore = si; },
