@@ -13,6 +13,12 @@ Un fiorentino, centinaia di metri di turisti e un panino al lampredotto che si f
 | Duomo e Lungarno | 1-6 | via dei Servi con la Cupola in fondo, poi il Lungarno davanti agli Uffizi, guardato in tutti e due i versi |
 | Uffizi e Signoria | 7-9 | il piazzale degli Uffizi, Palazzo Vecchio, la Loggia dei Lanzi e piazza della Signoria |
 
+## Chi s'incontra
+
+I turisti di sempre (selfie, mappe al contrario, gelati, trolley, cappelli enormi) e quindici personaggi nuovi. Non cambiano la difficoltà: cambia solo chi ti viene addosso.
+
+![I quindici personaggi nuovi](docs/personaggi.jpg)
+
 ## Giocare
 
 Dal [link](https://marvinbonazzo.github.io/permesso-gioco/), oppure senza internet con doppio clic su `GIOCA.bat`: apre il gioco sul PC e mostra un codice QR per il telefono sulla stessa rete Wi-Fi.

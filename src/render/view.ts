@@ -4,7 +4,7 @@
  */
 import * as THREE from 'three';
 import { GARMENTS, LEVELS, PLAYER, type Garment } from '../game/levels';
-import { KINDS, giroAmount, sweepAmount, touristS, touristX, TROLLEY_BACK, TROLLEY_LAG, type Kind, type TouristDef } from '../game/course';
+import { KINDS, giroAmount, sweepAmount, touristS, touristX, TROLLEY_BACK, TROLLEY_LAG, type Course, type Kind, type TouristDef } from '../game/course';
 import { Rng, clamp, lerp } from '../game/rng';
 import type { Sim, Tourist } from '../game/sim';
 import { BoneStore, CharMaterials, CharMesh, MAX_ROWS, PAL, SLOT, type Finezza } from './charMaterial';
@@ -12,6 +12,7 @@ import { B, NB, Pose, lastBonePoint, lastBonePos, solve } from './rig';
 import {
   clapPose, comparsaPose, ease, eatPose, frozenPose, heroPose, idle, laughPose, ostePose, touristPose, waitPose, type LaughStyle,
 } from './anim';
+import { ASPETTI, assegna, numero, type Aspetto, type Figura } from './aspetti';
 import { dressFilo, dressHero, dressOste, dressTourist } from './cast';
 import { frameAt, toWorld, cameraYaw, SWAP_S, type Frame, type WorldId } from './path';
 import { FILO, type CastAssets, type PropId } from './assets';
@@ -52,6 +53,7 @@ interface Actor {
 /** Persona ferma nella scena di sconfitta o vittoria. */
 interface Extra {
   kind: Kind;
+  chi?: Aspetto;
   row: number;
   size: number;
   /** da dove parte e dove arriva (mondo) */
@@ -100,9 +102,12 @@ export class GameView {
   readonly marks = new Marks();
   readonly fx = new Particles();
   readonly censor = new Censor();
-  private kinds = {} as Record<Kind, CharMesh>;
-  /** tutta la gente lontanissima e tutte le ombre: una sagoma sola per tutti */
-  private folla: CharMesh;
+  /** una per ogni tipo di turista e per ogni personaggio speciale */
+  private figure = {} as Record<Figura, CharMesh>;
+  /** tutta la gente lontanissima e tutte le ombre: una sagoma per i turisti, una per gli speciali */
+  private folla: [CharMesh, CharMesh];
+  /** chi è chi in questa partita: numero del turista -> personaggio speciale */
+  private aspetti = new Map<number, Aspetto>();
   private heroBody: CharMesh;
   private heroPeli: CharMesh;
   private heroParts = {} as Record<Garment, CharMesh>;
@@ -151,34 +156,38 @@ export class GameView {
   constructor(cast: CastAssets, private city: City) {
     const s = this.scene;
     s.add(city.group);
-    for (const k of KINDS) {
+    // i personaggi si muovono con le ossa, non con la scena: inutile ricalcolarne le posizioni a ogni fotogramma
+    const attori = new THREE.Group();
+    attori.updateMatrixWorld = (): void => {};
+    s.add(attori);
+    for (const k of [...KINDS, ...ASPETTI]) {
       const m = new CharMesh(cast.tourists[k].geo, this.mats, 30, cast.tourists[k].lontano);
-      this.kinds[k] = m;
-      s.add(m.group);
+      this.figure[k] = m;
+      attori.add(m.group);
     }
-    this.folla = new CharMesh(cast.sagoma, this.mats, MAX_ROWS);
-    s.add(this.folla.group);
+    this.folla = [new CharMesh(cast.sagoma, this.mats, MAX_ROWS), new CharMesh(cast.sagomaSpeciali, this.mats, MAX_ROWS)];
+    attori.add(this.folla[0].group, this.folla[1].group);
     this.rests = cast.tourists;
     this.heroRest = cast.hero.rest;
     this.heroBody = new CharMesh(cast.hero.body, this.mats, 1, cast.heroOmbra.body);
     this.heroPeli = new CharMesh(cast.hero.peli, this.mats, 1);
-    s.add(this.heroBody.group, this.heroPeli.group);
+    attori.add(this.heroBody.group, this.heroPeli.group);
     for (const g of GARMENTS) {
       const m = new CharMesh(cast.hero.parts[g], this.mats, 1, cast.heroOmbra.parts[g]);
       this.heroParts[g] = m;
-      s.add(m.group);
+      attori.add(m.group);
       const f = new CharMesh(cast.flying[g], this.mats, 2);
       this.fly[g] = f;
-      s.add(f.group);
+      attori.add(f.group);
     }
     for (const id in cast.props) {
       const m = new CharMesh(cast.props[id as PropId]!, this.mats, 16);
       this.props[id as PropId] = m;
-      s.add(m.group);
+      attori.add(m.group);
     }
     this.oste = new CharMesh(cast.oste.geo, this.mats, 1);
     this.osteRest = cast.oste.rest;
-    s.add(this.oste.group);
+    attori.add(this.oste.group);
     s.add(this.marks.mesh, this.fx.mesh, this.censor.mesh);
     dressHero(this.store, HERO);
     dressOste(this.store, OSTE);
@@ -186,10 +195,11 @@ export class GameView {
     this.reset();
   }
 
-  reset(worn: number = GARMENTS.length): void {
+  reset(worn: number = GARMENTS.length, corso?: Course): void {
     this.actors.clear();
     this.propRows.clear();
     this.kindOf.clear();
+    this.aspetti = corso ? assegna(corso) : new Map();
     this.fermi.clear();
     this.extras.length = 0;
     this.free.length = 0;
@@ -214,7 +224,7 @@ export class GameView {
     if (!a) {
       const row = this.free.pop();
       if (row === undefined) return null;
-      const size = dressTourist(this.store, row, def.kind, def.seed);
+      const size = dressTourist(this.store, row, def.kind, def.seed, this.aspetti.get(def.id));
       this.palDirty = true;
       const r = new Rng(def.seed ^ 77);
       a = { row, size, ph: r.range(0, 6.28), t: r.range(0, 20), still: 0, gawk: 0, bump: -1, lastX: def.x, vx: 0, seen: 0, sun: 1, fatto: false };
@@ -270,12 +280,14 @@ export class GameView {
       .filter((q) => Math.abs(q.s - sim.s) < 40)
       .sort((a, b) => Math.abs(a.s - sim.s) - Math.abs(b.s - sim.s));
     const want = laugh ? Math.max(11, Math.min(this.crowdMax, 20)) : PLATEA.length;
-    const list: { kind: Kind; seed: number; x: number; z: number; garment: Garment | null; row: number; size: number }[] = [];
+    const list: { kind: Kind; chi?: Aspetto; seed: number; x: number; z: number; garment: Garment | null; row: number; size: number }[] = [];
     for (const q of near.slice(0, want)) {
       const a = this.actor(q.def);
       if (!a) continue;
       const w = toWorld(frameAt(q.s), q.x);
-      list.push({ kind: q.def.kind, seed: q.def.seed, x: w.x, z: w.z, garment: q.garment, row: a.row, size: a.size });
+      const chi = this.aspetti.get(q.def.id);
+      this.store.setAspetto(a.row, numero(chi ?? q.def.kind), true);
+      list.push({ kind: q.def.kind, chi, seed: q.def.seed, x: w.x, z: w.z, garment: q.garment, row: a.row, size: a.size });
     }
     // chi ha rubato i vestiti prima deve esserci: arriva di corsa anche lui
     const f = frameAt(sim.s);
@@ -286,10 +298,14 @@ export class GameView {
       if (row === undefined) break;
       const kind = rng.pick(KINDS);
       const seed = Math.floor(rng.next() * 1e9);
-      const size = dressTourist(this.store, row, kind, seed);
+      // qualche personaggio speciale c'è sempre, mai due volte lo stesso
+      const speciali = ASPETTI.filter((a) => !list.some((l) => l.chi === a));
+      const chi = speciali.length && rng.chance(0.4) ? rng.pick(speciali) : undefined;
+      const size = dressTourist(this.store, row, kind, seed, chi);
+      this.store.setAspetto(row, numero(chi ?? kind), true);
       const d = rng.range(9, 15) * (rng.chance(0.65) ? 1 : -1);
       const l = rng.range(-2.4, 2.4);
-      list.push({ kind, seed, row, size, garment: null, x: f.x + fw.x * d + rt.x * l, z: f.z + fw.z * d + rt.z * l });
+      list.push({ kind, chi, seed, row, size, garment: null, x: f.x + fw.x * d + rt.x * l, z: f.z + fw.z * d + rt.z * l });
     }
     const missing = this.cloths.filter((c) => c.mode === 'head' || c.mode === 'gone' || c.mode === 'fly').map((c) => c.g).filter((g) => !list.some((l) => l.garment === g));
     for (const g of missing) {
@@ -340,7 +356,7 @@ export class GameView {
       const style = laugh ? (i === lying ? 3 : styles[i % styles.length]) : 0;
       const r = sl.r * rng.range(0.94, 1.08) + (style === 3 ? 0.25 : 0);
       this.extras.push({
-        kind: l.kind, row: l.row, size: l.size, x0: l.x, z0: l.z,
+        kind: l.kind, chi: l.chi, row: l.row, size: l.size, x0: l.x, z0: l.z,
         x1: hx + Math.sin(sl.a) * r, z1: hz + Math.cos(sl.a) * r,
         delay: 0.35 + rng.range(0, 0.25), style, seed: l.seed % 1000, yaw: 0, flash: 0,
         nextFlash: rng.range(1.2, 2.6), garment: l.garment, sun: 1, still: false,
@@ -378,8 +394,8 @@ export class GameView {
       this.mats.setLight(this.city.light(f.world));
     }
 
-    for (const k of KINDS) this.kinds[k].begin();
-    this.folla.begin();
+    for (const k in this.figure) this.figure[k as Figura].begin();
+    for (const f of this.folla) f.begin();
     this.heroBody.begin();
     this.heroPeli.begin();
     for (const g of GARMENTS) { this.heroParts[g].begin(); this.fly[g].begin(); }
@@ -396,8 +412,8 @@ export class GameView {
     if (f.world === arrivo().mondo) this.drawOste(time);
     this.city.folla(this.hero.x, this.hero.z, this.mode === 'lost' ? clamp((this.modeT - 0.5) / 0.55, 0, 1) : 0);
 
-    for (const k of KINDS) this.kinds[k].end(false);
-    this.folla.end(this.shadows);
+    for (const k in this.figure) this.figure[k as Figura].end(false);
+    for (const f of this.folla) f.end(this.shadows);
     this.heroBody.end(this.shadows);
     this.heroPeli.end(false);
     for (const g of GARMENTS) { this.heroParts[g].end(this.shadows); this.fly[g].end(this.shadows); }
@@ -429,27 +445,27 @@ export class GameView {
         // i turisti da schivare hanno sempre la precedenza
         if (this.free.length < 16) continue;
         const row = this.free.pop()!;
-        a = { row, size: dressTourist(this.store, row, c.kind, c.seed), sun: this.city.sunAt(c.luogo, c.x, c.z), fatto: false };
+        a = { row, size: dressTourist(this.store, row, c.kind, c.seed, c.chi), sun: this.city.sunAt(c.luogo, c.x, c.z), fatto: false };
         this.palDirty = true;
         this.fermi.set(i, a);
       }
       // stanno fermi: basta ricalcolarli ogni tanto
       if (!a.fatto || (this.stamp + i) % (d > 13 ? 5 : 2) === 0) {
         const rest = this.rests[c.kind].rest;
-        comparsaPose(this.pose, rest, time, c.posa, c.kind, c.seed);
+        comparsaPose(this.pose, rest, time, c.posa, c.kind, c.seed, c.chi);
         solve(this.pose, rest, c.x, c.y, c.z, c.yaw, a.size, this.store.data, this.store.rowOffset(a.row));
         a.fatto = true;
       }
-      this.gente(c.kind, a.row, a.sun, d, 0, c.y);
+      this.gente(c.kind, c.chi, a.row, a.sun, d, 0, c.y);
     }
     void dt;
   }
 
   /** Disegna una persona alla `distanza` giusta: rifinita, leggera o solo sagoma. L'ombra è sempre quella della sagoma. */
-  private gente(kind: Kind, row: number, sun: number, distanza: number, flash = 0, terra = 0): void {
+  private gente(kind: Kind, chi: Aspetto | undefined, row: number, sun: number, distanza: number, flash = 0, terra = 0): void {
     const f: Finezza = distanza <= this.vicino ? 0 : distanza <= this.lontano ? 1 : 2;
-    if (f < 2) this.kinds[kind].push(row, sun, flash, terra, f);
-    this.folla.push(row, sun, flash, terra, f < 2 ? 9 : 0);
+    if (f < 2) this.figure[chi ?? kind].push(row, sun, flash, terra, f);
+    this.folla[chi ? 1 : 0].push(row, sun, flash, terra, f < 2 ? 9 : 0);
   }
 
   private osteA = { sun: 0.12 };
@@ -585,18 +601,18 @@ export class GameView {
 
       const pt = toWorld(f, qx);
       // da lontano un passo di due centimetri non si vede: la posa si ricalcola un fotogramma sì e uno (o due) no
-      const passo = ds > 44 ? 3 : ds > 24 ? 2 : 1;
+      const passo = ds > 44 ? 3 : ds > 24 ? 2 : 1, chi = this.aspetti.get(d.id);
       this.ferma = a.fatto && (this.stamp + a.row) % passo !== 0;
       if (!this.ferma) {
         touristPose(p, this.rests[d.kind].rest, {
-          kind: d.kind, ph: a.ph, t: a.t, still: a.still, gawk: d.posa ? 0 : a.gawk, eyes: eyes * verso, shoulders: sh * verso, feet: ft * verso, vx: a.vx * verso,
+          kind: d.kind, chi, ph: a.ph, t: a.t, still: a.still, gawk: d.posa ? 0 : a.gawk, eyes: eyes * verso, shoulders: sh * verso, feet: ft * verso, vx: a.vx * verso,
           sweep: sa, sweepSide: sw?.side ?? 1, bump: a.bump, seed: d.seed, giro, catena: d.catena, posa: d.posa,
         });
         solve(p, this.rests[d.kind].rest, pt.x, 0, pt.z, yaw, a.size, this.store.data, this.store.rowOffset(a.row));
         a.fatto = true;
       }
       const sun = this.sunFor(a, world, pt.x, pt.z, dt || 1);
-      this.gente(d.kind, a.row, sun, Math.abs(ds));
+      this.gente(d.kind, chi, a.row, sun, Math.abs(ds));
       this.drawHeld(d, a, tau, qs, qx, f, sun, sa);
       this.ferma = false;
       this.drawMarks(d, tau, f);
@@ -638,7 +654,7 @@ export class GameView {
       const bz = w.z - Math.cos(f.yaw) * k;
       const bob = Math.abs(Math.sin(a.ph * 2)) * 0.02 * (1 - a.still);
       e3.set(-0.28, f.yaw + clamp((qx - tx) * 0.7, -0.6, 0.6), Math.sin(a.ph) * 0.05, 'YXZ');
-      this.propOn(this.props.trolley, a.row, v3.set(bx, bob, bz), q4.setFromEuler(e3), one, sun);
+      this.propOn(this.aspetti.get(d.id) === 'nonna' ? this.props.carrello : this.props.trolley, a.row, v3.set(bx, bob, bz), q4.setFromEuler(e3), one, sun);
     }
     if (d.kind === 'guida') {
       lastBonePos(B.handR, p3);
@@ -943,7 +959,7 @@ export class GameView {
         if (q > -0.12 && q < 0.8 && Math.hypot(x - c.x - ux * q, z - c.z - uz * q) < 0.5) continue;
       }
       e.sun = this.sunFor(e, this.frame.world, x, z, dt || 1);
-      this.gente(e.kind, e.row, e.sun, 0);
+      this.gente(e.kind, e.chi, e.row, e.sun, 0);
     }
     this.flash = Math.max(0, this.flash - dt * 6);
     if (this.props.piccione && laugh) {

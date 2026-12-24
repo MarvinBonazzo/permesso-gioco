@@ -5,7 +5,7 @@ const n = (g?: { index: { count: number } | null }): number => (g?.index?.count 
 const elenco = (o: object): string => Object.entries(o).map(([k, g]) => `${k} ${n(g)}`).join(', ');
 for (const k of [1, 0.8]) {
 const c = greyCast(k);
-console.log('finezza', k, '| sagoma', n(c.sagoma));
+console.log('finezza', k, '| sagoma', n(c.sagoma), n(c.sagomaSpeciali));
 for (const [k, a] of Object.entries(c.tourists)) console.log(k.padEnd(12), n(a.geo), n(a.lontano));
 console.log('protagonista', n(c.hero.body), elenco(c.hero.parts), '| peli', n(c.hero.peli), '| oste', n(c.oste.geo));
 console.log('per l\'ombra', n(c.heroOmbra.body), elenco(c.heroOmbra.parts));

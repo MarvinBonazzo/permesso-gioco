@@ -52,7 +52,7 @@ const jobs = views.split(',').map(async (vn) => {
         g.home();
         g.start(undefined, seed);
         g.bot = makeBot('perfetto', g.course, seed);
-        if (worn) { g.sim.worn = +worn; g.view.reset(+worn); g.ui.setWorn(+worn, false); }
+        if (worn) { g.sim.worn = +worn; g.view.reset(+worn, g.course); g.ui.setWorn(+worn, false); }
         const m = /^s([\d.]+)/.exec(sc);
         if (m) run(() => g.sim.s >= +m[1]);
         if (sc.startsWith('perso')) {

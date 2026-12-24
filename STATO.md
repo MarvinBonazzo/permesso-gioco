@@ -10,7 +10,7 @@ Lavoro in corso, un pezzo alla volta, pubblicando ogni pezzo finito:
 2. [x] Nuove mosse dei turisti: finta, zig-zag, foto all'indietro, catena, giravolta, trappola.
 3. [x] Percorso nuovo: piazzale degli Uffizi e piazza della Signoria (livelli 7-9).
 4. [x] Classifica pubblica col nome legato al telefono (`src/classifica/`).
-5. [ ] Personaggi nuovi e leggeri (bozza non compilabile in `.cache/aspetti-bozza.ts`), con foto di gruppo per l'utente.
+5. [x] Quindici personaggi nuovi (`src/render/aspetti.ts`), con foto di gruppo in `docs/personaggi.jpg`.
 6. [ ] Percorso nuovo: sopra Ponte Vecchio fino in Oltrarno (livelli 10-12, luce del tramonto; musica già pronta).
 
 ## Come si aggiunge un percorso

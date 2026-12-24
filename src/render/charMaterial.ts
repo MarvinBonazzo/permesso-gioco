@@ -305,6 +305,9 @@ export class CharMesh {
     this.ombre.push(row, sun, 0, terra);
   }
   end(shadows: boolean): void {
+    // chi non c'è non si scorre nemmeno
+    this.group.visible = this.ombre.n > 0;
+    if (!this.group.visible) return;
     for (const f of this.file) f.end();
     this.ombre.end(shadows);
   }

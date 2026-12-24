@@ -5,10 +5,11 @@
  */
 import type { Kind } from '../game/course';
 import { Rng } from '../game/rng';
+import type { Aspetto } from './aspetti';
 import { dalBanchino, arrivo } from './arrivo';
 import type { WorldId } from './path';
 
-export type PosaComparsa = 'vetrina' | 'foto' | 'cupola' | 'chiacchiera' | 'affacciato' | 'aspetta';
+export type PosaComparsa = 'mestiere' | 'vetrina' | 'foto' | 'cupola' | 'chiacchiera' | 'affacciato' | 'aspetta';
 
 export interface Comparsa {
   luogo: WorldId;
@@ -17,6 +18,8 @@ export interface Comparsa {
   z: number;
   yaw: number;
   kind: Kind;
+  /** personaggio speciale */
+  chi?: Aspetto;
   posa: PosaComparsa;
   seed: number;
   /** 0..1: si vede quando la qualità supera questo valore */
@@ -109,8 +112,32 @@ export function creaComparse(): Comparsa[] {
     metti('uffizi', x, z, 0, a, r.pick(gente), 'chiacchiera');
     metti('uffizi', x + Math.sin(a) * 0.92, z + Math.cos(a) * 0.92, 0, a + PI, r.pick(gente), 'chiacchiera');
   }
+  // chi in strada ci lavora: statue viventi, musicanti, il vigile, gli sposi col fotografo e un bagnante alla fontana del Nettuno
+  const speciali: Comparsa[] = [];
+  const fa = (luogo: WorldId, chi: Aspetto, x: number, z: number, y: number, yaw: number, kind: Kind = 'zaino', posa: PosaComparsa = 'mestiere', fino = 1e9, da = 0): void => {
+    speciali.push({ luogo, x, y, z, yaw, kind, chi, posa, seed: Math.floor(r.next() * 1e9), peso: r.next() * 0.45, fino, da });
+  };
+  fa('servi', 'fisarmonica', 4.05, -34, ALT, -0.75);
+  fa('servi', 'vigile', -3.75, -87, 0, 0.45);
+  fa('servi', 'nonna', -4.1, -131, ALT, 0.5, 'buste', 'chiacchiera');
+  fa('servi', 'cameriere', 4.05, -150, ALT, -0.6);
+  fa('servi', 'statua', -4.05, -205, ALT, 0.6);
+  fa('lungarno', 'statua', 134, 2.3, ALT, 0.25);
+  fa('lungarno', 'fisarmonica', 92, 11.75, 0, PI + 0.3, 'zaino', 'mestiere', 452);
+  fa('lungarno', 'dante', 57, 2.2, ALT, 0.35, 'guida');
+  fa('lungarno', 'tamburino', 37, 2.5, ALT, 0.3);
+  for (const [z, chi] of [[78, 'statua'], [40, 'dante'], [3.5, 'statua'], [-34, 'fisarmonica'], [-71, 'statua'], [-109, 'tamburino'], [-147, 'statua'], [-185, 'vigile'], [-223, 'statua'], [-261, 'laureato']] as const) fa('uffizi', chi, 4.05, z, 0, -0.55, 'guida');
+  fa('uffizi', 'sposa', -22.4, -319.6, 0, 2.95, 'innamorata');
+  fa('uffizi', 'sposo', -21.8, -319.5, 0, 3.05, 'innamorato');
+  metti('uffizi', -21.7, -322.4, 0, 3.05 - PI, 'fotografo', 'foto');
+  fa('uffizi', 'vigile', -11.5, -335.5, 0, 0.6);
+  fa('uffizi', 'statua', -27, -329.5, 0, -2.4);
+  fa('uffizi', 'tamburino', -30, -348.5, 0, 0.7);
+  fa('uffizi', 'fisarmonica', -40, -344.6, 0, 3.0);
+  fa('uffizi', 'bagnante', -13, -361, 0, -0.3);
   for (const [x, z] of [[-23, -325], [-38.5, -331], [-22.4, -344], [-34, -355.4], [-54.5, -377]] as const) metti('uffizi', x, z, 0, verso(x, z, 2, -328), r.pick(gente), 'cupola');
-  return out;
+  // nessuno sta dentro a un altro
+  return [...speciali, ...out.filter((c) => !speciali.some((s) => s.luogo === c.luogo && Math.hypot(s.x - c.x, s.z - c.z) < 0.95))];
 }
 
 /** Punto calpestabile per chi fa cerchio attorno al protagonista: né dentro ai muri né in mezzo all'Arno. */

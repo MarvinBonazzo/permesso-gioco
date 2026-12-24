@@ -267,7 +267,7 @@ export class App {
     this.course = generateCourse(this.seed);
     this.sim = new Sim(this.course);
     this.sim.events.length = 0;
-    this.view.reset();
+    this.view.reset(undefined, this.course);
     this.view.mode = 'title';
     this.cam.front = 0;
     this.cam.pull = 0;
@@ -311,7 +311,7 @@ export class App {
     const worn: number = Number(params.get('vestiti') ?? 6);
     this.sim.worn = worn;
     this.bot = this.botKind ? makeBot(this.botKind, this.course, this.seed) : null;
-    this.view.reset(worn);
+    this.view.reset(worn, this.course);
     this.acc = 0;
     this.slow = 0;
     this.endT = 0;

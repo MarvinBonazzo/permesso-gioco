@@ -1,6 +1,7 @@
 /** Colori e taglie: ogni turista nasce da un tipo più un seme. */
 import { Rng } from '../game/rng';
-import { KINDS, type Kind } from '../game/course';
+import type { Kind } from '../game/course';
+import { numero, type Aspetto } from './aspetti';
 import { SLOT as S, type BoneStore } from './charMaterial';
 
 const SKINS = [0xf2c6a0, 0xe8b48c, 0xf6d3b5, 0xd79b6f, 0xb97a52, 0x8f5a3a, 0xefbf98, 0xc98a60];
@@ -26,8 +27,44 @@ export function base(store: BoneStore, row: number): void {
   store.setColor(row, S.metal, 0x9aa1a8);
 }
 
-/** Ritorna la taglia. */
-export function dressTourist(store: BoneStore, row: number, kind: Kind, seed: number): number {
+type Tinte = Partial<Record<keyof typeof S, number>>;
+const LANA = 0xf1ebdf, ORO = 0xb8740f, ALLORO = 0x2f7a1c, CUOIO = 0x2a1a14;
+/** Colori, taglia e fantasie dei personaggi speciali. */
+const SPECIALI: Record<Aspetto, { taglia: [number, number]; tinte: (r: Rng) => Tinte; fantasia?: Tinte }> = {
+  sposa: { taglia: [0.96, 1.02], tinte: (r) => ({ top: LANA, vivo: 0xff6fa5, panno: 0xd0143c, accA: 0x2f6b22, shoes: r.pick([0xff2d6b, 0x00a6c8]) }) },
+  sposo: { taglia: [1.03, 1.09], tinte: () => ({ top: 0x1a1d2b, bottom: 0x3a3d48, accA: 0x14141a, vivo: 0xff6fa5, vivo2: 0xd0143c, shoes: 0xf4f4f0 }) },
+  beatrice: { taglia: [0.96, 1.01], tinte: () => ({ top: 0xc23a08, vivo: 0xf04a12, vivo2: 0x1f8a45, accA: 0x5c7a1a, accB: ORO, hair: 0xa8671c, fluo: 0xc8ecff, shoes: 0x5a2a12 }) },
+  dante: { taglia: [1.02, 1.07], tinte: () => ({ panno: 0xc8141c, accA: ALLORO, accB: ORO, accD: 0x3a1a12, top: 0xa30c12, hair: 0x7a0c10 }) },
+  virgilio: { taglia: [1.04, 1.1], tinte: (r) => ({ top: LANA, panno: 0x8a1470, accC: ALLORO, accB: ORO, vivo: 0xff7a14, accA: r.pick([0xd1495b, 0xd98a10, 0x00798c]), hair: 0x8d8a86, shoes: 0x6b4222 }) },
+  laureato: { taglia: [0.98, 1.06], tinte: () => ({ top: 0x16244a, panno: 0xd0141c, vivo2: 0x3aa52c, accB: ORO, hat: 0x12501f, shoes: 0x17130f }) },
+  vigile: { taglia: [1.02, 1.08], tinte: () => ({ top: 0x10204a, accB: 0xc08a18, shoes: 0x120f0d }) },
+  cameriere: { taglia: [1.0, 1.06], tinte: () => ({ top: LANA, bottom: 0x16141c, accD: LANA, accB: 0xc8891c, vivo: 0xff7a14, panno: 0xd0141c, hair: 0x17110e, shoes: 0x120f0d }) },
+  tamburino: { taglia: [0.98, 1.05], tinte: () => ({ top: 0xa80f15, bottom: LANA, panno: 0xc8141b, accD: LANA, accB: 0x8a5a2c, shoes: CUOIO }) },
+  bagnante: { taglia: [0.98, 1.04], tinte: (r) => ({ top: LANA, top2: r.pick([0x1456a8, 0xc02418]), vivo: 0xff5c9e, vivo2: 0xff9ccb, fluo: r.pick([0x00d0e0, 0xffd400]), accB: 0x5fb4d8 }), fantasia: { top: 1 } },
+  corridore: { taglia: [0.98, 1.04], tinte: (r) => ({ ...r.pick([{ fluo: 0xff5a00, top: 0xd84a00 }, { fluo: 0x00d0a8, top: 0x009a7a }, { fluo: 0xff2f8d, top: 0xd01c6a }]), vivo: 0xffe600, vivo2: 0x00a6e8, bottom: 0x17161c }) },
+  monopattino: { taglia: [0.98, 1.04], tinte: (r) => ({ top: r.pick([0xa9cdec, LANA]), bottom: 0x2b3a5a, vivo2: r.pick([0x12b09a, 0xff8a10, 0x7a3fd0]), accB: 0x3a3f4a, panno: 0xd0141c, shoes: 0x3a2414 }) },
+  nonna: { taglia: [0.87, 0.92], tinte: (r) => ({ vivo2: r.pick([0x9a4fd0, 0x1d7fd8, 0xe0406a]), top: r.pick([0x7b355c, 0x2f6a4a]), bottom: 0xa8241c, accC: 0xc98a3a, accA: 0x3a2014, accB: 0xc8993a, accD: 0xb98a68, vivo: 0x3f9a2c, hair: 0xe4e1da, shoes: CUOIO }), fantasia: { bottom: 2 } },
+  fisarmonica: { taglia: [0.98, 1.05], tinte: () => ({ top: LANA, top2: 0x23408e, accB: 0x3a2a20, bottom: 0x5a4632, panno: 0xd0141c, accA: 0x5a4c40, vivo2: 0xd81836, accC: 0x7a1420, shoes: CUOIO }), fantasia: { top: 5 } },
+  statua: { taglia: [1.0, 1.03], tinte: () => ({ skin: 0xcfcabd, blush: 0xc6c0b2, top: 0xcfcabd, hair: 0xbdb7a9, mouth: 0x8f897c, accC: 0x8f8a80, accA: 0x2a2a30 }) },
+};
+const CHIOME = [0x2a1d16, 0x4a2f1f, 0x7a4b28, 0xa8671c, 0x1d1a1c, 0x9c3f1d];
+
+function vestiSpeciale(store: BoneStore, row: number, chi: Aspetto, seed: number): number {
+  const r = new Rng(seed ^ 0x51), { taglia, tinte, fantasia } = SPECIALI[chi];
+  const skin = r.pick(SKINS), t: Tinte = { skin, blush: blush(skin), hair: r.pick(CHIOME), shoes: CUOIO, ...tinte(r) };
+  // da lontano resta solo la sagoma, che ha sempre maglia e calzoni: chi porta la tonaca li ha dello stesso colore
+  t.bottom ??= chi === 'bagnante' ? t.skin : t.top;
+  for (const k in t) store.setColor(row, S[k as keyof Tinte], t[k as keyof Tinte]!, fantasia?.[k as keyof Tinte] ?? 0);
+  return r.range(...taglia);
+}
+
+/** Ritorna la taglia. Con `chi` il turista diventa uno dei personaggi speciali. */
+export function dressTourist(store: BoneStore, row: number, kind: Kind, seed: number, chi?: Aspetto): number {
+  store.setAspetto(row, numero(chi ?? kind));
+  if (chi) {
+    base(store, row);
+    return vestiSpeciale(store, row, chi, seed);
+  }
   const r = new Rng(seed);
   base(store, row);
   const skin = r.pick(SKINS);
@@ -44,8 +81,6 @@ export function dressTourist(store: BoneStore, row: number, kind: Kind, seed: nu
   store.setColor(row, S.accC, r.pick(ACC));
   store.setColor(row, S.accD, r.pick(TOPS2));
   store.setColor(row, S.hat, r.pick([0xf0d9a0, 0xe8c784, 0xf7efe0, 0xd7263d, 0x2e86ab]));
-  // nella sagoma comune ognuno mostra solo il suo accessorio
-  store.setAspetto(row, KINDS.indexOf(kind) + 1);
   if (kind === 'calciante') {
     // dei quattro colori del calcio in costume, i due che spiccano sulla pietra e non si confondono col protagonista
     const q = r.pick([0x0b4fd6, 0x0b8a28]);

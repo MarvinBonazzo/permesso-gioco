@@ -65,3 +65,9 @@ Scelte fatte senza chiedere, con il motivo in una riga.
 - **Giravolta**: chi ha lo zaino si gira e per un attimo occupa il doppio; il cerchio a terra è largo quanto lo zaino.
 - **Trappola**: due porte e un calciante che all'ultimo corre a tapparne una, di solito la più comoda. Il suo cerchio si vede da lontano e il segno c'è anche nei livelli senza segni, perché sia sempre leggibile.
 - Stessa regola di onestà di prima: il percorso senza urti esiste sempre (270 partite su 270) e una porta larga almeno 0,8 m si vede da 1,3 s prima.
+
+## Personaggi nuovi (24 dicembre 2026)
+- **Quindici, scelti fra chi a Firenze si incontra davvero**: sposi col bouquet, Dante e Beatrice in costume, Virgilio che fa la guida, laureato, vigile, cameriere con gli spritz, tamburino del corteo storico, bagnante fuori posto, corridore, monopattino, nonna col carrello, fisarmonicista, statua vivente. Fanno ridere per quello che fanno o portano, mai per la provenienza.
+- **Sono solo un aspetto**: larghezza, velocità, mosse e difficoltà restano quelle del turista che c'è sotto. Così i giocatori finti valgono ancora e la stessa partita resta uguale per tutti.
+- **Con parsimonia**: circa uno su sei, mai due uguali a meno di 60 m. Se fossero dappertutto non farebbero più ridere.
+- **Leggeri**: da vicino hanno al massimo 3.000 triangoli e da lontano circa la metà, e i modelli che non sono in scena non vengono nemmeno scorsi. Col processore rallentato sei volte costano circa mezzo millisecondo a fotogramma.

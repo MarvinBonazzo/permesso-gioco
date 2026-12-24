@@ -4,6 +4,7 @@
  */
 import { B, Pose, ground, type Rest } from './rig';
 import type { Kind } from '../game/course';
+import type { Aspetto } from './aspetti';
 
 const sin = Math.sin;
 const cos = Math.cos;
@@ -81,8 +82,19 @@ export function gait(p: Pose, ph: number, g: Gait): void {
 
 // ------------------------------------------------------------------ turisti
 
+/** Gonne lunghe, passi corti. */
+const PASSETTI: Gait = { ...WALK, amp: 0.38, knee: 0.55, sway: 0.11 };
+const CORSETTA: Gait = { ...RUN, amp: 0.72, knee: 1.25, hop: 0.07, lean: 0.1, squash: 0.05 };
+const ANDATURA: Partial<Record<Aspetto, Gait>> = {
+  sposa: { ...PASSETTI, amp: 0.5, hop: 0.03 }, beatrice: PASSETTI, dante: PASSETTI, virgilio: PASSETTI, nonna: PASSETTI, corridore: CORSETTA,
+};
+/** quanto stanno più in alto di terra: sul monopattino e sul piedistallo */
+const RIALZO: Partial<Record<Aspetto, number>> = { monopattino: 0.12, statua: 0.2 };
+
 export interface TouristPoseInput {
   kind: Kind;
+  /** personaggio speciale: stessi movimenti, altre braccia */
+  chi?: Aspetto;
   /** fase del passo */
   ph: number;
   /** tempo in secondi, sfasato per ogni turista */
@@ -113,9 +125,9 @@ export interface TouristPoseInput {
 
 export function touristPose(p: Pose, rest: Rest, i: TouristPoseInput): void {
   p.reset();
-  const g = WALK;
-  gait(p, i.ph, g);
-  if (i.still > 0) {
+  const g = (i.chi && ANDATURA[i.chi]) || WALK;
+  gait(p, i.chi === 'corridore' ? i.ph * 1.7 : i.ph, g);
+  if (i.still > 0 && i.chi !== 'corridore') {
     tmp.reset();
     idle(tmp, i.t);
     p.blend(tmp, i.still);
@@ -128,7 +140,7 @@ export function touristPose(p: Pose, rest: Rest, i: TouristPoseInput): void {
     p.rot(B.head, -0.12, 0, sin(i.t * 4.2 + i.catena) * 0.2);
     p.scale(B.mouth, 1.15, 1.6 + max(0, sin(i.t * 8.4)) * 2.6, 1);
   }
-  if (i.posa) {
+  if (i.posa && i.chi !== 'statua') {
     // sorriso tirato e braccia al cielo, o mano sul fianco e ditino
     const s = i.seed & 1 ? 1 : -1, su = i.seed & 2, b = sin(i.t * 3) * 0.06;
     if (su) p.rot(B.armL, -0.1, 0, 2.55 + b).rot(B.foreL, 0, 0, 0.2).rot(B.armR, -0.1, 0, -2.55 - b).rot(B.foreR, 0, 0, -0.2);
@@ -187,7 +199,7 @@ export function touristPose(p: Pose, rest: Rest, i: TouristPoseInput): void {
     p.d[B.root * 9 + 6] *= 1 + sq * 0.6;
     p.d[B.root * 9 + 8] *= 1 + sq * 0.6;
   }
-  ground(p, rest, g.hop * Math.abs(sin(i.ph)) * (1 - i.still));
+  ground(p, rest, g.hop * Math.abs(sin(i.ph)) * (1 - i.still) + ((i.chi && RIALZO[i.chi]) || 0));
 }
 const tmp = new Pose();
 
@@ -205,8 +217,108 @@ export function idle(p: Pose, t: number): void {
   p.scale(B.chest, 1 + b * 0.012, 1 + b * 0.01, 1 + b * 0.02);
 }
 
+/** Il mestiere dei personaggi speciali. Ritorna falso per chi muove le braccia come il tipo di turista che lo porta. */
+function mestiere(p: Pose, i: TouristPoseInput, chi: Aspetto): boolean {
+  const { ph, t } = i, s = sin(ph);
+  switch (chi) {
+    case 'laureato': {
+      // brinda a sé stesso: la bottiglia resta dritta qualunque cosa faccia il braccio
+      const su = sin(t * 3.1) * 0.12;
+      p.rot(B.armR, -2.25 + su, 0, -0.28).rot(B.foreR, -0.55, 0, 0).rot(B.prop, 2.65 - su, 0, 0.1);
+      p.rot(B.armL, 0.12, 0, 0.26).rot(B.foreL, -1.15, -0.5, 0).rot(B.prop2, 1.0, 0, 0);
+      p.add(B.head, -0.14, sin(t * 1.2) * 0.25, sin(t * 3.1) * 0.08);
+      p.scale(B.mouth, 1.25, 1.5 + max(0, sin(t * 8.5)) * 2.6, 1);
+      return true;
+    }
+    case 'vigile': {
+      // una mano ferma tutti, l'altra fa circolare
+      const q = sin(t * 5.2);
+      p.rot(B.armR, -2.95, 0, -0.12).rot(B.foreR, -0.1);
+      p.rot(B.armL, -1.05, -0.15, 0.3).rot(B.foreL, -0.75 + q * 0.6, -0.35, 0);
+      p.add(B.head, -0.05, sin(t * 1.6) * 0.5, 0).add(B.spine, -0.07, 0, 0);
+      p.scale(B.mouth, 0.6, 1.4 + max(0, q) * 0.8, 1);
+      return true;
+    }
+    case 'cameriere': {
+      const q = sin(t * 2.3) * 0.05;
+      p.rot(B.armR, -2.5 + q, 0, -0.34).rot(B.foreR, -0.62, 0, 0).rot(B.prop, 3.12 - q, 0, -0.32 + sin(ph) * 0.07);
+      p.rot(B.armL, -0.3, 0, 0.2).rot(B.foreL, -1.45, -0.55, 0);
+      p.add(B.head, -0.1, sin(t * 0.9) * 0.2, 0).add(B.spine, -0.06, 0, 0);
+      return true;
+    }
+    case 'tamburino': {
+      const l = max(0, sin(t * 12.5)), r = max(0, -sin(t * 12.5));
+      p.rot(B.armL, -0.42, 0, 0.3).rot(B.foreL, -0.95 - l * 0.42, -0.42, 0).rot(B.prop2, 1.62 - l * 0.3, 0.1, 0);
+      p.rot(B.armR, -0.42, 0, -0.3).rot(B.foreR, -0.95 - r * 0.42, 0.42, 0).rot(B.prop, 1.62 - r * 0.3, -0.1, 0);
+      p.add(B.head, -0.08 + (l + r) * 0.07, sin(t * 0.8) * 0.2, 0).add(B.spine, -0.08, 0, 0);
+      return true;
+    }
+    case 'bagnante': {
+      // le mani tengono su il salvagente, e con le pinne si alzano le ginocchia
+      p.rot(B.armL, -0.22, 0, 0.62).rot(B.foreL, -0.72, -0.2, -0.38).rot(B.armR, -0.22, 0, -0.62).rot(B.foreR, -0.72, 0.2, 0.38);
+      if (i.still < 0.5) p.add(B.legL, -0.42 * max(0, cos(ph))).add(B.shinL, 0.5 * max(0, cos(ph))).add(B.legR, -0.42 * max(0, -cos(ph))).add(B.shinR, 0.5 * max(0, -cos(ph)));
+      p.add(B.head, -0.04, sin(t * 0.7) * 0.6, 0).add(B.root, 0, 0, s * 0.06);
+      return true;
+    }
+    case 'corridore': {
+      const c = sin(ph * 1.7);
+      p.rot(B.armL, c * 0.85, 0, 0.2).rot(B.foreL, -1.75, -0.2, 0).rot(B.armR, -c * 0.85, 0, -0.2).rot(B.foreR, -1.75, 0.2, 0);
+      p.scale(B.mouth, 0.7, 1.6 + max(0, sin(t * 6)) * 2.2, 1);
+      return true;
+    }
+    case 'monopattino': {
+      // un piede sulla pedana, l'altro ogni tanto dà la spinta
+      const u = (t * 0.55) % 1, spinta = u < 0.4 && i.still < 0.5 ? sin((u / 0.4) * PI) : 0;
+      p.rot(B.hips, 0.05, 0, 0).rot(B.spine, 0.1, 0, sin(t * 1.9) * 0.05).rot(B.chest, 0.04).rot(B.root, 0, 0, sin(t * 1.9) * 0.04);
+      p.rot(B.legL, -0.22 - spinta * 0.18, 0, -0.1).rot(B.shinL, 0.3 + spinta * 0.35).rot(B.footL, -0.08 - spinta * 0.17);
+      p.rot(B.legR, 0.12 + spinta * 0.55, 0, 0.1 - spinta * 0.3).rot(B.shinR, 0.16 + spinta * 0.3).rot(B.footR, -0.28 + spinta * 0.2);
+      p.rot(B.armL, -0.52, 0, 0.1).rot(B.foreL, -0.98, 0, 0).rot(B.armR, -0.52, 0, -0.1).rot(B.foreR, -0.98, 0, 0);
+      p.add(B.head, 0, sin(t * 0.9) * 0.3, 0);
+      return true;
+    }
+    case 'nonna':
+      // il carrellino dietro, la borsetta al braccio
+      p.rot(B.armR, 0.62, 0, -0.22).rot(B.foreR, -0.05);
+      p.rot(B.armL, -0.35, 0, 0.2).rot(B.foreL, -1.45, -0.35, 0).rot(B.prop2, 1.62, 0.3, s * 0.12);
+      p.add(B.spine, 0.2, 0, 0).add(B.head, -0.14, sin(t * 1.1) * 0.3, 0);
+      return true;
+    case 'fisarmonica': {
+      const q = sin(t * 2.7);
+      p.rot(B.armL, -0.6, 0, 0.3 + q * 0.16).rot(B.foreL, -1.0, -0.5 + q * 0.3, 0).rot(B.prop2, 1.6, 0.25 - q * 0.1, 0);
+      p.rot(B.armR, -0.6, 0, -0.3 - q * 0.16).rot(B.foreR, -1.0, 0.5 - q * 0.3, 0).rot(B.prop, 1.6, -0.25 + q * 0.1, 0);
+      p.add(B.spine, -0.08, 0, q * 0.05).add(B.head, -0.05, 0, sin(t * 1.35) * 0.24);
+      p.scale(B.mouth, 1.2, 1.2 + max(0, sin(t * 5.4)) * 2.4, 1);
+      return true;
+    }
+    case 'statua': {
+      // fermo come il marmo: si muovono solo gli occhi, e ogni tanto una palpebra
+      const occhi = p.d[B.eyes * 9 + 3];
+      p.reset();
+      p.d[B.eyes * 9 + 3] = occhi + sin(t * 0.7) * 0.022;
+      if ((t * 0.31) % 1 < 0.035) p.scale(B.eyes, 1, 0.1, 1);
+      p.rot(B.armR, -2.35, 0, -0.5).rot(B.foreR, -0.5, 0, 0.25).rot(B.armL, 0.2, 0, 0.5).rot(B.foreL, -1.1, -0.9, 0);
+      p.rot(B.head, -0.16, -0.35, 0.05).rot(B.chest, 0, 0.12, 0.05).rot(B.hips, 0, -0.1, -0.06).rot(B.legL, -0.12, 0, 0.1).rot(B.shinL, 0.2).rot(B.footL, -0.08);
+      return true;
+    }
+    default:
+      return false;
+  }
+}
+
 /** Cosa fanno le mani: è qui che ogni turista diventa riconoscibile. */
 function armsFor(p: Pose, i: TouristPoseInput): void {
+  if (i.chi && mestiere(p, i, i.chi)) return;
+  tipo(p, i);
+  // il bouquet e il telefono si tengono anche a braccetto
+  if (i.chi === 'sposa') {
+    p.rot(B.armR, -0.75, 0.15, -0.12).rot(B.foreR, -1.25, 0.15, 0).rot(B.prop, 1.75, 0, 0);
+    if (i.kind !== 'innamorata') p.rot(B.armL, -0.25, 0, 0.4).rot(B.foreL, -0.55, 0, 0);
+  } else if (i.chi === 'beatrice') {
+    p.rot(B.armR, -0.62, 0.1, -0.12).rot(B.foreR, -1.4, 0.25, 0).rot(B.prop, 1.2, 0, 0);
+    p.add(B.head, 0.3, -0.12, 0);
+  }
+}
+function tipo(p: Pose, i: TouristPoseInput): void {
   const { ph, t } = i;
   const s = sin(ph);
   const b = cos(2 * ph) * 0.04;
@@ -517,11 +629,13 @@ export function eatPose(p: Pose, rest: Rest, t: number, lost: number): void {
 }
 
 /** Gente ferma per strada: vetrine, foto, chiacchiere, gomiti sul parapetto. */
-export function comparsaPose(p: Pose, rest: Rest, t: number, posa: string, kind: Kind, seed: number): void {
-  const x = { kind, ph: 0, t, still: 1, gawk: 0, eyes: 0, shoulders: 0, feet: 0, vx: 0, sweep: 0, sweepSide: 1, bump: -1, seed };
+export function comparsaPose(p: Pose, rest: Rest, t: number, posa: string, kind: Kind, seed: number, chi?: Aspetto): void {
+  const x = { kind, chi, ph: 0, t, still: 1, gawk: 0, eyes: 0, shoulders: 0, feet: 0, vx: 0, sweep: 0, sweepSide: 1, bump: -1, seed };
   const u = t + (seed % 97);
   if (posa === 'cupola') x.gawk = ease((sin(u * 0.45) + 0.55) * 1.5);
   touristPose(p, rest, x);
+  // chi fa il suo mestiere lo fa e basta
+  if (posa === 'mestiere') return;
   switch (posa) {
     case 'foto': {
       // alza il telefono, scatta, controlla com'è venuta

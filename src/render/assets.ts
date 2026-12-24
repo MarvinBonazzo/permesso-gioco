@@ -1,18 +1,22 @@
 /** Raccoglie i modelli dei personaggi e degli oggetti. */
 import * as THREE from 'three';
-import { KINDS, type Kind } from '../game/course';
+import { KINDS } from '../game/course';
 import { GARMENTS, type Garment } from '../game/levels';
+import { ASPETTI, creaAspetto, sagomeSpeciali, type Figura } from './aspetti';
 import { creaEroe, creaOmbraEroe, vestitiInVolo, type HeroAsset } from './eroe';
 import { SLOT as S } from './charMaterial';
 import { greyOste, greyTourist, sagomaComune, type CharAsset } from './greybox';
 import { PrimBuilder } from './prim';
+import { defaultRest } from './rig';
 
-export type PropId = 'trolley' | 'stick' | 'phone' | 'ombrello' | 'piccione' | 'panino' | 'banchino' | 'filo';
+export type PropId = 'trolley' | 'carrello' | 'stick' | 'phone' | 'ombrello' | 'piccione' | 'panino' | 'banchino' | 'filo';
 
 export interface CastAssets {
-  tourists: Record<Kind, CharAsset>;
-  /** una sagoma sola per tutti: chi è lontanissimo e tutte le ombre */
+  /** i tipi di turista e i personaggi speciali */
+  tourists: Record<Figura, CharAsset>;
+  /** una sagoma sola per tutti: chi è lontanissimo e tutte le ombre. I personaggi speciali hanno la loro. */
   sagoma: THREE.BufferGeometry;
+  sagomaSpeciali: THREE.BufferGeometry;
   hero: HeroAsset;
   /** la stessa sagoma con pochi triangoli, per l'ombra */
   heroOmbra: HeroAsset;
@@ -58,6 +62,14 @@ export function greyProps(): Partial<Record<PropId, THREE.BufferGeometry>> {
       p.tube(0, S.metal, [-0.12, 0.7, -0.1], [-0.12, 1.02, -0.2], 0.012).tube(0, S.metal, [0.12, 0.7, -0.1], [0.12, 1.02, -0.2], 0.012).tube(0, S.black, [-0.12, 1.02, -0.2], [0.12, 1.02, -0.2], 0.018);
       p.ball(0, S.black, [-0.14, 0.06, 0], 0.055).ball(0, S.black, [0.14, 0.06, 0], 0.055);
     }),
+    // il carrellino della nonna: scozzese, coi porri che spuntano
+    carrello: prim((p) => {
+      p.box(0, S.bottom, [0, 0.45, 0], [0.4, 0.62, 0.28]).box(0, S.black, [0, 0.775, -0.01], [0.42, 0.045, 0.3]).box(0, S.accA, [0, 0.36, 0.15], [0.26, 0.24, 0.03]);
+      for (const s of [1, -1]) p.cyl(0, S.black, [s * 0.2, 0.095, -0.05], 0.095, 0.095, 0.04, 12, [0, 0, Math.PI / 2]).cyl(0, S.metal, [s * 0.2, 0.095, -0.05], 0.04, 0.04, 0.046, 7, [0, 0, Math.PI / 2]).tube(0, S.metal, [s * 0.13, 0.72, -0.14], [s * 0.1, 1.02, -0.2], 0.014, 0.014, 5);
+      p.tube(0, S.black, [-0.11, 1.02, -0.2], [0.11, 1.02, -0.2], 0.022, 0.022, 6);
+      for (const [x, z, a] of [[-0.1, 0.02, 0.12], [-0.03, 0.06, -0.05], [0.04, 0.0, 0.03]]) p.tube(0, S.white, [x, 0.75, z], [x + a * 0.4, 0.93, z], 0.026, 0.024, 6).tube(0, S.vivo, [x + a * 0.4, 0.95, z], [x + a, 1.16, z + 0.03], 0.03, 0.045, 6);
+      p.tube(0, S.accC, [0.12, 0.72, 0.05], [0.2, 1.08, 0.09], 0.042, 0.036, 7);
+    }),
     stick: prim((p) => p.tube(0, S.metal, [0, 0, 0], [0, 0, 1], 0.014, 0.011)),
     phone: prim((p) => p.box(0, S.black, [0, 0, 0], [0.17, 0.09, 0.018]).box(0, S.accB, [0, 0, -0.012], [0.15, 0.075, 0.004])),
     ombrello: prim((p) => {
@@ -83,8 +95,9 @@ export function greyProps(): Partial<Record<PropId, THREE.BufferGeometry>> {
 
 /** `finezza` dei personaggi visti da vicino: sul telefono, che ha lo schermo piccolo, ne basta meno. */
 export function greyCast(finezza = 1): CastAssets {
-  const tourists = {} as Record<Kind, CharAsset>;
+  const tourists = {} as Record<Figura, CharAsset>;
   for (const k of KINDS) tourists[k] = { ...greyTourist(k, finezza), lontano: greyTourist(k, 0.55).geo };
-  return { tourists, sagoma: sagomaComune(), hero: creaEroe(), heroOmbra: creaOmbraEroe(), oste: greyOste(), props: greyProps(), flying: vestitiInVolo() };
+  for (const a of ASPETTI) tourists[a] = { geo: creaAspetto(a, finezza), lontano: creaAspetto(a, 0.55), rest: defaultRest() };
+  return { tourists, sagoma: sagomaComune(), sagomaSpeciali: sagomaComune(sagomeSpeciali), hero: creaEroe(), heroOmbra: creaOmbraEroe(), oste: greyOste(), props: greyProps(), flying: vestitiInVolo() };
 }
 export { GARMENTS };

@@ -1,0 +1,48 @@
+import { describe, expect, it } from 'vitest';
+import { generateCourse, usaPercorso } from '../../src/game/course';
+import { ASPETTI, assegna, creaAspetto, numero } from '../../src/render/aspetti';
+import { BoneStore, PAL } from '../../src/render/charMaterial';
+import { dressTourist } from '../../src/render/cast';
+
+describe('personaggi speciali', () => {
+  it.each(['duomo', 'signoria'] as const)('%s: dallo stesso seme sempre gli stessi, mai due uguali vicini', (p) => {
+    usaPercorso(p);
+    const visti = new Set<string>();
+    for (let seme = 1; seme <= 12; seme++) {
+      const corso = generateCourse(seme), chi = assegna(corso);
+      expect([...assegna(corso)]).toEqual([...chi]);
+      const tutti = corso.waves.flatMap((w) => w.tourists), dove = new Map<string, number>();
+      for (const t of tutti) {
+        const a = chi.get(t.id);
+        if (!a) continue;
+        visti.add(a);
+        expect(t.sc - (dove.get(a) ?? -1e9), `${a} al metro ${t.sc.toFixed(0)}`).toBeGreaterThan(60);
+        dove.set(a, t.sc);
+        // chi ha una mossa sua deve tenere in mano quello che gli serve
+        expect(t.giro || t.spalle, a).toBeFalsy();
+        if (a === 'nonna') expect(t.trolley).toBe(true);
+        if (a === 'statua') expect(t.posa).toBe(true);
+      }
+      // un po' di pepe, non una parata
+      expect(chi.size / tutti.length).toBeGreaterThan(0.05);
+      expect(chi.size / tutti.length).toBeLessThan(0.4);
+    }
+    usaPercorso('duomo');
+    // la nonna arriva solo dove passano i trolley
+    expect(ASPETTI.filter((a) => !visti.has(a) && a !== 'nonna')).toEqual([]);
+  });
+
+  it('ognuno ha un colore per ogni pezzo che ha addosso', () => {
+    for (const a of ASPETTI) {
+      const store = new BoneStore();
+      dressTourist(store, 20, 'zaino', 5, a);
+      const uv = creaAspetto(a, 1).getAttribute('uv'), usate = new Set<number>();
+      for (let i = 0; i < uv.count; i++) usate.add(uv.getX(i));
+      for (const s of usate) {
+        const o = (20 * PAL + s) * 4;
+        expect(store.pal[o] + store.pal[o + 1] + store.pal[o + 2], `${a}, casella ${s}`).toBeGreaterThan(0);
+      }
+      expect(store.pal[(20 * PAL + 21) * 4 + 3]).toBe(numero(a));
+    }
+  });
+});

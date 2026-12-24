@@ -45,14 +45,72 @@ export function arms(p: PrimBuilder, slot: number, short: boolean): void {
   }
 }
 
-function corpo(p: PrimBuilder, k: number, corti: boolean): void {
+function corpo(p: PrimBuilder, k: number, corti: boolean, kind?: Kind): void {
   face(p, 0.055, k);
   legs(p, S.bottom, S.shoes, !corti);
   arms(p, S.top, true);
   p.ball(B.hips, S.bottom, [0, 0.62, 0], [0.17, 0.12, 0.14], 13);
   p.ball(B.belly, S.top, [0, 0.8, 0.03], [0.2, 0.2, 0.19], 15);
   p.ball(B.chest, S.top, [0, 1.0, 0], [0.21, 0.19, 0.15], 14);
-  p.ball(B.head, S.hair, [0, 1.55, -0.04], [0.215, 0.16, 0.205], 15);
+  acconciatura(p, kind);
+}
+/** A ogni tipo la sua testa: da lontano ci si riconosce soprattutto da quella. */
+function acconciatura(p: PrimBuilder, kind?: Kind): void {
+  const scodella = (): PrimBuilder => p.ball(B.head, S.hair, [0, 1.55, -0.04], [0.215, 0.16, 0.205], 15);
+  const lunghi = (h: number): PrimBuilder => scodella().ball(B.head, S.hair, [0, 1.56 - h, -0.1], [0.215, h, 0.125], 11);
+  switch (kind) {
+    case 'selfie':
+      lunghi(0.3);
+      break;
+    case 'innamorata':
+      lunghi(0.34).ball(B.head, S.accB, [0.17, 1.6, 0.1], 0.05, 7);
+      break;
+    case 'buste':
+      // occhiali da sole tirati su: lo sguardo si deve sempre leggere
+      lunghi(0.25);
+      for (const x of [-0.085, 0.085]) p.ball(B.head, S.black, [x, 1.635, 0.135], [0.075, 0.05, 0.05], 8);
+      break;
+    case 'mappa':
+      // pelato, coi ciuffi sopra le orecchie
+      for (const x of [-0.19, 0.19]) p.ball(B.head, S.hair, [x, 1.46, -0.05], [0.055, 0.1, 0.12], 8);
+      p.ball(B.head, S.hair, [0, 1.44, -0.15], [0.17, 0.11, 0.08], 9);
+      break;
+    case 'gelato':
+      for (let i = 0; i < 6; i++) { const a = i * 1.047; p.ball(B.head, S.hair, [Math.sin(a) * 0.15, 1.6, -0.03 + Math.cos(a) * 0.14], [0.1, 0.1, 0.1], 7); }
+      p.ball(B.head, S.hair, [0, 1.67, -0.03], [0.13, 0.1, 0.13], 8);
+      break;
+    case 'trolley':
+      scodella().ball(B.head, S.hair, [0, 1.75, -0.03], [0.095, 0.085, 0.095], 9);
+      break;
+    case 'guida':
+      scodella().tube(B.head, S.hair, [0, 1.64, -0.2], [0, 1.4, -0.33], 0.07, 0.03, 7).ball(B.head, S.accB, [0, 1.63, -0.2], 0.055, 6);
+      break;
+    case 'fotografo':
+      // berretto girato all'indietro
+      p.ball(B.head, S.hair, [0, 1.5, -0.05], [0.219, 0.12, 0.2], 11).guscio(B.hat, S.accB, [0, 1.52, -0.005], [0.228, 0.19, 0.222], 0, 6.283, 0, 1.45, 15).box(B.hat, S.accB, [0, 1.55, -0.29], [0.24, 0.022, 0.16], [-0.12, 0, 0]);
+      break;
+    case 'zaino':
+      // bandana annodata dietro
+      p.ball(B.head, S.hair, [0, 1.49, -0.05], [0.219, 0.12, 0.2], 11).guscio(B.head, S.accB, [0, 1.5, -0.005], [0.226, 0.2, 0.22], 0, 6.283, 0, 1.38, 15);
+      break;
+    case 'telefono':
+      scodella().ball(B.head, S.hair, [0.02, 1.68, 0.09], [0.15, 0.075, 0.11], 9);
+      break;
+    case 'calzini':
+      // cappellino da pescatore
+      p.ball(B.head, S.hair, [0, 1.5, -0.05], [0.219, 0.12, 0.2], 11).tornito(B.hat, S.hat, [[1.5, 0.315], [1.575, 0.228], [1.7, 0.19], [1.72, 0.001]], 16);
+      break;
+    case 'innamorato':
+      // barba piena
+      scodella().ball(B.head, S.hair, [0, 1.285, 0.055], [0.178, 0.125, 0.165], 11);
+      break;
+    case 'bastoncini':
+      // visiera e coda di cavallo
+      scodella().anello(B.head, S.accB, [0, 1.555, 0], 0.21, 0.03, [1.03, 1.3, 1], 16).box(B.hat, S.accB, [0, 1.565, 0.275], [0.3, 0.022, 0.17], [0.16, 0, 0]);
+      break;
+    default:
+      scodella();
+  }
 }
 /** Quello che distingue ogni tipo: cappelli, borse, mappe... */
 function accessori(p: PrimBuilder, kind: Kind): void {
@@ -99,20 +157,24 @@ function accessori(p: PrimBuilder, kind: Kind): void {
   }
 }
 
+/** Chi nella scena finale lascia quello che ha in mano: coprirebbe la faccia, e le mani servono per indicare. */
+const LASCIA = new Set<Kind>(['mappa', 'bastoncini', 'telefono', 'fotografo']);
 export function greyTourist(kind: Kind, finezza = 1): CharAsset {
   const p = new PrimBuilder(finezza);
-  corpo(p, finezza, kind === 'calzini' || kind === 'gelato');
+  corpo(p, finezza, kind === 'calzini' || kind === 'gelato', kind);
+  if (LASCIA.has(kind)) p.solo(KINDS.indexOf(kind) + 1, true);
   accessori(p, kind);
   return { geo: p.build(), rest: defaultRest() };
 }
 /** Un corpo da poche centinaia di triangoli con gli accessori di tutti: ognuno mostra solo il suo (vedi `solo`). */
-export function sagomaComune(): THREE.BufferGeometry {
+export function sagomaComune(speciali?: (p: PrimBuilder) => void): THREE.BufferGeometry {
   const p = new PrimBuilder(0.34);
   corpo(p, 0.34, false);
-  KINDS.forEach((k, i) => {
+  if (speciali) speciali(p);
+  else KINDS.forEach((k, i) => {
     // troppo piccoli per vedersi, o già riconoscibili dalle braccia alzate
     if (k === 'gelato' || k === 'telefono' || k === 'calzini' || k === 'calciante') return;
-    p.solo(i + 1);
+    p.solo(i + 1, LASCIA.has(k));
     accessori(p, k);
   });
   return p.solo(0).build();

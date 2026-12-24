@@ -7,10 +7,13 @@ import { Pose, solve } from '../src/render/rig';
 import * as A from '../src/render/anim';
 import { dressHero, dressOste, dressTourist } from '../src/render/cast';
 import { KINDS, type Kind } from '../src/game/course';
+import { ASPETTI, numero, type Aspetto, type Figura as Chi } from '../src/render/aspetti';
 import { GARMENTS } from '../src/game/levels';
 
 export interface Figura {
   chi: string;
+  /** il tipo di turista che porta un personaggio speciale */
+  tipo?: Kind;
   posa?: string;
   x?: number;
   z?: number;
@@ -21,12 +24,16 @@ export interface Figura {
   seed?: number;
   vestiti?: number;
   lontano?: boolean;
+  /** solo la sagoma comune, com'è da lontanissimo */
+  sagoma?: boolean;
+  /** a mani libere, come nella scena finale */
+  libere?: boolean;
   /** campi in più per la posa da turista (catena, giro, posa, vx…) */
   mossa?: Partial<A.TouristPoseInput>;
   /** prove di colore: casella della tavolozza -> colore */
   colori?: Record<number, number>;
 }
-interface Quadro { w: number; h: number; da: [number, number, number]; a: [number, number, number]; fov?: number; ombra?: boolean }
+interface Quadro { w: number; h: number; da: [number, number, number]; a: [number, number, number]; fov?: number; ombra?: boolean; /** colore unico di fondo e terra, per le foto da mostrare */ fondo?: number }
 
 const r = new THREE.WebGLRenderer({ canvas: document.getElementById('c') as HTMLCanvasElement, antialias: true, stencil: true, preserveDrawingBuffer: true });
 r.outputColorSpace = THREE.SRGBColorSpace;
@@ -45,16 +52,18 @@ const di = (k: string, g: THREE.BufferGeometry, l?: THREE.BufferGeometry): CharM
 const cam = new THREE.PerspectiveCamera(30, 1, 0.1, 200);
 
 (window as unknown as { sfila: unknown }).sfila = (figure: Figura[], q: Quadro): void => {
+  if (q.fondo !== undefined) { r.setClearColor(q.fondo); terra.visible = false; }
   for (const m of mesh.values()) m.begin();
   figure.forEach((f, i) => {
     const row = 12 + i, seed = f.seed ?? 7, t = f.t ?? 1.2, ph = f.ph ?? 0.9;
     const eroe = f.chi === 'eroe', oste = f.chi === 'oste';
-    const rest = eroe ? cast.hero.rest : oste ? cast.oste.rest : cast.tourists[f.chi as Kind].rest;
+    const speciale = (ASPETTI as readonly string[]).includes(f.chi) ? (f.chi as Aspetto) : undefined, tipo = f.tipo ?? (speciale ? 'zaino' : (f.chi as Kind));
+    const rest = eroe ? cast.hero.rest : oste ? cast.oste.rest : cast.tourists[f.chi as Chi].rest;
     const vestiti = f.vestiti ?? 6;
     let size = 1;
-    if (eroe) dressHero(store, row); else if (oste) dressOste(store, row); else size = dressTourist(store, row, f.chi as Kind, seed);
+    if (eroe) dressHero(store, row); else if (oste) dressOste(store, row); else size = dressTourist(store, row, tipo, seed, speciale);
     for (const k in f.colori ?? {}) store.setColor(row, +k, f.colori![+k]);
-    const base = { kind: f.chi as Kind, ph, t, still: 0, gawk: 0, eyes: 0, shoulders: 0, feet: 0, vx: 0, sweep: 0, sweepSide: 1, bump: -1, seed };
+    const base = { kind: tipo, chi: speciale, ph, t, still: 0, gawk: 0, eyes: 0, shoulders: 0, feet: 0, vx: 0, sweep: 0, sweepSide: 1, bump: -1, seed };
     switch (f.posa ?? 'cammina') {
       case 'attesa': A.waitPose(pose, rest, t); break;
       case 'corsa': A.heroPose(pose, rest, { ph, t, lost: 6 - vestiti, brake: 0, vx: 0, bump: -1, bumpSide: 1 }); break;
@@ -75,7 +84,10 @@ const cam = new THREE.PerspectiveCamera(30, 1, 0.1, 200);
       GARMENTS.forEach((g, k) => { if (k >= via && !(g === 'mutande' && vestiti >= 2)) di('eroe-' + g, cast.hero.parts[g]).push(row, 1); });
       if (vestiti < 4) di('eroe-peli', cast.hero.peli).push(row, 1);
     } else if (oste) di('oste', cast.oste.geo).push(row, 1);
-    else di(f.chi, cast.tourists[f.chi as Kind].geo, cast.tourists[f.chi as Kind].lontano).push(row, 1, 0, 0, f.lontano ? 1 : 0);
+    else {
+      if (f.libere) store.setAspetto(row, numero(f.chi as Chi), true);
+      di(f.sagoma ? (speciale ? 'sagoma2' : 'sagoma') : f.chi, f.sagoma ? (speciale ? cast.sagomaSpeciali : cast.sagoma) : cast.tourists[f.chi as Chi].geo, f.sagoma ? undefined : cast.tourists[f.chi as Chi].lontano).push(row, 1, 0, 0, f.lontano ? 1 : 0);
+    }
   });
   for (const m of mesh.values()) m.end(q.ombra !== false);
   mats.setLight({ sunDir: new THREE.Vector3(0.42, 0.75, 0.62), sunColor: new THREE.Color(3.5, 3.0, 2.35), sky: new THREE.Color(0.75, 0.84, 1.0), ground: new THREE.Color(0.6, 0.53, 0.44) });

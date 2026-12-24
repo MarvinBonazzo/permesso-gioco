@@ -13,7 +13,7 @@ export class PrimBuilder {
   private idx: number[] = [];
   private asp = 0;
   /** k = finezza: 1 da vicino, circa la metà per chi è lontano */
-  constructor(private k = 1) {}
+  constructor(readonly k = 1) {}
 
   add(g: THREE.BufferGeometry, m: THREE.Matrix4, bone: number, slot: number, ao = 1): this {
     g = g.clone().applyMatrix4(m);
@@ -108,7 +108,7 @@ export class PrimBuilder {
     );
   }
   /** Tubo che passa liscio per i punti dati, col raggio che cambia: cordoni, punte, montature. `rif` = una direzione mai parallela al percorso. */
-  serpe(bone: number, slot: number, pts: V3[], r: number[], seg = 8, passi = 5, rif: V3 = [0, 1, 0]): this {
+  serpe(bone: number, slot: number, pts: V3[], r: number[], seg = 8, passi = 5, rif: V3 = [0, 1, 0], tappi = this.k > 0.6): this {
     const c = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p)), false, 'centripetal'), n = pts.length - 1;
     const R = new THREE.Vector3(...rif), T = new THREE.Vector3(), A = new THREE.Vector3(), D = new THREE.Vector3();
     this.tela(
@@ -124,7 +124,7 @@ export class PrimBuilder {
       },
       () => [bone, 0, 1], () => 1,
     );
-    for (const i of [0, n]) if (r[i] > 0.004) this.ball(bone, slot, pts[i], r[i], seg);
+    if (tappi) for (const i of [0, n]) if (r[i] > 0.004) this.ball(bone, slot, pts[i], r[i], seg);
     return this;
   }
   /** Calotta che segue un ellissoide e finisce dove dice `fino` (radianti dalla cima): attaccature dei capelli, cuffie. */
