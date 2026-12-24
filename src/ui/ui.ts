@@ -2,7 +2,8 @@
 import './style.css';
 import { COURSE_LEN, GARMENTS, PERCORSI, type Garment, type PercorsoId } from '../game/levels';
 import { TESTI } from '../text/testi';
-import { ICONS, PAUSE, PEPERONE, RITRATTO, SOUND_OFF, SOUND_ON } from './icons';
+import { ICONS, LUCCHETTO, PAUSE, PEPERONE, RITRATTO, SOUND_OFF, SOUND_ON } from './icons';
+import { Soprannome, type Esito } from './soprannome';
 import CREDITS from '../../CREDITS.md?raw';
 
 const COLORS: Record<Garment, string> = {
@@ -32,6 +33,10 @@ export interface WinData {
   record: boolean;
   /** il percorso dopo, se c'è */
   next?: PercorsoId;
+  /** la prima volta che si arriva: si sono appena aperti gli altri percorsi */
+  aperti: boolean;
+  /** partita vera: si può mettere in classifica col soprannome che si vuole */
+  condividi: boolean;
 }
 
 export class Ui {
@@ -41,9 +46,12 @@ export class Ui {
   private meters: HTMLElement;
   private meterBox: HTMLElement;
   private rotte!: HTMLElement;
+  private chiusi!: HTMLElement;
   private avanti!: HTMLButtonElement;
-  /** i bottoni della classifica sulle schermate finali */
-  private posti: HTMLButtonElement[] = [];
+  /** il soprannome da scegliere all'arrivo */
+  soprannome!: Soprannome;
+  /** il bottone della classifica dopo una sconfitta */
+  private posto!: HTMLButtonElement;
   /** dove si disegna la classifica */
   tavola!: HTMLElement;
   private card = el('div', 'cartello', '', this.root);
@@ -56,7 +64,7 @@ export class Ui {
   private bubbleT = 0;
   private lastMeters = -1;
 
-  on: Partial<Record<'play' | 'retry' | 'next' | 'mute' | 'pause' | 'resume' | 'home' | 'training' | 'credits' | 'share' | 'board' | 'back', () => void>> & { level?: (n: number) => void; route?: (id: PercorsoId) => void } = {};
+  on: Partial<Record<'play' | 'retry' | 'next' | 'mute' | 'pause' | 'resume' | 'home' | 'training' | 'credits' | 'share' | 'board' | 'back', () => void>> & { level?: (n: number) => void; route?: (id: PercorsoId) => void; nick?: (nome: string) => Promise<Esito> } = {};
 
   constructor() {
     const v = el('div', 'vestiti', '', this.hud);
@@ -116,6 +124,7 @@ export class Ui {
       const b = this.btn(this.rotte, `<b>${q.nome}</b><i></i><span>${p.lungo} m · ${q.nota}</span>`, '', () => this.on.route?.(p.id), `percorso-${p.id}`);
       b.querySelector('i')!.innerHTML = PEPERONE.repeat(PERCORSI.indexOf(p) + 1);
     }
+    this.chiusi = el('p', 'chiusi', LUCCHETTO + TESTI.chiusi, g);
     this.btn(g, TESTI.gioca, 'bottone', () => this.on.play?.(), 'gioca');
     const touch = matchMedia('(pointer: coarse)').matches;
     const righe: string[] = [...(touch ? TESTI.comandiTel : TESTI.comandiPc)];
@@ -134,17 +143,24 @@ export class Ui {
     const l = mk('lost', 'perso', `<h1 class="grido">${TESTI.sconfitta.replace(/i’ \S+$/, '<span class="insieme">$&</span>')}</h1><div class="riga"><div class="sotto"></div><div class="fila"></div></div>`);
     const lf = l.querySelector('.fila')!;
     this.btn(lf, TESTI.riprova, 'bottone', () => this.on.retry?.(), 'riprova');
-    this.posti.push(this.btn(lf, TESTI.classifica.titolo, 'bottone due', () => this.on.board?.(), 'classifica'));
-    this.btn(lf, TESTI.condividi, 'bottone due', () => this.on.share?.(), 'condividi');
+    this.posto = this.btn(lf, TESTI.classifica.titolo, 'bottone due', () => this.on.board?.(), 'classifica');
+    this.btn(lf, TESTI.foto, 'bottone due', () => this.on.share?.(), 'condividi').setAttribute('aria-label', TESTI.condividiFoto);
     this.btn(lf, TESTI.esci, 'bottone due', () => this.on.home?.(), 'esci');
 
-    const w = mk('won', 'vinto', '<div class="scheda"><h1></h1><dl></dl><div class="fila"></div></div>');
-    const wf = w.querySelector('.fila')!;
+    const w = mk('won', 'vinto', `<div class="scheda"><p class="aperti">${TESTI.apertura}</p><h1></h1><dl></dl><div class="fila"></div><div class="fila piccola"></div></div>`);
+    const [wf, wp] = w.querySelectorAll('.fila');
+    const nessuno: Esito = { ok: false, testo: TESTI.classifica.errori.rete };
+    // mentre si scrive, sul telefono la tastiera copre mezzo schermo: la scheda sale in cima e resta solo il campo
+    this.soprannome = new Soprannome(w.querySelector('.scheda')!, async (nome) => (await this.on.nick?.(nome)) ?? nessuno, (si) => {
+      w.classList.toggle('scrive', si && touch);
+      if (!si) scrollTo(0, 0);
+    });
+    wf.before(this.soprannome.box);
     this.btn(wf, TESTI.rigioca, 'bottone', () => this.on.retry?.(), 'rigioca');
     this.avanti = this.btn(wf, '', 'bottone due avanti', () => this.on.next?.(), 'avanti');
-    this.posti.push(this.btn(wf, TESTI.classifica.titolo, 'bottone due', () => this.on.board?.(), 'classifica'));
-    this.btn(wf, TESTI.condividi, 'bottone due', () => this.on.share?.(), 'condividi');
-    this.btn(wf, TESTI.allenamento, 'bottone due', () => this.on.training?.(), 'allenamento');
+    this.btn(wp, TESTI.classifica.titolo, 'bottone due', () => this.on.board?.(), 'classifica');
+    this.btn(wp, TESTI.foto, 'bottone due', () => this.on.share?.(), 'condividi').setAttribute('aria-label', TESTI.condividiFoto);
+    this.btn(wp, TESTI.allenamento, 'bottone due', () => this.on.training?.(), 'allenamento');
 
     const p = mk('pause', 'pannello', `<h1 class="grido">${TESTI.pausa}</h1><div class="fila"></div>`);
     const pf = p.querySelector('.fila')!;
@@ -180,8 +196,12 @@ export class Ui {
   }
   /** a che altezza comincia la scritta di una schermata (0 = in cima, 1 = in fondo) */
   cima(name: string): number {
-    const h = this.screens.get(name)?.querySelector('h1');
+    const s = this.screens.get(name), h = s?.querySelector<HTMLElement>('.scheda') ?? s?.querySelector('h1');
     return h ? h.offsetTop / Math.max(1, innerHeight) : 1;
+  }
+  /** si sta scrivendo il soprannome con la tastiera del telefono aperta */
+  get scrive(): boolean {
+    return this.screens.get('won')!.classList.contains('scrive');
   }
   /** avviso breve, sopra a tutto */
   avviso(testo: string): void {
@@ -299,31 +319,40 @@ export class Ui {
     }
   }
 
+  /** Finché non si è arrivati in fondo una volta il percorso è uno solo: niente da scegliere, e si dice come aprire gli altri. */
+  setAperti(ids: readonly PercorsoId[]): void {
+    this.rotte.hidden = ids.length < 2;
+    this.chiusi.hidden = !this.rotte.hidden;
+    for (const p of PERCORSI) this.rotte.querySelector<HTMLElement>(`[data-id=percorso-${p.id}]`)!.hidden = !ids.includes(p.id);
+  }
+
   won(d: WinData): void {
     const s = this.screens.get('won')!;
     this.avanti.hidden = !d.next;
-    if (d.next) this.avanti.textContent = TESTI.prossimo + TESTI.percorsi[d.next].nome;
+    if (d.next) this.avanti.innerHTML = `${TESTI.prossimo}<small>${TESTI.percorsi[d.next].nome}</small>`;
+    s.querySelector<HTMLElement>('.aperti')!.hidden = !d.aperti;
+    if (d.condividi) this.soprannome.pronto(); else this.soprannome.vuoto();
     s.querySelector('h1')!.textContent = d.title;
-    const row = (k: string, v: string): string => `<dt>${k}</dt><dd>${v}</dd>`;
+    const row = (k: string, v: string): string => `<div><dt>${k}</dt><dd>${v}</dd></div>`;
     s.querySelector('dl')!.innerHTML =
       row(TESTI.vestitiRimasti, `${d.worn} su 6`) + row('Percorso', '100%') + row(TESTI.schivate, String(d.nears)) +
       row(TESTI.serie, String(d.streak)) + row(TESTI.tempo, `${Math.floor(d.time / 60)}:${String(Math.floor(d.time % 60)).padStart(2, '0')}`) +
       row(TESTI.punti, `${d.points}${d.record ? ` <span class="nuovo">${TESTI.record}!</span>` : ''}`);
     this.show('won');
   }
-  /** cosa dice il bottone della classifica a fine partita: il posto, l'invito a iscriversi, o niente di speciale */
+  /** cosa dice il bottone della classifica dopo una sconfitta: l'invito a metterci i punti, poi il posto */
   setPosto(testo: string): void {
-    for (const b of this.posti) b.textContent = testo;
+    this.posto.textContent = testo;
   }
   trainingDone(title: string): void {
     this.pop(title, innerWidth / 2, innerHeight * 0.4, '', 'var(--ocra)');
   }
-  training(aperto: (percorso: PercorsoId, livello: number) => boolean): void {
+  training(percorsi: readonly PercorsoId[], aperto: (percorso: PercorsoId, livello: number) => boolean): void {
     const box = this.screens.get('training')!.querySelector('.livelli')!;
     box.innerHTML = '';
-    for (const p of PERCORSI) for (const l of p.livelli) {
+    for (const p of PERCORSI) if (percorsi.includes(p.id)) for (const l of p.livelli) {
       const t = TESTI.livelli[l.id - 1];
-      if (l === p.livelli[0]) el('h3', '', TESTI.percorsi[p.id].nome, box);
+      if (l === p.livelli[0] && percorsi.length > 1) el('h3', '', TESTI.percorsi[p.id].nome, box);
       const ok = aperto(p.id, l.id);
       const b = this.btn(box, `<b>${l.id}</b>${ok ? t.titolo : TESTI.chiuso}`, '', () => this.on.level?.(l.id), `livello-${l.id}`);
       b.disabled = !ok;

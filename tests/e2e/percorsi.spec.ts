@@ -1,6 +1,38 @@
-import { apri, expect, test } from './base';
+import { apri, expect, giaArrivato, test, vinci } from './base';
+
+test('all’inizio c’è un percorso solo: arrivando in fondo si aprono gli altri', async ({ page }) => {
+  await apri(page);
+  const scelte = page.locator('.titolo .percorsi button'), invito = page.getByText('s’apron altri due percorsi');
+  await expect(invito).toBeVisible();
+  for (const b of await scelte.all()) await expect(b).toBeHidden();
+  // neanche allenamento e classifica parlano degli altri
+  await page.getByRole('button', { name: 'Allenamento' }).first().click();
+  await expect(page.locator('.livelli button')).toHaveCount(6);
+  await page.locator('.pannello.on').getByRole('button', { name: 'Indietro' }).click();
+  // chi aveva scelto un percorso che ora è chiuso riparte dal primo
+  await page.evaluate(() => { const g = window.permesso; localStorage.setItem('permesso.v1', JSON.stringify({ ...g.save, percorso: 'ponte' })); });
+  await apri(page);
+  expect(await page.evaluate(() => window.permesso.percorso)).toBe('duomo');
+  await expect(invito).toBeVisible();
+
+  await vinci(page, 11);
+  await expect(page.getByText('Si son aperti altri due percorsi!')).toBeVisible();
+  const avanti = page.getByRole('button', { name: 'Avanti' });
+  await expect(avanti).toContainText('Uffizi e Signoria');
+  await page.evaluate(() => window.permesso.home());
+  await expect(invito).toBeHidden();
+  for (const b of await scelte.all()) await expect(b).toBeVisible();
+
+  // la seconda volta non è più una notizia, e domani è ancora tutto aperto
+  await vinci(page, 12);
+  await expect(avanti).toBeVisible();
+  await expect(page.getByText('Si son aperti altri due percorsi!')).toBeHidden();
+  await apri(page);
+  for (const b of await scelte.all()) await expect(b).toBeVisible();
+});
 
 test('il percorso si sceglie dal titolo e resta scelto', async ({ page }) => {
+  await giaArrivato(page);
   await apri(page);
   const uno = page.getByRole('button', { name: 'Duomo e Lungarno' }), due = page.getByRole('button', { name: 'Uffizi e Signoria' });
   await expect(uno).toHaveAttribute('aria-pressed', 'true');

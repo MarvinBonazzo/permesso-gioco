@@ -14,6 +14,7 @@ export const ICONS: Record<Garment, string> = {
 
 export const SOUND_ON = svg('<path class="s" d="M6 18h8l11-9v30L14 30H6z"/><path class="o" d="M31 17c4 4 4 10 0 14M36 12c7 7 7 17 0 24"/><path class="l" d="M31 17c4 4 4 10 0 14M36 12c7 7 7 17 0 24"/>');
 export const SOUND_OFF = svg('<path class="s" d="M6 18h8l11-9v30L14 30H6z"/><path class="o" d="M32 18l12 12M44 18L32 30"/><path class="l" d="M32 18l12 12M44 18L32 30"/>');
+export const LUCCHETTO = svg('<path d="M14 21v-6a10 10 0 0 1 20 0v6" fill="none" stroke="currentColor" stroke-width="5"/><rect x="8" y="20" width="32" height="23" rx="3" fill="currentColor"/>');
 export const PAUSE = svg('<path class="s" d="M13 9h8v30h-8zM27 9h8v30h-8z"/>');
 
 /** La faccia che parla nelle vignette: perde i vestiti insieme a lui e strabuzza gli occhi quando perde. */

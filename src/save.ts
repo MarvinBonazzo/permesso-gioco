@@ -1,5 +1,4 @@
 /** Record e preferenze. Se il browser blocca localStorage si gioca lo stesso. */
-import type { Impresa } from './classifica/regole';
 import { PERCORSI, type PercorsoId } from './game/levels';
 
 /** quello che si ricorda di un percorso */
@@ -11,8 +10,6 @@ export interface Primato {
   games: number;
   /** ultimo livello raggiunto: apre l'allenamento */
   reached: number;
-  /** la partita da più punti, arrivato o no: è quella che va in classifica */
-  migliore?: Impresa;
 }
 /** I primati del primo percorso stanno direttamente qui, come nella prima versione del gioco; gli altri in `altri`. */
 export interface Save extends Primato {
@@ -36,7 +33,7 @@ export function load(): Save {
       if (typeof s.altri !== 'object' || !s.altri) s.altri = {};
       if (s.regole !== REGOLE) {
         // i punti si contano in un altro modo: quelli vecchi non sarebbero più confrontabili. Metri, vittorie e livelli restano
-        for (const p of [s, ...Object.values(s.altri)]) { p.bestPoints = 0; delete p.migliore; }
+        for (const p of [s, ...Object.values(s.altri)]) p.bestPoints = 0;
         s.regole = REGOLE;
       }
       return s;
@@ -52,6 +49,10 @@ export function store(s: Save): void {
   } catch {
     /* memoria non disponibile */
   }
+}
+/** Chi non è mai arrivato in fondo ha davanti solo il primo percorso; arrivando si aprono anche gli altri. */
+export function sbloccati(s: Save): boolean {
+  return PERCORSI.some((p) => (p.id === 'duomo' ? s.wins : s.altri[p.id]?.wins ?? 0) > 0);
 }
 export function primato(s: Save, id: PercorsoId): Primato {
   if (id === 'duomo') return s;

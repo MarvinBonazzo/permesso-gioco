@@ -3,10 +3,10 @@ import { makeBot } from '../../src/game/bots';
 import { generateCourse, usaPercorso } from '../../src/game/course';
 import { PERCORSI, PUNTI } from '../../src/game/levels';
 import { Sim } from '../../src/game/sim';
-import { chiaveNome, controllaNome, credibile, leggiVoce, nomiMostrati, ordina, pulisciNome, scriviVoce, type Impresa, type Voce } from '../../src/classifica/regole';
+import { casella, chiaveNome, controllaNome, credibile, idVoce, leggiVoce, nomiMostrati, ordina, pulisciNome, scheda, scriviVoce, type Impresa, type Voce } from '../../src/classifica/regole';
 
 const impresa = (o: Partial<Impresa> = {}): Impresa => ({ punti: 9000, metri: 300, vestiti: 0, tempo: 55, tel: false, ...o });
-const voce = (chi: string, nome: string, punti: number, o: Partial<Voce> = {}): Voce => ({ chi, nome, quando: 1000, ...impresa({ punti }), ...o });
+const voce = (chi: string, nome: string, punti: number, o: Partial<Voce> = {}): Voce => ({ chi, nome, quando: 1000, dal: o.quando ?? 1000, ...impresa({ punti }), ...o });
 
 describe('classifica', () => {
   it('nomi buoni: normali, accentati, col numero, e quelli che per caso contengono una parolaccia', () => {
@@ -53,15 +53,26 @@ describe('classifica', () => {
   });
   it('un messaggio si rilegge uguale; quelli strani si buttano', () => {
     const i = impresa({ tempo: 55.23 });
-    expect(leggiVoce('ab', 7, scriviVoce('Gosto', i), 'duomo')).toEqual({ ...i, tempo: 55.2, chi: 'ab', nome: 'Gosto', quando: 7 });
+    expect(leggiVoce('ab', 7, scriviVoce('Gosto', i), 'duomo')).toEqual({ ...i, tempo: 55.2, chi: 'ab', nome: 'Gosto', quando: 7, dal: 7 });
+    expect(leggiVoce('ab', 70, scriviVoce('Gosto', i, 12), 'duomo')!.dal).toBe(12);
+    for (const dal of [99, -4, 1.5, NaN]) expect(leggiVoce('ab', 70, scriviVoce('Gosto', i, dal), 'duomo')!.dal, String(dal)).toBe(70); // date impossibili
     for (const t of ['', 'ciao', '{}', '[]', 'null', '{"nome":"<img>","punti":5,"metri":1,"vestiti":0,"tempo":1}', scriviVoce('cazzo', i), scriviVoce('Gosto', i) + ' '.repeat(500)]) expect(leggiVoce('ab', 7, t, 'duomo'), t.slice(0, 40)).toBeNull();
   });
-  it('un telefono, una riga: vale la più recente; in cima chi ha più punti', () => {
-    const l = ordina([voce('a', 'Gosto', 100), voce('b', 'Nora', 300), voce('a', 'Gosto', 500, { quando: 2000 }), voce('c', 'Beppe', 300, { tempo: 40 }), voce('b', 'Nora', 200, { quando: 900 })]);
+  it('un soprannome, una riga: vale la partita migliore; in cima chi ha più punti', () => {
+    const l = ordina([voce('a', 'Gosto', 100), voce('b', 'Nora', 300), voce('a', 'Gosto', 500, { quando: 2000 }), voce('c', 'Beppe', 300, { tempo: 40 }), voce('b', 'nora', 200, { quando: 1900 })]);
     expect(l.map((v) => `${v.chi}${v.punti}`)).toEqual(['a500', 'c300', 'b300']);
+    expect(l[0].dal).toBe(1000); // da quando lo usa, non da quando ha fatto il record
   });
-  it('due telefoni con lo stesso nome si distinguono, e resta pulito quello iscritto prima', () => {
-    const n = nomiMostrati([voce('aaa111', 'Gosto', 100, { quando: 50 }), voce('bbb222', 'GOSTO', 900, { quando: 90 }), voce('ccc333', 'Nora', 5)]);
-    expect([...n.values()]).toEqual(['Gosto', 'GOSTO ·bbb', 'Nora']);
+  it('sullo stesso telefono si può giocare con più soprannomi: ognuno ha il suo posto', () => {
+    const l = ordina([voce('a', 'Gosto', 100), voce('a', 'La Nora', 300), voce('a', 'gosto', 250, { quando: 2000 })]);
+    expect(l.map((v) => `${v.nome} ${v.punti}`)).toEqual(['La Nora 300', 'gosto 250']);
+    expect(new Set(l.map(idVoce)).size).toBe(2);
+    expect(casella('duomo', 'La Nora')).toBe(casella('duomo', 'la.nora'));
+    expect(casella('duomo', 'La Nora')).not.toBe(casella('duomo', 'Gosto'));
+    expect(casella('duomo', 'La Nora').startsWith(`${scheda('duomo')}/`)).toBe(true);
+  });
+  it('due telefoni con lo stesso soprannome si distinguono, e resta pulito chi l’ha usato per primo', () => {
+    const l = [voce('aaa111', 'Gosto', 100, { quando: 95, dal: 50 }), voce('bbb222', 'GOSTO', 900, { quando: 90 }), voce('ccc333', 'Nora', 5)], n = nomiMostrati(l);
+    expect(l.map((v) => n.get(idVoce(v)))).toEqual(['Gosto', 'GOSTO ·bbb', 'Nora']);
   });
 });

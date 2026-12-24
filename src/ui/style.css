@@ -28,6 +28,7 @@ html, body {
 #ui { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; pointer-events: auto; touch-action: manipulation; }
 button:focus-visible { outline: 3px solid var(--ocra); outline-offset: 3px; }
+[hidden] { display: none !important; }
 
 .grido {
   font-family: 'Permesso Grido', 'Arial Black', sans-serif; font-weight: 400; letter-spacing: -0.01em; line-height: 0.96;
@@ -140,6 +141,8 @@ button:focus-visible { outline: 3px solid var(--ocra); outline-offset: 3px; }
 .percorsi button i { display: inline-flex; vertical-align: -.16em; margin-right: .35em; }
 .percorsi button svg { width: 1.15em; height: 1.15em; margin-right: -.18em; }
 .percorsi button[data-carica]::after { content: ''; position: absolute; left: 0; bottom: 0; height: 6px; width: calc(var(--k, 0) * 100%); background: var(--giglio, #d6281f); }
+.chiusi { display: flex; align-items: center; gap: .5em; padding: .4em .8em .5em; background: rgba(46,15,82,.82); border: 3px solid var(--inchiostro); font-weight: 700; font-size: calc(var(--u) * 1.12); line-height: 1.1; text-align: left; }
+.chiusi svg { width: 1.25em; height: 1.25em; flex: none; color: var(--ocra); }
 .comandi { display: flex; gap: 4px 18px; flex-wrap: wrap; justify-content: center; font-weight: 700; text-shadow: 0 0 4px var(--inchiostro), 0 1px 3px var(--inchiostro), 0 0 12px rgba(28,16,11,.8); max-width: 46em; }
 @media (min-aspect-ratio: 1/1) {
   /* schermo largo: scritte a sinistra, lui e la Cupola a destra */
@@ -166,13 +169,39 @@ button:focus-visible { outline: 3px solid var(--ocra); outline-offset: 3px; }
 }
 @keyframes schianto { 0% { transform: scale(3) rotate(-10deg); opacity: 0; } 60% { transform: scale(.95) rotate(-3deg); opacity: 1; } 100% { transform: scale(1) rotate(-3deg); opacity: 1; } }
 
-.vinto .scheda { background: var(--carta); color: var(--inchiostro); border: 4px solid var(--inchiostro); box-shadow: 0 8px 0 rgba(28,16,11,.55); padding: 18px 22px 20px; width: min(430px, 100%); animation: sale .55s cubic-bezier(.2,1.2,.4,1) both; }
+.vinto .scheda { position: relative; background: var(--carta); color: var(--inchiostro); border: 4px solid var(--inchiostro); box-shadow: 0 8px 0 rgba(28,16,11,.55); padding: 18px 22px 20px; width: min(430px, 100%); animation: sale .55s cubic-bezier(.2,1.2,.4,1) both; }
 @keyframes sale { from { transform: translateY(70%); opacity: 0; } }
 @media (min-aspect-ratio: 1/1) { .vinto { align-items: flex-start; justify-content: center; padding-left: calc(var(--sal) + 5vw); } }
-.vinto h1 { font: 400 min(calc(var(--u) * 2.3), 8.4vw)/1 'Permesso Grido', sans-serif; color: var(--viola); text-wrap: balance; }
-.vinto dl { display: grid; grid-template-columns: 1fr auto; gap: 3px 16px; margin: 14px 0 16px; text-align: left; font-size: calc(var(--u) * 1.15); }
+.vinto h1 { font: 400 min(calc(var(--u) * 2.05), 7.6vw)/1 'Permesso Grido', sans-serif; color: var(--viola); text-wrap: balance; }
+.vinto dl { display: grid; grid-template-columns: 1.12fr 1fr; gap: 3px 1.2em; margin: 12px 0 14px; text-align: left; font-size: calc(var(--u) * 1.15); }
+.vinto dl div { display: flex; justify-content: space-between; gap: .4em; white-space: nowrap; }
 .vinto dd { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
 .vinto .nuovo { color: var(--giglio); font-weight: 700; }
+.vinto .fila { flex-wrap: nowrap; }
+.vinto .avanti { font: 400 calc(var(--u) * 1.3)/1 'Permesso Grido', sans-serif; min-height: 54px; padding: .35em .8em .45em; }
+.vinto .avanti small { display: block; font: 700 calc(var(--u) * .95)/1.1 'Barlow Condensed', sans-serif; white-space: nowrap; }
+.vinto .piccola { gap: 8px; margin-top: 12px; }
+.vinto .piccola .bottone { font-size: calc(var(--u) * 1.08); min-height: 44px; padding: .45em .7em .55em; }
+.vinto .aperti { position: absolute; left: 50%; top: 0; width: max-content; background: var(--giglio); color: var(--carta); border: 3px solid var(--inchiostro); padding: .22em .7em .3em; font: 700 calc(var(--u) * 1.25)/1.1 'Barlow Condensed', sans-serif; transform: translate(-50%, -58%) rotate(-1.6deg); animation: apre .5s .7s cubic-bezier(.2,1.7,.4,1) both; }
+@keyframes apre { from { transform: translate(-50%, -58%) rotate(8deg) scale(0); } }
+
+/* il soprannome: si sceglie a ogni partita */
+.soprannome { width: min(520px, 100%); pointer-events: auto; }
+.soprannome form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 9px; align-items: end; text-align: left; }
+.soprannome label { grid-column: 1 / -1; font-weight: 700; font-size: calc(var(--u) * 1.2); line-height: 1.1; }
+.soprannome input { font: 700 max(17px, calc(var(--u) * 1.3))/1.1 'Barlow Condensed', sans-serif; width: 100%; min-height: 48px; padding: .3em .6em; color: var(--inchiostro); background: #fff; border: 3px solid var(--inchiostro); border-radius: 0; -webkit-appearance: none; -webkit-user-select: text; user-select: text; touch-action: manipulation; }
+.soprannome input::placeholder { color: rgba(28,16,11,.42); }
+.soprannome input:focus { outline: 4px solid var(--ocra); }
+.soprannome .bottone { font-size: calc(var(--u) * 1.2); min-height: 48px; padding: .4em .75em .5em; box-shadow: 0 4px 0 var(--inchiostro); margin-bottom: 4px; }
+.soprannome .bottone:disabled { opacity: .7; }
+.soprannome small { grid-column: 1 / -1; font-size: calc(var(--u) * .92); line-height: 1.15; }
+.soprannome small.male { color: var(--ocra); font-weight: 700; font-size: calc(var(--u) * 1.1); }
+.soprannome .fatto { font: 400 calc(var(--u) * 1.5)/1.1 'Permesso Grido', sans-serif; text-wrap: balance; }
+.vinto .soprannome { width: auto; margin: 0 -10px 14px; padding: 9px 12px 9px; background: var(--viola); color: var(--carta); border: 3px solid var(--inchiostro); display: grid; align-items: center; animation: none; }
+.vinto .soprannome:empty { display: none; }
+/* sul telefono, mentre si scrive, la tastiera copre mezzo schermo: la scheda sale in cima e resta solo il campo */
+.vinto.scrive { justify-content: flex-start; }
+.vinto.scrive :is(dl, .fila, .aperti) { display: none; }
 
 .pannello { justify-content: center; background: rgba(46,15,82,.86); pointer-events: auto; }
 .pannello > h1 { font-size: min(calc(var(--u) * 3), 10vw); margin-bottom: .5em; }
@@ -196,18 +225,12 @@ button:focus-visible { outline: 3px solid var(--ocra); outline-offset: 3px; }
 .classifica li .come { grid-column: 2; grid-row: 2; font-size: .92em; opacity: .78; line-height: 1.1; }
 .classifica li strong { grid-column: 3; grid-row: 1 / 3; align-self: center; font-size: 1.25em; }
 .classifica li:first-child b { color: var(--giglio); font-size: 1.5em; }
-.classifica li.mia { background: var(--ocra); position: sticky; bottom: 0; top: 0; }
+.classifica li.mia { background: #ffe3a3; }
+.classifica li.ora { background: var(--ocra); position: sticky; bottom: 0; top: 0; }
 .classifica li.salto { display: block; text-align: center; padding: 0 0 .3em; }
-.classifica .io p { font-weight: 700; font-size: 1.15em; }
-.classifica form { display: grid; grid-template-columns: 1fr auto; gap: 8px 10px; align-items: end; text-align: left; width: min(520px, 100%); }
-.classifica label { display: grid; gap: 4px; font-weight: 700; }
-.classifica input { font: 700 max(17px, calc(var(--u) * 1.3))/1.1 'Barlow Condensed', sans-serif; width: 100%; min-height: 48px; padding: .3em .6em; color: var(--inchiostro); background: #fff; border: 3px solid var(--inchiostro); border-radius: 0; -webkit-appearance: none; -webkit-user-select: text; user-select: text; touch-action: manipulation; }
-.classifica input:focus { outline: 4px solid var(--ocra); }
-.classifica form .bottone { font-size: calc(var(--u) * 1.15); min-height: 48px; padding: .5em .8em .6em; }
-.classifica form .bottone:disabled { opacity: .7; }
-.classifica form small { grid-column: 1 / -1; font-size: 1em; line-height: 1.2; }
-.classifica form small.male { color: var(--ocra); font-weight: 700; }
-@media (max-width: 460px) { .classifica form { grid-template-columns: 1fr; } }
+.classifica .io { display: grid; gap: 8px; justify-items: center; width: 100%; }
+.classifica .io > p { font-weight: 700; font-size: 1.15em; }
+.classifica .fatto { color: var(--ocra); }
 @media (max-width: 560px) {
   /* telefono in verticale: tre percorsi in fila, col nome su due righe; tre livelli per riga */
   .percorsi { flex-wrap: nowrap; gap: 8px; width: 100%; }
@@ -241,11 +264,16 @@ button:focus-visible { outline: 3px solid var(--ocra); outline-offset: 3px; }
   .titolo .giu { gap: 9px; }
   .perso .grido { font-size: min(calc(var(--u) * 3.7), 8.6vw); }
   .perso .riga { margin-top: .6em; }
-  .vinto .scheda { width: min(350px, 46vw); padding: 12px 16px 14px; }
-  .vinto dl { margin: 8px 0 10px; gap: 0 14px; font-size: calc(var(--u) * 1.05); }
+  .vinto .scheda { width: min(380px, 47vw); padding: 9px 14px 12px; }
+  .vinto h1 { font-size: min(calc(var(--u) * 1.75), 3.1vw); }
+  .vinto dl { margin: 6px 0 8px; gap: 0 14px; font-size: calc(var(--u) * 1.05); }
+  .vinto .soprannome { margin: 0 -6px 9px; padding: 6px 9px; }
+  .vinto .soprannome small { font-size: calc(var(--u) * .86); }
+  .vinto .soprannome :is(input, .bottone) { min-height: 42px; }
   .vinto .fila { gap: 8px; }
-  .vinto .bottone { min-height: 44px; }
-  .vinto .bottone.due { min-height: 40px; }
+  .vinto .bottone, .vinto .avanti { min-height: 44px; }
+  .vinto .piccola { margin-top: 9px; }
+  .vinto .piccola .bottone { min-height: 40px; }
   /* telefono di traverso: a sinistra scelte e nome, a destra la classifica per tutta l'altezza */
   .classifica.on { display: grid; grid-template: auto auto 1fr auto auto / minmax(0, 5fr) minmax(0, 6fr); gap: 8px 18px; align-items: start; justify-items: center; padding-bottom: calc(var(--sab) + 14px); }
   .classifica .tavola { display: contents; }
@@ -253,6 +281,32 @@ button:focus-visible { outline: 3px solid var(--ocra); outline-offset: 3px; }
   .classifica .percorsi, .classifica .io, .classifica .nota, .classifica > h1, .classifica > .bottone { grid-column: 1; }
   .classifica .lista { grid-column: 2; grid-row: 1 / -1; align-self: stretch; max-height: calc(100vh - var(--sat) - var(--sab) - 34px); max-height: calc(100dvh - var(--sat) - var(--sab) - 34px); }
   .tasti { flex-direction: row; }
+}
+@media (orientation: landscape) and (max-height: 372px) {
+  /* di traverso con le barre del browser restano poco più di 330 punti */
+  .vinto { padding-top: calc(var(--sat) + 12px); padding-bottom: calc(var(--sab) + 10px); }
+  .vinto .scheda { padding: 8px 13px 9px; }
+  .vinto h1 { font-size: min(calc(var(--u) * 1.6), 2.75vw); }
+  .vinto dl { margin: 4px 0 6px; gap: 0 14px; line-height: 1.15; }
+  .vinto .soprannome { margin-bottom: 7px; padding: 4px 8px 5px; }
+  .vinto .soprannome form { gap: 3px 8px; }
+  .vinto .soprannome small { font-size: calc(var(--u) * .8); }
+  .vinto .soprannome :is(input, .bottone) { min-height: 38px; }
+  .vinto .bottone, .vinto .avanti { min-height: 40px; padding-block: .25em .35em; }
+  .vinto .piccola { margin-top: 8px; }
+  .vinto .piccola .bottone { min-height: 34px; padding-block: .25em .35em; }
+}
+@media (max-aspect-ratio: 1/1) and (max-height: 720px) {
+  /* telefono in verticale con le barre del browser: scheda più bassa, così si vede ancora chi mangia */
+  .vinto { padding-bottom: calc(var(--sab) + 16px); }
+  .vinto .scheda { padding: 12px 18px 14px; }
+  .vinto h1 { font-size: min(calc(var(--u) * 1.62), 5.5vw); }
+  .vinto dl { margin: 8px 0 10px; gap: 1px 1.2em; }
+  .vinto .soprannome { margin-bottom: 11px; padding: 7px 10px; }
+  .vinto .soprannome :is(input, .bottone) { min-height: 44px; }
+  .vinto .bottone, .vinto .avanti { min-height: 48px; }
+  .vinto .piccola { margin-top: 10px; }
+  .vinto .piccola .bottone { min-height: 40px; }
 }
 @media (max-aspect-ratio: 1/1) {
   /* telefono in verticale: sopra al pollice, sotto ai piedi */

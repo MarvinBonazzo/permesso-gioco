@@ -13,9 +13,11 @@ import type { City } from './render/cityApi';
 import { motore, Quality } from './render/quality';
 import { Controls } from './input';
 import { Ui } from './ui/ui';
+import type { Esito } from './ui/soprannome';
+import { credibile, type Impresa } from './classifica/regole';
 import { GameAudio } from './audio/audio';
 import { TESTI } from './text/testi';
-import { load, primato, store, type Primato, type Save } from './save';
+import { load, primato, sbloccati, store, type Primato, type Save } from './save';
 import { ease } from './render/anim';
 
 export type AppState = 'load' | 'title' | 'run' | 'paused' | 'lost' | 'won' | 'menu';
@@ -40,7 +42,7 @@ export class App {
   readonly quality: Quality;
   save: Save = load();
   /** percorso scelto sul titolo: vale appena il suo luogo è pronto */
-  percorso: PercorsoId = CHIESTO ?? this.save.percorso;
+  percorso: PercorsoId = CHIESTO ?? (sbloccati(this.save) ? this.save.percorso : PERCORSI[0].id);
   state: AppState = 'load';
   view!: GameView;
   city!: City;
@@ -193,7 +195,7 @@ export class App {
     u.resume = () => this.resume();
     u.training = () => {
       this.state = 'menu';
-      this.ui.training(this.aperto);
+      this.ui.training(this.percorsi, this.aperto);
     };
     u.credits = () => {
       this.state = 'menu';
@@ -206,9 +208,10 @@ export class App {
       this.state = 'menu';
       this.ui.show('board');
       void import('./classifica/pannello')
-        .then((m) => m.apri(this.ui.tavola, this.percorso, this.migliori, this.dito))
+        .then((m) => m.apri(this.ui.tavola, { percorso: this.partita?.percorso ?? this.percorso, aperti: this.percorsi, punti: this.partita?.v.punti ?? null, manda: this.manda }))
         .catch(() => { this.ui.tavola.textContent = TESTI.classifica.zitta; });
     };
+    u.nick = this.manda;
     u.share = () => void this.share();
     this.controls.onAnyPress = () => this.audio.unlock();
     this.controls.onKey = (code) => {
@@ -244,12 +247,18 @@ export class App {
     store(this.save);
   }
 
+  /** Chi non è mai arrivato in fondo ha solo il primo percorso; poi si aprono anche gli altri. */
+  private get percorsi(): PercorsoId[] {
+    const tutti = params.has('tutto') || sbloccati(this.save);
+    return PERCORSI.filter((p, i) => tutti || i === 0 || p.id === CHIESTO).map((p) => p.id);
+  }
   /** i livelli da provare in allenamento: quelli già raggiunti, e il primo di ogni percorso */
   private aperto = (id: PercorsoId, n: number): boolean =>
     params.has('tutto') || n <= primato(this.save, id).reached || n === PERCORSI.find((p) => p.id === id)!.livelli[0].id;
   /** il percorso che viene dopo questo */
   private get dopo(): PercorsoId | undefined {
-    return PERCORSI[PERCORSI.findIndex((p) => p.id === PERCORSO.id) + 1]?.id;
+    const n = PERCORSI[PERCORSI.findIndex((p) => p.id === PERCORSO.id) + 1]?.id;
+    return n && this.percorsi.includes(n) ? n : undefined;
   }
   /** i primati del percorso su cui si sta giocando */
   get primato(): Primato {
@@ -289,6 +298,8 @@ export class App {
     this.daDove = 'title';
     if (this.city.ready(inizio(this.percorso))) this.applica(this.percorso);
     this.ui.setPercorso(this.percorso);
+    this.ui.setAperti(this.percorsi);
+    this.partita = null;
     this.state = 'title';
     this.training = 0;
     this.controls.enabled = false;
@@ -345,6 +356,8 @@ export class App {
     this.slow = 0;
     this.endT = 0;
     this.lostShown = this.laughed = this.wonShown = this.annusato = this.brindato = false;
+    this.partita = null;
+    this.nome = '';
     this.cam.front = 0;
     this.cam.frontSpin = 0;
     this.cam.pull = 0;
@@ -490,7 +503,7 @@ export class App {
       this.state = 'menu';
       this.audio.stop();
       setTimeout(() => {
-        if (this.state === 'menu') this.ui.training(this.aperto);
+        if (this.state === 'menu') this.ui.training(this.percorsi, this.aperto);
       }, 1100);
       return;
     }
@@ -509,37 +522,36 @@ export class App {
     return s.points + Math.floor(Math.min(s.s, COURSE_LEN) - s.startS) * PUNTI.metro + (s.state === 'won' ? PUNTI.arrivo + s.worn * PUNTI.vestito : 0);
   }
 
-  /** le partite migliori di questo telefono, percorso per percorso */
-  private migliori = (id: PercorsoId): Primato['migliore'] => primato(this.save, id).migliore;
-  private daMandare = false;
+  /** la partita appena finita, finché non la si mette in classifica col soprannome scelto */
+  private partita: { percorso: PercorsoId; v: Impresa } | null = null;
+  /** il soprannome di questa partita: finisce anche sulla foto */
+  private nome = '';
+  get chi(): string {
+    return this.nome || (this.state === 'won' ? this.ui.soprannome.nome : '');
+  }
   /** la schermata da cui si è aperta la classifica: "Indietro" ci riporta, così "Riprova" resta a portata di dito */
   private daDove: 'title' | 'lost' | 'won' = 'title';
-  /** Partita vera, finita bene o male: se è la migliore si tiene da parte; se il telefono è iscritto va in classifica. */
+  /** Partita vera, finita bene o male: si tiene da parte, e chi ha giocato sceglie se e con che nome metterla in classifica. */
   private registra(): void {
     this.ui.setPosto(TESTI.classifica.titolo);
-    this.daMandare = false;
+    this.partita = null;
     if (this.training || this.bot || TRUCCATA) return;
-    const s = this.sim, r = this.primato, vinto = s.state === 'won';
-    const v = { punti: this.score(), metri: Math.min(COURSE_LEN, Math.floor(s.s)), vestiti: vinto ? s.worn : 0, tempo: Math.round(s.t * 10) / 10, tel: this.dito };
-    const meglio = v.punti > (r.migliore?.punti ?? 0);
-    if (meglio) {
-      r.migliore = v;
-      store(this.save);
+    const s = this.sim, vinto = s.state === 'won';
+    this.partita = { percorso: PERCORSO.id, v: { punti: this.score(), metri: Math.min(COURSE_LEN, Math.floor(s.s)), vestiti: vinto ? s.worn : 0, tempo: Math.round(s.t * 10) / 10, tel: this.dito } };
+    if (!credibile(this.partita.v, PERCORSO.id)) this.partita = null; // zero punti: non c'è niente da condividere
+    else this.ui.setPosto(TESTI.classifica.invito);
+  }
+  private manda = async (nome: string): Promise<Esito> => {
+    const p = this.partita;
+    if (!p) return { ok: false, testo: TESTI.classifica.errori.rete };
+    const r = await (await import('./classifica/pannello')).condividi(p.percorso, nome, p.v);
+    if (r.ok && this.partita === p) {
+      this.partita = null;
+      this.nome = nome;
+      this.ui.setPosto(`${TESTI.classifica.titolo}: ${r.posto}`);
     }
-    let iscritto = false;
-    try { iscritto = !!localStorage.getItem('permesso.io'); } catch { /* memoria non disponibile */ }
-    if (iscritto) this.daMandare = meglio;
-    else if (meglio) this.ui.setPosto(TESTI.classifica.invito);
-  }
-  /** Si manda a scena finita: firmare costa qualche decina di millisecondi, e la scena finale deve restare fluida. */
-  private mandaPunti(): void {
-    this.daMandare = false;
-    const seme = this.seed;
-    void import('./classifica/pannello')
-      .then((m) => m.manda(PERCORSO.id, this.migliori))
-      .then((posto) => { if (posto && this.seed === seme) this.ui.setPosto(`${TESTI.classifica.titolo}: ${posto}`); })
-      .catch(() => undefined); // senza rete: ci riprova la prossima volta
-  }
+    return r;
+  };
 
   // ---------------------------------------------------------------- fotogramma
 
@@ -671,7 +683,16 @@ export class App {
       return;
     }
     let x = 0, y = 0;
-    if (this.state === 'won' && this.wonShown) { if (alto) y = 0.2; else x = 0.15; }
+    if (this.state === 'won' && this.wonShown) {
+      if (!alto) x = 0.15;
+      else if (this.ui.scrive) y = c.spostaY;
+      else {
+        // i piedi appena dietro alla scheda, alta o bassa che sia
+        c.cam.updateMatrixWorld();
+        this.v.copy(this.view.hero).setY(0.1).project(c.cam);
+        y = THREE.MathUtils.clamp((1 - this.v.y) / 2 + c.spostaY - this.ui.cima('won'), 0.05, 0.5);
+      }
+    }
     if (this.state === 'lost' && this.lostShown) {
       // il mosaico (sul telefono anche i piedi) resta sempre sopra la scritta
       c.cam.updateMatrixWorld();
@@ -710,7 +731,6 @@ export class App {
       this.lostShown = true;
       this.ui.lost(Math.max(1, Math.ceil(COURSE_LEN - this.sim.s)), '');
     }
-    if (this.daMandare && t > 2.2) this.mandaPunti();
     if (!this.laughed && t > 0.95) {
       this.laughed = true;
       this.audio.laugh();
@@ -732,13 +752,12 @@ export class App {
       this.lineAt = (Math.random() * TESTI.vittoria.length) | 0;
       this.say(TESTI.vittoria, 1.5);
     }
-    if (this.daMandare && t > 3.6) this.mandaPunti();
     if (!this.wonShown && t > 2.6) {
       if (this.cam.portrait) this.ui.hideCards(); // la scheda finale prende il suo posto
       this.wonShown = true;
       const sim = this.sim;
       const points = this.score();
-      const r = this.primato, record = !this.training && points > r.bestPoints;
+      const r = this.primato, record = !this.training && points > r.bestPoints, chiusi = this.percorsi.length < PERCORSI.length;
       if (!this.training) {
         r.games++;
         r.wins++;
@@ -747,7 +766,7 @@ export class App {
         r.bestWorn = Math.max(sim.worn, r.bestWorn);
         store(this.save);
       }
-      this.ui.won({ title: TESTI.titoli[sim.worn], worn: sim.worn, nears: sim.nears, streak: sim.bestStreak, points, time: sim.t, record, next: this.training ? undefined : this.dopo });
+      this.ui.won({ title: TESTI.titoli[sim.worn], worn: sim.worn, nears: sim.nears, streak: sim.bestStreak, points, time: sim.t, record, next: this.training ? undefined : this.dopo, aperti: chiusi && this.percorsi.length === PERCORSI.length, condividi: !!this.partita });
     }
   }
 

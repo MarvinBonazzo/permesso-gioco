@@ -447,35 +447,26 @@ export interface HeroPoseInput {
   bumpSide: number;
 }
 
+/** vestiti persi quando addosso restano solo le mutande */
+export const IN_MUTANDE = 5;
 export function heroPose(p: Pose, rest: Rest, i: HeroPoseInput): void {
   p.reset();
   const n = i.lost;
   const g: Gait = { ...RUN };
-  if (n >= 2) { g.arm = 0.8; g.lean = 0.12; }
-  if (n >= 3) { g.amp = 0.86; g.hop = 0.12; }
-  if (n >= 4) { g.tip = 0.35; g.knee = 1.75; g.hop = 0.17; g.amp = 0.8; g.squash = 0.1; }
-  if (n >= 5) { g.pinch = 0.2; g.amp = 0.66; g.knee = 1.35; g.tip = 0.28; g.sway = 0.17; g.lean = 0.2; g.hop = 0.1; }
+  // la camminata è sempre la stessa, anche a petto nudo; cambia solo quando restano le mutande
+  if (n >= IN_MUTANDE) { g.pinch = 0.2; g.amp = 0.66; g.knee = 1.35; g.tip = 0.28; g.sway = 0.17; g.lean = 0.2; g.hop = 0.1; }
   g.amp *= 1 - i.brake * 0.5;
   g.lean -= i.brake * 0.42;
   gait(p, i.ph, g);
-  const s = sin(i.ph);
 
-  if (n === 3 || n === 4) {
-    // si copre il petto
-    tmp.copy(p);
-    tmp.rot(B.armL, -0.72 + s * 0.08, -0.35, -0.12).rot(B.foreL, -1.75, -0.7, 0);
-    tmp.rot(B.armR, -0.6 - s * 0.08, 0.35, 0.12).rot(B.foreR, -1.75, 0.7, 0);
-    p.blendBones(tmp, 0.92, [B.armL, B.foreL, B.armR, B.foreR]);
-    p.add(B.spine, 0.12, 0, 0);
-    p.add(B.head, 0.02, sin(i.t * 5) * 0.28, 0);
-  }
-  if (n >= 5) {
-    // una mano davanti e una dietro
-    tmp.copy(p);
-    tmp.rot(B.armL, -0.62 + s * 0.06, 0, 0.3).rot(B.foreL, -0.12, 0, -0.95).scale(B.armL, 1, 1.12, 1).scale(B.foreL, 1, 1.32, 1).scale(B.handL, 1.25, 1.0, 1.25);
-    tmp.rot(B.armR, 0.62 - s * 0.06, 0, -0.3).rot(B.foreR, -0.1, 0, 0.95).scale(B.armR, 1, 1.12, 1).scale(B.foreR, 1, 1.32, 1).scale(B.handR, 1.25, 1.0, 1.25);
-    p.blendBones(tmp, 0.95, [B.armL, B.foreL, B.armR, B.foreR, B.handL, B.handR]);
-    p.add(B.spine, 0.2, 0, 0);
+  if (n >= IN_MUTANDE) {
+    // le mani dietro, a coprirsi il sedere: busto e fianchi si muovono insieme, così restano dove devono anche se frena
+    const f = (a: number, b: number): number => a + (b - a) * i.brake;
+    p.rot(B.spine, g.lean * 0.5 + 0.2).rot(B.chest, g.lean * 0.4);
+    for (const [k, arm, fore, hand] of [[1, B.armL, B.foreL, B.handL], [-1, B.armR, B.foreR, B.handR]] as const) {
+      p.rot(arm, f(0.477, 0.453), k * f(-0.028, 0.18), k * f(0.255, 0.361)).rot(fore, f(-0.389, 0.242), k * f(0.309, 0.175), k * f(-1.12, -1.136));
+      p.scale(arm, 1, f(1.3, 1.27), 1).scale(fore, 1, f(1.555, 1.43), 1).scale(hand, 1.55, 0.72, 0.9);
+    }
     p.add(B.head, -0.05, sin(i.t * 6.5) * 0.5, 0);
   }
 
@@ -485,7 +476,7 @@ export function heroPose(p: Pose, rest: Rest, i: HeroPoseInput): void {
     tmp.rot(B.armL, -1.5 + w, 0, 0.9).rot(B.armR, -1.5 - w, 0, -0.9).rot(B.foreL, -0.4).rot(B.foreR, -0.4);
     tmp.rot(B.legL, -0.75).rot(B.shinL, 0.15).rot(B.footL, 0.25);
     tmp.rot(B.legR, -0.45).rot(B.shinR, 0.2).rot(B.footR, 0);
-    p.blendBones(tmp, i.brake, n < 3 ? [5, 6, 8, 9, 11, 12, 13, 14, 15, 16] : [11, 12, 13, 14, 15, 16]);
+    p.blendBones(tmp, i.brake, n < IN_MUTANDE ? [5, 6, 8, 9, 11, 12, 13, 14, 15, 16] : [11, 12, 13, 14, 15, 16]);
   }
   const lean = Math.max(-0.34, Math.min(0.34, i.vx * 0.075));
   p.add(B.root, 0, -lean * 0.9, -lean);

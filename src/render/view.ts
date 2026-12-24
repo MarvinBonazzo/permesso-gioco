@@ -10,7 +10,7 @@ import type { Sim, Tourist } from '../game/sim';
 import { BoneStore, CharMaterials, CharMesh, MAX_ROWS, PAL, SLOT, type Finezza } from './charMaterial';
 import { B, NB, Pose, lastBonePoint, lastBonePos, solve } from './rig';
 import {
-  clapPose, comparsaPose, ease, eatPose, frozenPose, heroPose, idle, laughPose, ostePose, touristPose, waitPose, type LaughStyle,
+  clapPose, comparsaPose, ease, eatPose, frozenPose, heroPose, idle, IN_MUTANDE, laughPose, ostePose, touristPose, waitPose, type LaughStyle,
 } from './anim';
 import { ASPETTI, assegna, numero, type Aspetto, type Figura } from './aspetti';
 import { dressFilo, dressHero, dressOste, dressTourist } from './cast';
@@ -749,7 +749,7 @@ export class GameView {
     } else {
       const go = (v: number, on: boolean, k: number): number => v + ((on ? 1 : 0) - v) * Math.min(1, dt * k);
       this.brake = go(this.brake, sim.brake > 0, 20);
-      const stride = lost >= 5 ? 1.35 : lost >= 4 ? 1.6 : lost >= 3 ? 1.9 : 2.25;
+      const stride = lost >= IN_MUTANDE ? 1.35 : 2.25;
       const before = this.heroPh;
       this.heroPh += ((sim.v * dt * Math.PI * 2) / stride) * (1 - this.brake * 0.6);
       if (Math.floor(before / Math.PI + 0.5) !== Math.floor(this.heroPh / Math.PI + 0.5)) {
