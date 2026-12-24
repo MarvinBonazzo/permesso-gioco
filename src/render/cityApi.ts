@@ -14,6 +14,8 @@ export interface City {
   ready(world: WorldId): boolean;
   /** scarica il luogo (una volta sola); `avanza` riceve da 0 a 1 */
   load(world: WorldId, avanza?: (k: number) => void): Promise<void>;
+  /** la folla della sconfitta accorre attorno al punto x; k = quanto è già arrivata, 0..1 */
+  folla(x: number, k: number): void;
   /** accende o spegne i riflessi veri sull'acqua */
   riflessi(si: boolean): void;
 }

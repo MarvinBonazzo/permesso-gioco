@@ -31,13 +31,15 @@ export const TESTI = {
     { luogo: 'Verso Ponte Vecchio', titolo: 'Gl’è di là, grullo!', cosa: 'Tutto insieme: cerca la porta!' },
   ],
 
+  /** il nome accanto alle battute */
+  nome: 'Dante',
   /** battute del protagonista quando lo urtano, per numero di vestiti persi (1..5) */
   urti: [
-    ['La mi’ sciarpa viola!', 'Oh icché tu fai?!', 'Permesso, eh!', 'Ridammela, l’ha fatta la zia!', 'Bada lì! La sciarpa!'],
-    ['La giacca bona no!', 'Oh nini, quella l’è di marca!', 'Ma dove tu guardi?', 'E ora mi piglio un malanno!', 'Bona la giacca…'],
-    ['E la camicia la torna indietro?', 'Un guardate, son pelo tutto!', 'Mamma mia che figura!', 'L’è pelo, un l’è un tappeto!', 'Oh, giù le mani dalla pancia!'],
+    ['L’alloro! Icché tu fai, l’arrosto?!', 'Oh, son poeta, no insalata!', 'Permesso, eh!', 'Oh icché tu fai?!', 'Bada lì! La mi’ corona!'],
+    ['La veste! Settecent’anni che la porto!', 'Oh nini, ridammi i’ rosso!', 'E ora con che ci vo all’Inferno?', 'La veste bona no!', 'E ora mi piglio un malanno!'],
+    ['E la camicia la torna indietro?', 'Un guardate, son pelo tutto!', 'L’è pelo, un l’è un tappeto!', 'Beatrice, chiudi gli occhi!', 'Oh, giù le mani dalla pancia!'],
     ['Le scarpe no! Le pietre scottano!', 'Ahi! Ahi! Ahi!', 'Chi mi pesta lo mangio!', 'Scalzo come i’ Davide!', 'Bollono, ’ste pietre!'],
-    ['I pantaloni! Icché vu guardate?', 'Le mutande l’ha comprate la mi’ mamma!', 'Un ridete, son pulite!', 'Fate conto d’essere a i’ mare!', 'Nonna, chiudi gli occhi!'],
+    ['La calzamaglia! Icché vu guardate?', 'Le mutande l’ha comprate la mi’ mamma!', 'Un ridete, son pulite!', 'Fate conto d’essere a i’ mare!', 'Nonna, chiudi gli occhi!'],
   ],
   /** quando recupera un vestito dal filo dei panni */
   panni: ['Questa l’è mia! …Più o meno.', 'Sa di bucato!', 'Poi la riporto, eh!', 'Signora, grazie!', 'La mi sta anche bene!'],
@@ -47,9 +49,10 @@ export const TESTI = {
     'Permesso!', 'Permesso, eh!', 'Fatemi passare!', 'I’ lampredotto si fredda!', 'Scusi! Scusino!',
     'Oh, ma gl’è una strada!', 'Avanti, avanti!', 'Sempre a mezzo, vu siete!', 'Levatevi di ’ostì!', 'Ovvia, su!',
     'Un sono un monumento!', 'La foto dopo!', 'La mappa l’è a rovescio!', 'Icché gli guardano?', 'Dianzi ’un c’era nessuno!',
+    'Nel mezzo del cammin… permesso!', 'Lasciate ogni selfie, voi ch’entrate!', 'Guarda e passa!', 'Fatti non foste a far le foto!', 'Per me si va a i’ lampredotto!',
   ],
   freno: ['Bono bono bono!', 'Fermo lì!', 'Piano!'],
-  dietrofront: ['Gl’è di là! Che grullo!'],
+  dietrofront: ['Gl’è di là! La diritta via era smarrita!'],
   /** passa davanti al banchino correndo dalla parte sbagliata */
   odorino: ['Che odorino… mah, tiriam via!'],
   pelo: 'Per un pelo!',
@@ -57,18 +60,18 @@ export const TESTI = {
 
   sconfitta: 'T’hanno visto i’ pipino!',
   sconfittaSotto: (m: number): string => `Mancavano ${m} metri a i’ lampredotto`,
-  sconfittaBattute: ['E fa anche fresco…', 'Ovvia, un’artra vorta!', 'L’è i’ freddo, eh!', 'Domani son su tutti i telefoni.', 'Un raccontatelo alla mi’ mamma.'],
+  sconfittaBattute: ['E fa anche fresco…', 'Questa nell’Inferno un ce l’ho messa.', 'Ovvia, un’artra vorta!', 'E caddi come corpo morto… ’gnudo.', 'L’è i’ freddo, eh!', 'Domani son su tutti i telefoni.', 'Un raccontatelo a Beatrice.'],
 
-  vittoria: 'Bono!',
-  vittoriaSotto: 'I’ lampredotto l’è ancora caldo',
+  /** al primo morso */
+  vittoria: ['E quindi uscimmo a riveder… i’ lampredotto!', 'Bono! E l’è ancora caldo!', 'Altro che Paradiso!'],
   /** titolo finale secondo i vestiti rimasti: indice = vestiti addosso, 1..6 */
   titoli: [
     '',
     'In mutande ma con dignità',
-    'Scalzo, petto nudo e contento',
+    'In calzamaglia e contento',
     'Petto al vento, pancia piena',
     'In maniche di camicia',
-    'Quasi un signore',
+    'Quasi un poeta',
     'Elegante come un Medici',
   ],
   vestitiRimasti: 'Vestiti addosso',
@@ -84,6 +87,8 @@ export const TESTI = {
 
   comandiPc: ['Trascina col mouse, frecce o A / D: di lato', 'S: freno'],
   comandiTel: ['Trascina il dito: di lato', 'Dito in giù: freno'],
+
+  schermoIntero: 'Schermo intero: Condividi, poi “Aggiungi alla schermata Home”',
 
   condivisione: (vinto: boolean, metri: number, titolo: string): string =>
     vinto ? `Son arrivato a i’ lampredotto! ${titolo}.` : `M’hanno spogliato a ${metri} metri da i’ lampredotto. Permesso!`,

@@ -10,6 +10,8 @@ export const BONES = [
   'armL', 'foreL', 'handL', 'armR', 'foreR', 'handR',
   'legL', 'shinL', 'footL', 'legR', 'shinR', 'footR',
   'eyes', 'mouth', 'brows', 'belly', 'prop', 'prop2', 'hat', 'lenti',
+  // teli di vesti e gonne: davanti, sinistra, dietro, destra
+  'teloA', 'teloL', 'teloD', 'teloR',
 ] as const;
 export const NB = BONES.length;
 export const B = {
@@ -17,10 +19,13 @@ export const B = {
   armL: 5, foreL: 6, handL: 7, armR: 8, foreR: 9, handR: 10,
   legL: 11, shinL: 12, footL: 13, legR: 14, shinR: 15, footR: 16,
   eyes: 17, mouth: 18, brows: 19, belly: 20, prop: 21, prop2: 22, hat: 23, lenti: 24,
+  teloA: 25, teloL: 26, teloD: 27, teloR: 28,
 } as const;
-export const PARENT = [-1, 0, 1, 2, 3, 3, 5, 6, 3, 8, 9, 1, 11, 12, 1, 14, 15, 4, 4, 4, 2, 10, 7, 4, 4];
+export const PARENT = [-1, 0, 1, 2, 3, 3, 5, 6, 3, 8, 9, 1, 11, 12, 1, 14, 15, 4, 4, 4, 2, 10, 7, 4, 4, 1, 1, 1, 1];
 
 export type Rest = Float32Array;
+/** altezza a cui sono cuciti i teli delle gonne */
+export const VITA = 0.72;
 
 /** Giunti di riferimento (m). Ogni tipo li può spostare. */
 export function defaultRest(): Rest {
@@ -45,6 +50,8 @@ export function defaultRest(): Rest {
   set(B.prop2, 0.235, 0.6, 0.02);
   set(B.hat, 0, 1.62, 0);
   set(B.lenti, 0, 1.49, 0.2);
+  set(B.teloA, 0, VITA, 0.2); set(B.teloD, 0, VITA, -0.18);
+  set(B.teloL, 0.2, VITA, 0.01); set(B.teloR, -0.2, VITA, 0.01);
   return r;
 }
 

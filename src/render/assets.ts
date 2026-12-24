@@ -1,9 +1,10 @@
-/** Raccoglie i modelli dei personaggi e degli oggetti: provvisori finché non arrivano quelli di Blender. */
+/** Raccoglie i modelli dei personaggi e degli oggetti. */
 import * as THREE from 'three';
 import { KINDS, type Kind } from '../game/course';
 import { GARMENTS, type Garment } from '../game/levels';
+import { creaEroe, creaOmbraEroe, vestitiInVolo, type HeroAsset } from './eroe';
 import { SLOT as S } from './charMaterial';
-import { greyHero, greyOste, greyTourist, type CharAsset, type HeroAsset } from './greybox';
+import { greyOste, greyTourist, type CharAsset } from './greybox';
 import { PrimBuilder } from './prim';
 
 export type PropId = 'trolley' | 'stick' | 'phone' | 'ombrello' | 'piccione' | 'panino' | 'banchino' | 'filo';
@@ -11,6 +12,8 @@ export type PropId = 'trolley' | 'stick' | 'phone' | 'ombrello' | 'piccione' | '
 export interface CastAssets {
   tourists: Record<Kind, CharAsset>;
   hero: HeroAsset;
+  /** la stessa sagoma con pochi triangoli, per l'ombra */
+  heroOmbra: HeroAsset;
   oste: CharAsset;
   /** oggetti rigidi, legati all'osso 0 */
   props: Partial<Record<PropId, THREE.BufferGeometry>>;
@@ -76,21 +79,9 @@ export function greyProps(): Partial<Record<PropId, THREE.BufferGeometry>> {
   };
 }
 
-export function greyFlying(): Record<Garment, THREE.BufferGeometry> {
-  const q = (e: [number, number, number]): THREE.Quaternion => new THREE.Quaternion().setFromEuler(new THREE.Euler(...e));
-  return {
-    sciarpa: prim((p) => p.add(new THREE.TorusGeometry(0.15, 0.05, 10, 20), new THREE.Matrix4().compose(new THREE.Vector3(), q([1.3, 0, 0]), new THREE.Vector3(1, 1, 1)), 0, S.accA).box(0, S.accA, [0.1, -0.16, 0.05], [0.09, 0.3, 0.025])),
-    giacca: prim((p) => p.box(0, S.accB, [0, 0, 0], [0.42, 0.44, 0.1]).tube(0, S.accB, [0.2, 0.16, 0], [0.42, -0.08, 0], 0.065).tube(0, S.accB, [-0.2, 0.16, 0], [-0.42, -0.08, 0], 0.065)),
-    camicia: prim((p) => p.box(0, S.top, [0, 0, 0], [0.4, 0.42, 0.07]).tube(0, S.top, [0.2, 0.15, 0], [0.38, 0, 0], 0.06).tube(0, S.top, [-0.2, 0.15, 0], [-0.38, 0, 0], 0.06)),
-    scarpe: prim((p) => p.ball(0, S.shoes, [0.09, 0, 0.03], [0.065, 0.06, 0.14]).ball(0, S.shoes, [-0.09, 0.02, 0], [0.065, 0.06, 0.14])),
-    pantaloni: prim((p) => p.tube(0, S.bottom, [0.09, 0.15, 0], [0.13, -0.3, 0], 0.09, 0.075).tube(0, S.bottom, [-0.09, 0.15, 0], [-0.13, -0.3, 0], 0.09, 0.075).box(0, S.bottom, [0, 0.18, 0], [0.32, 0.12, 0.17])),
-    mutande: prim((p) => p.ball(0, S.white, [0, 0, 0], [0.19, 0.12, 0.15]).cyl(0, S.accD, [0, 0.09, 0], 0.17, 0.165, 0.025, 18)),
-  };
-}
-
 export function greyCast(): CastAssets {
   const tourists = {} as Record<Kind, CharAsset>;
   for (const k of KINDS) tourists[k] = { ...greyTourist(k), lontano: greyTourist(k, 0.55).geo };
-  return { tourists, hero: greyHero(), oste: greyOste(), props: greyProps(), flying: greyFlying() };
+  return { tourists, hero: creaEroe(), heroOmbra: creaOmbraEroe(), oste: greyOste(), props: greyProps(), flying: vestitiInVolo() };
 }
 export { GARMENTS };

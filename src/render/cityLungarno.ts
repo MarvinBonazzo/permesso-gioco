@@ -4,6 +4,8 @@ import { creaCielo, matKit, matRiva, matFoto, matTerra } from './cityMat';
 import { MappaSole, type Magazzino } from './cityLoad';
 import { creaFacciate, fisso, type DatiFacciata, type Luogo } from './facciate';
 import { Acqua } from './acqua';
+import { creaTransenne } from './transenne';
+import type { LightRig } from './charMaterial';
 
 interface Dati {
   scala: number;
@@ -19,7 +21,7 @@ export interface Lungarno extends Luogo {
   cieloRiflesso: ReturnType<typeof creaCielo>;
 }
 
-export async function creaLungarno(m: Magazzino, r: THREE.WebGLRenderer, cielo: THREE.Texture): Promise<Lungarno> {
+export async function creaLungarno(m: Magazzino, r: THREE.WebGLRenderer, cielo: THREE.Texture, luce: LightRig): Promise<Lungarno> {
   const [d, geo, geoS] = await Promise.all([m.json<Dati>('lungarno/dati.json'), m.modelli('lungarno/modelli.glb'), m.modelli('servi/modelli.glb')]);
   const tipi = Object.keys(d.tipi);
   const [luceF, luceS, strada, pietre, banco, riva, pv, kit, ...foto] = await Promise.all([
@@ -52,11 +54,15 @@ export async function creaLungarno(m: Magazzino, r: THREE.WebGLRenderer, cielo: 
   acqua.cielo(cieloRiflesso.mesh);
 
   const sole = new MappaSole(d.sole);
+  const transenne = await creaTransenne(luce, (x, z) => sole.at(x, z));
+  g.add(transenne.group);
   return {
     group: g, S, acqua, cieloRiflesso,
     sole: (x, z) => sole.at(x, z),
     passaggio(solo) { androne.visible = !solo; },
-    update(_dt, _t, _s, cam) {
+    folla: transenne.folla,
+    update(_dt, _t, s, cam) {
+      transenne.aggiorna(s, cam);
       // l'acqua si vede solo quando la camera è fuori dal sottopasso
       acqua.aggiorna(cam, g);
     },

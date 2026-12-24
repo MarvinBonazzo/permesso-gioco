@@ -5,6 +5,13 @@
 import * as THREE from 'three';
 import { LANE_HALF } from '../game/levels';
 
+/**
+ * Inquadratura di corsa: [telefono in verticale, schermo largo]. `bassa` = quanto sta sotto al centro il
+ * protagonista, in mezze altezze di schermo; `campo` = angolo minimo e massimo in verticale.
+ * Sul telefono la camera è più alta e lontana, e lui sta più in su: sotto resta il posto per il pollice.
+ */
+export const VISTA = { dist: [8.6, 7.0], alta: [4.72, 3.95], bassa: [0.455, 0.74], campo: [54, 70] };
+
 /** Nella scena di sconfitta la camera sta un po' verso il centro della strada, non contro il muro o il parapetto. */
 export function scarto(roadX: number): number {
   return Math.max(-0.3, Math.min(0.3, roadX * 0.13));
@@ -12,6 +19,8 @@ export function scarto(roadX: number): number {
 
 export class GameCamera {
   readonly cam = new THREE.PerspectiveCamera(60, 1, 0.1, 1200);
+  /** per provare altre inquadrature dai test */
+  readonly vista = VISTA;
   private aspect = 1;
   shake = 0;
   private t = 0;
@@ -62,14 +71,14 @@ export class GameCamera {
     this.t += dt;
     const portrait = this.aspect < 1;
     const land = Math.min(1, Math.max(0, (this.aspect - 0.62) / 0.7));
-    let dist = THREE.MathUtils.lerp(8.2, 6.9, land);
-    let height = THREE.MathUtils.lerp(4.35, 3.75, land);
-    const low = THREE.MathUtils.lerp(0.5, 0.78, land);
+    let dist = THREE.MathUtils.lerp(VISTA.dist[0], VISTA.dist[1], land);
+    let height = THREE.MathUtils.lerp(VISTA.alta[0], VISTA.alta[1], land);
+    const low = THREE.MathUtils.lerp(VISTA.bassa[0], VISTA.bassa[1], land);
     // mezza larghezza da vedere all'altezza del protagonista
     const half = LANE_HALF + 0.45;
     let v = 2 * Math.atan(half / (dist + 0.6) / this.aspect);
-    const vMin = THREE.MathUtils.degToRad(54);
-    const vMax = THREE.MathUtils.degToRad(76);
+    const vMin = THREE.MathUtils.degToRad(VISTA.campo[0]);
+    const vMax = THREE.MathUtils.degToRad(VISTA.campo[1]);
     if (v > vMax) {
       dist = half / (Math.tan(vMax / 2) * this.aspect) - 0.6;
       v = vMax;

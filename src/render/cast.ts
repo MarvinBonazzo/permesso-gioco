@@ -71,18 +71,27 @@ export function dressFilo(store: BoneStore, row: number): void {
   store.setColor(row, S.bottom, 0x3aa17e);
 }
 
+/** Pelle ambrata: la stessa del mosaico della censura e del ritratto nell'interfaccia. */
+export const PELLE_EROE = 0x60351f;
+
+/** Dante punk: rosso della veste, verde dell'alloro, calzamaglia viola e bianca, tutto il resto fluo. */
 export function dressHero(store: BoneStore, row: number): void {
   base(store, row);
-  store.setColor(row, S.skin, 0xe9b48c);
-  store.setColor(row, S.blush, 0xdd8a6c);
-  store.setColor(row, S.hair, 0x2b1a12);
-  store.setColor(row, S.top, 0xf4f1e8, 5);
-  store.setColor(row, S.top2, 0x9fc3e0);
-  store.setColor(row, S.bottom, 0x3a4a63);
-  store.setColor(row, S.accC, 0x2c394d);
-  store.setColor(row, S.shoes, 0x7a4423);
+  store.setColor(row, S.skin, PELLE_EROE);
+  store.setColor(row, S.blush, 0x582a19);
+  store.setColor(row, S.hair, 0x120c0a);
+  store.setColor(row, S.hat, 0x27130c); // rasatura: capelli corti sulla pelle
+  store.setColor(row, S.lente, 0xff7a1a);
+  store.setColor(row, S.fluo, 0xe6ff00);
+  store.setColor(row, S.cresta, 0x9b2bff);
+  store.setColor(row, S.punte, 0xe6ff00);
+  store.setColor(row, S.panno, 0xd3121b);
+  store.setColor(row, S.top, 0xf1ead8); // lino
+  store.setColor(row, S.top2, 0x2f7a1f); // alloro
+  store.setColor(row, S.bottom, 0x3f1478);
+  store.setColor(row, S.accC, 0xf1ead8);
+  store.setColor(row, S.accB, 0x9c5a06); // oro
+  store.setColor(row, S.accD, 0x9c0a10); // cuori
   store.setColor(row, S.accA, 0x6a2c91);
-  store.setColor(row, S.accB, 0x8a5a35);
-  store.setColor(row, S.accD, 0xc9352b);
-  store.setColor(row, S.hat, 0x2b1a12);
+  store.setColor(row, S.shoes, 0x17131a);
 }

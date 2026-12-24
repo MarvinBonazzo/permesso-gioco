@@ -1,0 +1,91 @@
+/** Passerella di prova: mette in posa i personaggi davanti a un fondo neutro. La usa scripts/sfilata.mjs. */
+import * as THREE from 'three';
+import '../src/render/look';
+import { greyCast } from '../src/render/assets';
+import { BoneStore, CharMaterials, CharMesh } from '../src/render/charMaterial';
+import { Pose, solve } from '../src/render/rig';
+import * as A from '../src/render/anim';
+import { dressHero, dressOste, dressTourist } from '../src/render/cast';
+import { KINDS, type Kind } from '../src/game/course';
+import { GARMENTS } from '../src/game/levels';
+
+export interface Figura {
+  chi: string;
+  posa?: string;
+  x?: number;
+  z?: number;
+  y?: number;
+  yaw?: number;
+  t?: number;
+  ph?: number;
+  seed?: number;
+  vestiti?: number;
+  lontano?: boolean;
+  /** prove di colore: casella della tavolozza -> colore */
+  colori?: Record<number, number>;
+}
+interface Quadro { w: number; h: number; da: [number, number, number]; a: [number, number, number]; fov?: number; ombra?: boolean }
+
+const r = new THREE.WebGLRenderer({ canvas: document.getElementById('c') as HTMLCanvasElement, antialias: true, stencil: true, preserveDrawingBuffer: true });
+r.outputColorSpace = THREE.SRGBColorSpace;
+r.toneMapping = THREE.AgXToneMapping;
+r.toneMappingExposure = 1.0;
+r.setClearColor(0xaebccb);
+const store = new BoneStore(), mats = new CharMaterials(store), cast = greyCast(), scene = new THREE.Scene(), pose = new Pose();
+const terra = new THREE.Mesh(new THREE.PlaneGeometry(60, 60).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xb9ae9d }));
+scene.add(terra);
+const mesh = new Map<string, CharMesh>();
+const di = (k: string, g: THREE.BufferGeometry, l?: THREE.BufferGeometry): CharMesh => {
+  let m = mesh.get(k);
+  if (!m) { m = new CharMesh(g, mats, 40, l); mesh.set(k, m); scene.add(m.group); }
+  return m;
+};
+const cam = new THREE.PerspectiveCamera(30, 1, 0.1, 200);
+
+(window as unknown as { sfila: unknown }).sfila = (figure: Figura[], q: Quadro): void => {
+  for (const m of mesh.values()) m.begin();
+  figure.forEach((f, i) => {
+    const row = 12 + i, seed = f.seed ?? 7, t = f.t ?? 1.2, ph = f.ph ?? 0.9;
+    const eroe = f.chi === 'eroe', oste = f.chi === 'oste';
+    const rest = eroe ? cast.hero.rest : oste ? cast.oste.rest : cast.tourists[f.chi as Kind].rest;
+    const vestiti = f.vestiti ?? 6;
+    let size = 1;
+    if (eroe) dressHero(store, row); else if (oste) dressOste(store, row); else size = dressTourist(store, row, f.chi as Kind, seed);
+    for (const k in f.colori ?? {}) store.setColor(row, +k, f.colori![+k]);
+    const base = { kind: f.chi as Kind, ph, t, still: 0, gawk: 0, eyes: 0, shoulders: 0, feet: 0, vx: 0, sweep: 0, sweepSide: 1, bump: -1, seed };
+    switch (f.posa ?? 'cammina') {
+      case 'attesa': A.waitPose(pose, rest, t); break;
+      case 'corsa': A.heroPose(pose, rest, { ph, t, lost: 6 - vestiti, brake: 0, vx: 0, bump: -1, bumpSide: 1 }); break;
+      case 'urto': A.heroPose(pose, rest, { ph, t, lost: 6 - vestiti, brake: 0, vx: 0, bump: t, bumpSide: 1 }); break;
+      case 'gelo': A.frozenPose(pose, rest, t); break;
+      case 'mangia': A.eatPose(pose, rest, t, 6 - vestiti); break;
+      case 'ride': A.laughPose(pose, rest, t, (seed % 6) as A.LaughStyle, seed); break;
+      case 'applaude': A.clapPose(pose, rest, t, seed); break;
+      case 'fermo': A.touristPose(pose, rest, { ...base, still: 1 }); break;
+      case 'cupola': A.touristPose(pose, rest, { ...base, still: 1, gawk: 1 }); break;
+      case 'oste': A.ostePose(pose, rest, t, 0); break;
+      default: A.touristPose(pose, rest, base);
+    }
+    solve(pose, rest, f.x ?? 0, f.y ?? 0, f.z ?? 0, f.yaw ?? 0, size, store.data, store.rowOffset(row));
+    if (eroe) {
+      di('eroe', cast.hero.body).push(row, 1);
+      const via = GARMENTS.length - vestiti;
+      GARMENTS.forEach((g, k) => { if (k >= via && !(g === 'mutande' && vestiti >= 2) && !(g === 'camicia' && vestiti >= 5)) di('eroe-' + g, cast.hero.parts[g]).push(row, 1); });
+      if (vestiti < 4) di('eroe-peli', cast.hero.peli).push(row, 1);
+    } else if (oste) di('oste', cast.oste.geo).push(row, 1);
+    else di(f.chi, cast.tourists[f.chi as Kind].geo, cast.tourists[f.chi as Kind].lontano).push(row, 1, 0, 0, f.lontano);
+  });
+  for (const m of mesh.values()) m.end(q.ombra !== false);
+  mats.setLight({ sunDir: new THREE.Vector3(0.42, 0.75, 0.62), sunColor: new THREE.Color(3.5, 3.0, 2.35), sky: new THREE.Color(0.75, 0.84, 1.0), ground: new THREE.Color(0.6, 0.53, 0.44) });
+  store.flush(true);
+  r.setPixelRatio(1);
+  r.setSize(q.w, q.h);
+  cam.fov = q.fov ?? 30;
+  cam.aspect = q.w / q.h;
+  cam.position.set(...q.da);
+  cam.lookAt(...q.a);
+  cam.updateProjectionMatrix();
+  r.render(scene, cam);
+};
+(window as unknown as { tipi: unknown }).tipi = KINDS;
+document.title = 'pronta';

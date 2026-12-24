@@ -1,7 +1,7 @@
 /** Direttore d'orchestra: stati, tempo, eventi della simulazione, camera e schermate. */
 import * as THREE from 'three';
 import { generateCourse, type Course } from './game/course';
-import { COURSE_LEN, GARMENTS, LEVELS } from './game/levels';
+import { COURSE_LEN, GARMENTS, LEVELS, TELEFONO } from './game/levels';
 import { Sim, STEP, type SimEvent, type SimOptions } from './game/sim';
 import { makeBot, type Bot, type BotKind } from './game/bots';
 import './render/look';
@@ -43,7 +43,9 @@ export class App {
   botKind = params.get('bot') as BotKind | null;
   seed = 1;
   training = 0;
-  speed = Number(params.get('speed') ?? 1);
+  /** si gioca col dito: tempo un filo più lento, segni a terra che compaiono prima, sfiorate perdonate */
+  readonly dito = matchMedia('(pointer: coarse)').matches;
+  speed = Number(params.get('speed') ?? (this.dito ? TELEFONO.tempo : 1));
   time = 0;
   /** secondi reali dall'inizio della scena finale */
   endT = 0;
@@ -58,6 +60,7 @@ export class App {
   private lostShown = false;
   private laughed = false;
   private wonShown = false;
+  private brindato = false;
   private place = '';
   private contextLost = false;
   private attesa = false;
@@ -104,6 +107,7 @@ export class App {
     const cast = greyCast();
     this.view = new GameView(cast, this.city);
     this.view.prime();
+    if (this.dito) this.view.preavviso = TELEFONO.preavviso;
     this.view.onFlash = () => this.audio.flash();
     this.view.onStep = (f, bare) => this.audio.step(f, bare);
     this.resize();
@@ -133,7 +137,10 @@ export class App {
 
   private bindUi(): void {
     const u = this.ui.on;
-    u.play = () => this.start();
+    u.play = () => {
+      this.schermoIntero();
+      this.start();
+    };
     u.retry = () => this.start(this.training || undefined);
     u.home = () => this.home();
     u.mute = () => this.toggleMute();
@@ -167,6 +174,13 @@ export class App {
       }
     };
     addEventListener('pointerdown', () => this.audio.unlock(), { capture: true });
+  }
+
+  /** Sul telefono le barre del browser rubano spazio e pollice: dove si può (Android) si va a schermo intero. */
+  private schermoIntero(): void {
+    const d = document.documentElement;
+    if (!this.dito || document.fullscreenElement || !d.requestFullscreen) return;
+    d.requestFullscreen({ navigationUI: 'hide' }).catch(() => { /* il browser non vuole: si gioca lo stesso */ });
   }
 
   toggleMute(): void {
@@ -210,6 +224,7 @@ export class App {
     this.seed = seed ?? ((Math.random() * 0x7fffffff) | 0) + 1;
     this.course = generateCourse(this.seed);
     const opts: SimOptions = level ? { startLevel: level, endLevel: params.has('fino') ? 6 : level } : {};
+    if (this.dito) opts.grazia = TELEFONO.grazia;
     this.sim = new Sim(this.course, opts);
     const worn: number = Number(params.get('vestiti') ?? 6);
     this.sim.worn = worn;
@@ -218,7 +233,7 @@ export class App {
     this.acc = 0;
     this.slow = 0;
     this.endT = 0;
-    this.lostShown = this.laughed = this.wonShown = this.annusato = false;
+    this.lostShown = this.laughed = this.wonShown = this.annusato = this.brindato = false;
     this.cam.front = 0;
     this.cam.frontSpin = 0;
     this.cam.pull = 0;
@@ -461,8 +476,7 @@ export class App {
     if (this.state === 'run' || this.state === 'lost') {
       this.ui.setMeters(COURSE_LEN - sim.s);
     }
-    this.v.copy(view.headTop).project(this.cam.cam);
-    this.ui.updateBubble(real, (this.v.x * 0.5 + 0.5) * innerWidth, (-this.v.y * 0.5 + 0.5) * innerHeight);
+    this.ui.updateBubble(real);
     this.controls.scale = this.metersPerPixel();
 
     this.audio.update(real, { running: this.state === 'run', crowd: sim.tourists.length, place: this.place });
@@ -498,8 +512,9 @@ export class App {
     if (this.state === 'won' && this.wonShown) { if (alto) y = 0.2; else x = 0.15; }
     if (this.state === 'lost' && this.lostShown) {
       // il mosaico (sul telefono anche i piedi) resta sempre sopra la scritta
+      c.cam.updateMatrixWorld();
       this.v.copy(this.view.hero).setY(alto ? 0 : 0.24).project(c.cam);
-      y = THREE.MathUtils.clamp((1 - this.v.y) / 2 + c.spostaY - this.ui.cima('lost') + (alto ? 0.02 : 0.05), 0, 0.3);
+      y = THREE.MathUtils.clamp((1 - this.v.y) / 2 + c.spostaY - this.ui.cima('lost') + (alto ? 0.02 : 0.05), 0, 0.5);
     }
     const k = Math.min(1, real * 5);
     c.spostaX += (x - c.spostaX) * k;
@@ -532,7 +547,7 @@ export class App {
     // poi, impietrito com'è, trova anche il coraggio di commentare
     if (t > this.battutaA) {
       this.battutaA = t + 5.5;
-      this.say(TESTI.sconfittaBattute, 2.6);
+      this.say(TESTI.sconfittaBattute, 4.6);
     }
   }
 
@@ -541,7 +556,13 @@ export class App {
     this.cam.festa = ease((t - 0.1) / 1.15);
     this.cam.festaSpin = Math.sin(t * 0.4) * 0.09;
     if (t > 0.6 && t < 4 && Math.random() < real * 26) this.view.confetti();
-    if (!this.wonShown && t > 2.2) {
+    if (!this.brindato && t > 0.75) {
+      this.brindato = true;
+      this.lineAt = (Math.random() * TESTI.vittoria.length) | 0;
+      this.say(TESTI.vittoria, 1.5);
+    }
+    if (!this.wonShown && t > 2.6) {
+      if (this.cam.portrait) this.ui.hideCards(); // la scheda finale prende il suo posto
       this.wonShown = true;
       const sim = this.sim;
       const points = this.score();

@@ -59,6 +59,8 @@ export interface SimOptions {
   /** allenamento: parte da questo livello e finisce alla sua fine */
   startLevel?: number;
   endLevel?: number;
+  /** quanto si può sfiorare un turista senza che conti come urto (m) */
+  grazia?: number;
 }
 
 interface WaveState {
@@ -203,6 +205,7 @@ export class Sim {
   private updateTourists(): void {
     const hw = PLAYER.halfFront;
     const hd = PLAYER.halfDepth;
+    const grazia = this.opts.grazia ?? 0;
     let w = 0;
     for (let i = 0; i < this.tourists.length; i++) {
       const q = this.tourists[i];
@@ -222,7 +225,7 @@ export class Sim {
         if (Math.abs(bx.s - this.s) >= bx.hd + hd) continue;
         const clear = Math.abs(bx.x - this.x) - bx.hw - hw;
         if (clear < q.minClear) q.minClear = clear;
-        if (clear < 0 && !q.hit && this.protect <= 0) {
+        if (clear < -grazia && !q.hit && this.protect <= 0) {
           this.hit(q, Math.sign(this.x - bx.x) || 1);
           if ((this.state as string) === 'lost') {
             for (let k = i + 1; k < this.tourists.length; k++) this.tourists[w++] = this.tourists[k];
@@ -239,7 +242,7 @@ export class Sim {
   private pass(q: Tourist): void {
     q.passed = true;
     if (q.hit) return;
-    if (q.minClear >= 0 && q.minClear < PLAYER.nearMiss) {
+    if (q.minClear >= -(this.opts.grazia ?? 0) && q.minClear < PLAYER.nearMiss) {
       this.nears++;
       this.streak++;
       this.streakT = 4;

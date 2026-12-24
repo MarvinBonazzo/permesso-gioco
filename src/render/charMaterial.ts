@@ -12,8 +12,8 @@ export const PAL = 22;
 export const SLOT = {
   skin: 0, top: 1, top2: 2, bottom: 3, shoes: 4, hair: 5, accA: 6, accB: 7,
   white: 8, black: 9, mouth: 10, metal: 11, blush: 12, hat: 13, accC: 14, accD: 15,
-  // solo per il protagonista: lente a specchio, montatura fluo, cresta (base e punte), cuoio lucido
-  lente: 16, fluo: 17, cresta: 18, punte: 19, cuoio: 20,
+  // colori accesi, soprattutto del protagonista: lente a specchio, montatura fluo, cresta (base e punte), panno
+  lente: 16, fluo: 17, cresta: 18, punte: 19, panno: 20,
   // non è un colore: nell'alfa c'è quale aspetto del guardaroba si vede
   aspetto: 21,
 } as const;
@@ -149,25 +149,23 @@ vec3 pattern(vec3 c, vec3 d){
 }
 void main(){
   vec3 N = normalize(vN);
-  if (!gl_FrontFacing) N = -N;
+  float ao = vAo;
+  if (!gl_FrontFacing) { N = -N; ao *= 0.5; } // l'interno di vesti e gonne sta in ombra
   vec3 V = normalize(cameraPosition - vW);
   vec3 base = pattern(vPal.rgb, vPal2);
-  float cuoio = step(abs(vSlot - 20.0), 0.5);
   float ndl = dot(N, sunDir);
   float lit = smoothstep(-0.12, 0.55, ndl) * vInst.y;
-  float ao = vAo;
   // la pelle lascia passare un po' di luce calda nel passaggio fra sole e ombra
   float skin = (vSlot < 0.5 || abs(vSlot - 12.0) < 0.5) ? 1.0 : 0.0;
-  vec3 amb = mix(groundColor, skyColor, N.y * 0.5 + 0.5) * ao;
+  vec3 amb = mix(groundColor, skyColor, N.y * 0.5 + 0.5) * ao * (1.0 + 0.45 * skin); // all'ombra i visi si devono leggere
   vec3 sun = sunColor * lit * mix(1.0, ao, 0.45);
   vec3 col = base * (amb + sun);
   col += base * skin * vec3(0.5, 0.12, 0.05) * sunColor * 0.16 * smoothstep(-0.35, 0.1, ndl) * smoothstep(0.55, 0.0, ndl) * vInst.y;
   float fr = pow(1.0 - max(dot(N, V), 0.0), 3.0);
   col += fr * skyColor * 0.22 * ao;
   vec3 H = normalize(V + sunDir);
-  float gl = (vSlot > 7.5 && vSlot < 11.5) ? 1.0 : (vSlot > 3.5 && vSlot < 4.5 ? 0.35 : cuoio > 0.5 ? 0.3 : 0.08);
+  float gl = (vSlot > 7.5 && vSlot < 11.5) ? 1.0 : (vSlot > 3.5 && vSlot < 4.5 ? 0.35 : 0.08);
   col += gl * sunColor * 0.55 * pow(max(dot(N, H), 0.0), 60.0) * (0.35 + 0.65 * vInst.y);
-  col += cuoio * skyColor * 0.05 * pow(max(dot(reflect(-V, N), vec3(0.0, 1.0, 0.0)), 0.0), 2.0);
   col += vInst.z * vec3(1.0, 0.97, 0.9) * (0.35 + 0.65 * max(dot(N, V), 0.0));
   float d = distance(cameraPosition, vW);
   col = mix(col, fogColor, smoothstep(fogRange.x, fogRange.y, d) * 0.85);
@@ -187,6 +185,12 @@ void main(){
       luce = max(luce, 0.86);
     } else if (vSlot < 17.5) luce = max(luce, 0.9);
     c = c * luce + pow(max(dot(N, H), 0.0), 50.0) * 0.35 * vInst.y;
+    gl_FragColor.rgb = c + vInst.z * vec3(1.0, 0.97, 0.9) * 0.8;
+  } else if (vSlot > 19.5) {
+    // panno: rosso pieno sia al sole sia all'ombra, coi bordi appena più chiari come la lana
+    vec3 c = pow(vPal.rgb, vec3(0.4545));
+    float luce = (0.47 + 0.45 * lit + 0.08 * N.y) * mix(0.35, 1.0, ao);
+    c = c * luce + pow(1.0 - max(dot(N, V), 0.0), 2.5) * vec3(0.16, 0.035, 0.03) * (0.5 + 0.5 * lit);
     gl_FragColor.rgb = c + vInst.z * vec3(1.0, 0.97, 0.9) * 0.8;
   }
 }

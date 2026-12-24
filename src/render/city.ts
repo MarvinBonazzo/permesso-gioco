@@ -98,7 +98,7 @@ export async function createCity(r: THREE.WebGLRenderer, progress: (k: number) =
   let pronto: Promise<void> | null = null;
   const caricaLungarno = (): Promise<void> => (pronto ??= (async () => {
     try {
-      const l = await creaLungarno(m, r, cielo?.map ?? (await m.foto('cielo.webp')));
+      const l = await creaLungarno(m, r, cielo?.map ?? (await m.foto('cielo.webp')), LUCI.lungarno);
       l.group.visible = false;
       group.add(l.group);
       await riscalda(r, l.group);
@@ -149,6 +149,7 @@ export async function createCity(r: THREE.WebGLRenderer, progress: (k: number) =
       if (avanza) m.onProgress(avanza);
       return w === 'servi' ? Promise.resolve() : caricaLungarno();
     },
+    folla: (x, k) => luoghi[ora]?.folla?.(x, k),
     riflessi: (si) => { riflessi.valore = si; },
   };
 }

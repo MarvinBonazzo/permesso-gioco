@@ -2,11 +2,11 @@
 import './style.css';
 import { GARMENTS, LEVELS, type Garment } from '../game/levels';
 import { TESTI } from '../text/testi';
-import { ICONS, PAUSE, SOUND_OFF, SOUND_ON } from './icons';
+import { ICONS, PAUSE, RITRATTO, SOUND_OFF, SOUND_ON } from './icons';
 import CREDITS from '../../CREDITS.md?raw';
 
 const COLORS: Record<Garment, string> = {
-  sciarpa: '#8b3fd1', giacca: '#c98a4b', camicia: '#f4f6fb', scarpe: '#a65a2e', pantaloni: '#4d6fa8', mutande: '#ffffff',
+  alloro: '#4faa33', veste: '#e0202b', camicia: '#f6efdd', scarpe: '#8d84a6', calzamaglia: '#8b3fd1', mutande: '#ffffff',
 };
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, html = '', parent?: Element): HTMLElementTagNameMap[K] {
@@ -40,8 +40,8 @@ export class Ui {
   private meterBox: HTMLElement;
   private card = el('div', 'cartello', '', this.root);
   private plate = el('div', 'targa', '', this.root);
-  private bubble = el('div', 'fumetto', '', this.root);
   private flashEl = el('div', 'lampo', '', this.root);
+  private bubble = el('div', 'vignetta', `<i>${RITRATTO}</i><div><b>${TESTI.nome}</b><p></p></div>`, this.root);
   private waitEl = el('div', 'attesa', TESTI.attesa, this.root);
   private screens = new Map<string, HTMLElement>();
   private muteBtns: HTMLElement[] = [];
@@ -102,7 +102,11 @@ export class Ui {
     const g = t.querySelector('.giu')!;
     this.btn(g, TESTI.gioca, 'bottone', () => this.on.play?.(), 'gioca');
     const touch = matchMedia('(pointer: coarse)').matches;
-    el('div', 'comandi', (touch ? TESTI.comandiTel : TESTI.comandiPc).map((c) => `<span>${c}</span>`).join(''), g);
+    const righe: string[] = [...(touch ? TESTI.comandiTel : TESTI.comandiPc)];
+    // su iPhone lo schermo intero si ottiene solo mettendo il gioco fra le app
+    const mela = /iPhone|iPod/.test(navigator.userAgent) && !(navigator as { standalone?: boolean }).standalone;
+    if (mela) righe.push(TESTI.schermoIntero);
+    el('div', 'comandi', righe.map((c) => `<span>${c}</span>`).join(''), g);
     const r = el('div', 'fila', '', g);
     this.btn(r, TESTI.allenamento, 'bottone due', () => this.on.training?.(), 'allenamento');
     this.btn(r, TESTI.crediti, 'bottone due', () => this.on.credits?.(), 'crediti');
@@ -110,7 +114,7 @@ export class Ui {
     el('div', 'record', '', g);
     el('div', 'qr', '', t);
 
-    const l = mk('lost', 'perso', `<h1 class="grido">${TESTI.sconfitta.replace(/i’ \S+$/, '<span class="insieme">$&</span>')}</h1><div class="sotto"></div><div class="fila"></div>`);
+    const l = mk('lost', 'perso', `<h1 class="grido">${TESTI.sconfitta.replace(/i’ \S+$/, '<span class="insieme">$&</span>')}</h1><div class="riga"><div class="sotto"></div><div class="fila"></div></div>`);
     const lf = l.querySelector('.fila')!;
     this.btn(lf, TESTI.riprova, 'bottone', () => this.on.retry?.(), 'riprova');
     this.btn(lf, TESTI.condividi, 'bottone due', () => this.on.share?.(), 'condividi');
@@ -139,6 +143,7 @@ export class Ui {
   show(name: string | null): void {
     for (const [k, s] of this.screens) s.classList.toggle('on', k === name);
     this.hud.classList.toggle('on', name === null || name === 'lost');
+    this.root.dataset.schermo = name ?? 'gioco';
   }
   /** a che altezza comincia la scritta di una schermata (0 = in cima, 1 = in fondo) */
   cima(name: string): number {
@@ -172,6 +177,7 @@ export class Ui {
     this.meterBox.classList.toggle('vicino', v <= 50 && v > 0);
   }
   setWorn(worn: number, animate = true): void {
+    this.bubble.dataset.v = String(worn);
     GARMENTS.forEach((g, i) => {
       const gone = i < GARMENTS.length - worn;
       const e = this.icons[g];
@@ -198,6 +204,7 @@ export class Ui {
     this.card.classList.remove('on');
     this.plate.classList.remove('on');
     this.bubble.classList.remove('on');
+    this.bubbleT = 0;
     for (const f of this.root.querySelectorAll('.volante')) f.remove();
   }
 
@@ -214,28 +221,19 @@ export class Ui {
   }
 
   say(text: string, secs: number): void {
-    this.bubble.textContent = text;
-    this.bubble.classList.add('on');
-    this.bubbleT = secs;
+    this.bubble.querySelector('p')!.textContent = text;
+    retrigger(this.bubble);
+    // il tempo di leggerla, anche se la frase è lunga
+    this.bubbleT = Math.max(secs, 0.75 + text.length * 0.045);
   }
   get talking(): boolean {
     return this.bubbleT > 0;
   }
-  /** tiene il fumetto sopra la testa, dentro lo schermo */
-  updateBubble(dt: number, x: number, y: number): void {
+  /** le vignette stanno ferme in basso al centro: qui si conta solo quanto restano */
+  updateBubble(dt: number): void {
     if (this.bubbleT <= 0) return;
     this.bubbleT -= dt;
-    if (this.bubbleT <= 0) {
-      this.bubble.classList.remove('on');
-      return;
-    }
-    const b = this.bubble;
-    const w = b.offsetWidth;
-    const h = b.offsetHeight;
-    const left = Math.max(8, Math.min(innerWidth - w - 8, x - w / 2));
-    const top = Math.max(8, y - h - 20);
-    b.style.transform = `translate(${left}px, ${top}px)`;
-    b.style.setProperty('--coda', `${Math.max(20, Math.min(w - 20, x - left))}px`);
+    if (this.bubbleT <= 0) this.bubble.classList.remove('on');
   }
 
   flash(v: number): void {

@@ -277,7 +277,7 @@ export function sempreAperta(ts: readonly TouristDef[]): boolean {
 }
 
 /** velocità laterale "comoda" usata per garantire la strada libera (m/s) */
-export const COMFORT = 2.4;
+export const COMFORT = 2.8;
 
 // ---------------------------------------------------------------- ondate
 
@@ -322,7 +322,7 @@ function pickGolden(c: Ctx, gap: number): number {
   for (let i = 0; i < 24; i++) {
     const x = c.rng.range(-lim, lim);
     const d = Math.abs(x - c.prev);
-    if (d <= reach && (d > Math.min(0.75, reach * 0.55) || i > 14)) return x;
+    if (d <= reach && (d > Math.min(0.95, reach * 0.6) || i > 14)) return x;
   }
   return clamp(c.prev + c.rng.range(-reach, reach) * 0.6, -lim, lim);
 }
@@ -551,10 +551,25 @@ function buildWave(c: Ctx, pattern: Pattern, gap: number, xg: number): TouristDe
       break;
     }
     case 'muro': {
-      // tutti gomito a gomito tranne in un punto: la porta è larga, ferma e si vede da lontano
+      // tutti gomito a gomito tranne in un punto. La porta è sempre aperta, ma spesso la fila intera
+      // fa due passi di lato, come i granchi: bisogna starle dietro
       const rows = c.final ? 1 : rng.int(1, 2);
+      const scorre = !c.final && rng.chance(MURO.scorre);
+      const drift = scorre ? clamp(rng.sign() * rng.range(0.65, 1.15), -LANE_HALF + gap / 2 - xg, LANE_HALF - gap / 2 - xg) : 0;
+      const to = rng.range(0.4, 0.6), d = rng.range(0.5, 0.7), warn = warnFor(c);
       for (let r = 0; r < rows; r++) {
-        for (const x of fillSides(c, xg, gap, 1, 0.31, 0.1)) add(mk(c, walker(), x, { w: c.final ? 0.9 : 1.0, sc: c.sc + r * 0.85 }));
+        const fila = fillSides(c, xg, gap, 1, 0.31, 0.1).sort((a, b) => (drift < 0 ? b - a : a - b));
+        // da dove partono: chi finirebbe oltre il bordo della strada aspetta in coda dietro all'ultimo
+        let ultimo = Infinity, coda = 0;
+        for (const x of fila) {
+          const da = clamp(x + drift, -LANE_HALF + 0.2, LANE_HALF - 0.2);
+          if (Math.abs(da - ultimo) < 0.5) coda++;
+          else ultimo = da;
+          if (coda && r) break;
+          const t = mk(c, walker(), x, { w: c.final ? 0.9 : 1.0, sc: c.sc + r * 0.85 + coda * 0.5, group: scorre ? 3 : undefined });
+          if (Math.abs(drift) > 0.4) t.moves.push({ from: to + d, to, x0: da, x1: t.x, warn: r === 0 ? warn : 0 });
+          ts.push(t);
+        }
       }
       break;
     }
@@ -633,7 +648,7 @@ export function generateCourse(seed: number): Course {
           rng: sub, lv, sc, v, prev, dt: t - prevT, prog, nextId: () => ids++, wave: waveId, final,
         };
         let gap = sub.range(lv.gap[0], lerp(lv.gap[1], lv.gap[0] + 0.12, prog * 0.6)) + relax;
-        let xg = final ? prev + sub.range(-0.55, 0.55) : pickGolden(c, gap);
+        let xg = final ? prev + sub.sign() * sub.range(0.35, 0.8) : pickGolden(c, gap);
         let pattern: Pattern = final ? 'muro' : sub.weighted(lv.weights);
         if (pattern === last && sub.chance(0.6)) pattern = sub.weighted(lv.weights);
         if (attempt > 24) pattern = 'singolo';

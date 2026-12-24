@@ -134,7 +134,7 @@ export class Censor {
           vec2 g = floor(vUv * vec2(8.0, 6.0));
           float t = floor(time * 9.0);
           float n = h(g + t * 0.37), m = h(g * 1.7 + 3.1 + floor(time * 4.0) * 0.13);
-          vec3 a = vec3(0.93, 0.72, 0.56), b = vec3(0.80, 0.53, 0.39), c = vec3(0.98, 0.82, 0.68), d = vec3(0.66, 0.41, 0.31);
+          vec3 a = vec3(0.73, 0.46, 0.32), b = vec3(0.59, 0.35, 0.24), c = vec3(0.84, 0.58, 0.44), d = vec3(0.44, 0.25, 0.17);
           vec3 col = n < 0.34 ? a : n < 0.62 ? b : n < 0.87 ? c : d;
           col *= 0.94 + 0.12 * m;
           gl_FragColor = vec4(col, 1.0);

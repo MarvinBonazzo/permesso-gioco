@@ -16,7 +16,7 @@ describe('percorso', () => {
     expect(LEVELS[0].from).toBe(0);
     expect(LEVELS[5].to).toBe(COURSE_LEN);
     for (let i = 1; i < LEVELS.length; i++) expect(LEVELS[i].from).toBe(LEVELS[i - 1].to);
-    for (const l of LEVELS) expect(l.minGap).toBe(l.id <= 3 ? 1.0 : 0.85);
+    for (const l of LEVELS) expect(l.minGap).toBe(l.id <= 3 ? 1.0 : 0.8);
   });
 
   it('i turisti stanno in strada e i livelli hanno tutti almeno un’ondata', () => {
@@ -48,7 +48,7 @@ describe('percorso', () => {
       }
     }
     expect(file).toBeGreaterThan(10000);
-    expect(PORTA.min).toBeGreaterThan(PLAYER.halfFront * 2 + 0.25);
+    expect(PORTA.min).toBeGreaterThan(PLAYER.halfFront * 2 + 0.2);
   }, 30000);
 
   it('sei urti e si perde', () => {

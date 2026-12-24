@@ -2,7 +2,7 @@
  * Animazioni procedurali, pensate per corpi da cartone: testa grande, pancia, gambe corte.
  * Ogni funzione scrive o modifica una Pose; l'appoggio dei piedi lo fa rig.ground().
  */
-import { B, Pose, ground, type Rest } from './rig';
+import { B, Pose, VITA, ground, type Rest } from './rig';
 import type { Kind } from '../game/course';
 
 const sin = Math.sin;
@@ -271,6 +271,40 @@ function armsFor(p: Pose, i: TouristPoseInput): void {
   }
 }
 
+// ------------------------------------------------------------------ vesti e gonne
+
+/**
+ * Muove i quattro teli di vesti e gonne: davanti li spinge il ginocchio, dietro il tallone.
+ * `lunga` = lunghezza sotto la vita (m), `alza` = quanto la tiene su con le mani (0..1).
+ */
+export function teli(p: Pose, lunga: number, alza = 0): void {
+  const d = p.d;
+  const l = lunga * (1 - 0.3 * alza);
+  const spinta = (segno: number, zp: number): number => {
+    let q = 0;
+    for (const [L, K] of [[B.legL, B.shinL], [B.legR, B.shinR]]) {
+      const a = d[L * 9], b = a + d[K * 9];
+      const zk = -sin(a) * 0.24, yk = 0.57 - cos(a) * 0.24;
+      const za = zk - sin(b) * 0.25, ya = yk - cos(b) * 0.25;
+      let best = 0;
+      for (const [z, y] of [[zk * 0.6, 0.57 + (yk - 0.57) * 0.6], [zk, yk], [(zk + za) / 2, (yk + ya) / 2], [za, ya]]) {
+        const giu = VITA - y, fuori = segno * z + 0.075 - zp;
+        const tocca = 1 - ease((Math.hypot(giu, fuori) - l * 0.92) / (l * 0.22));
+        best = max(best, Math.atan2(fuori, max(0.14, giu)) * tocca);
+      }
+      q += best ** 4;
+    }
+    return Math.min(0.95, q ** 0.25);
+  };
+  const av = spinta(1, 0.2), di = spinta(-1, 0.18);
+  const apre = 0.05 + 0.12 * (av + di) + 0.3 * alza;
+  p.rot(B.teloA, -av, 0, 0).rot(B.teloD, di, 0, 0);
+  p.rot(B.teloL, 0.3 * d[B.legL * 9], 0, apre).rot(B.teloR, 0.3 * d[B.legR * 9], 0, -apre);
+  const su = 1 - 0.27 * alza, lato = 1 - 0.36 * alza;
+  p.scale(B.teloA, 1, su, 1).scale(B.teloD, 1, su, 1).scale(B.teloL, 1, lato, 1).scale(B.teloR, 1, lato, 1);
+}
+const VESTE = 0.66, CAMICIA = 0.32;
+
 // ------------------------------------------------------------------ protagonista
 
 export interface HeroPoseInput {
@@ -300,9 +334,13 @@ export function heroPose(p: Pose, rest: Rest, i: HeroPoseInput): void {
   const s = sin(i.ph);
 
   if (n <= 1) {
-    // sicuro di sé: petto in fuori
+    // petto in fuori, e la veste tenuta su con tutte e due le mani per non inciampare
     p.add(B.chest, -0.08, 0, 0);
     p.add(B.head, -0.05, 0, 0);
+    tmp.copy(p);
+    tmp.rot(B.armL, 0.14 + s * 0.13, 0, 0.44).rot(B.foreL, -0.62 - s * 0.1, 0, -0.5);
+    tmp.rot(B.armR, 0.14 - s * 0.13, 0, -0.44).rot(B.foreR, -0.62 + s * 0.1, 0, 0.5);
+    p.blendBones(tmp, 0.94, [B.armL, B.foreL, B.armR, B.foreR]);
   }
   if (n === 3 || n === 4) {
     // si copre il petto
@@ -316,9 +354,9 @@ export function heroPose(p: Pose, rest: Rest, i: HeroPoseInput): void {
   if (n >= 5) {
     // una mano davanti e una dietro
     tmp.copy(p);
-    tmp.rot(B.armL, -0.42 + s * 0.06, -0.3, -0.16).rot(B.foreL, -0.72, -0.75, 0);
-    tmp.rot(B.armR, 0.55 - s * 0.06, 0, 0.02).rot(B.foreR, -0.35, 0.9, 0.3);
-    p.blendBones(tmp, 0.95, [B.armL, B.foreL, B.armR, B.foreR]);
+    tmp.rot(B.armL, -0.62 + s * 0.06, 0, 0.3).rot(B.foreL, -0.12, 0, -0.95).scale(B.armL, 1, 1.12, 1).scale(B.foreL, 1, 1.32, 1).scale(B.handL, 1.25, 1.0, 1.25);
+    tmp.rot(B.armR, 0.62 - s * 0.06, 0, -0.3).rot(B.foreR, -0.1, 0, 0.95).scale(B.armR, 1, 1.12, 1).scale(B.foreR, 1, 1.32, 1).scale(B.handR, 1.25, 1.0, 1.25);
+    p.blendBones(tmp, 0.95, [B.armL, B.foreL, B.armR, B.foreR, B.handL, B.handR]);
     p.add(B.spine, 0.2, 0, 0);
     p.add(B.head, -0.05, sin(i.t * 6.5) * 0.5, 0);
   }
@@ -347,10 +385,13 @@ export function heroPose(p: Pose, rest: Rest, i: HeroPoseInput): void {
     p.d[B.root * 9 + 6] *= 1 + q * 0.6;
     p.d[B.root * 9 + 8] *= 1 + q * 0.6;
     p.scale(B.mouth, 1.2, 1 + 5 * Math.exp(-b * 3), 1);
-    p.scale(B.eyes, 1.15, 1.35, 1);
+    p.scale(B.eyes, 1, 1.2, 1);
+    // gli occhiali saltano via dal naso e ricadono
+    p.rot(B.lenti, -0.3 * Math.exp(-b * 5), 0, w * 0.35).move(B.lenti, 0, 0.07 * Math.exp(-b * 5) * Math.abs(cos(b * 14)), 0.02 * Math.exp(-b * 5));
   } else if (n >= 3) {
     p.scale(B.mouth, 0.9, 1.6 + 0.5 * sin(i.t * 7), 1);
   }
+  if (n <= 2) teli(p, n <= 1 ? VESTE : CAMICIA, n <= 1 ? (1 - i.brake) * (i.bump >= 0 ? 1 - 0.6 * Math.exp(-i.bump * 4.5) : 1) : 0);
   ground(p, rest, g.hop * sin(i.ph) ** 2 * (1 - i.brake));
 }
 
@@ -370,10 +411,13 @@ export function frozenPose(p: Pose, rest: Rest, t: number): void {
   // abbassa lo sguardo, poi lo rialza verso di noi
   const down = ease((t - 0.55) / 0.35) * (1 - ease((t - 1.35) / 0.3));
   p.rot(B.head, down * 0.55, j * 2, 0);
-  p.scale(B.eyes, 1.3, 1.45, 1);
   p.move(B.eyes, sin(t * 3.1) * 0.012 * (t > 1.7 ? 1 : 0), -down * 0.015, 0);
   p.scale(B.mouth, 0.55 + 0.3 * down, 1.2 + 2.2 * k, 1);
   p.move(B.brows, 0, 0.05 * k, 0);
+  // gli occhiali gli cascano sulla punta del naso: si devono vedere gli occhi sbarrati
+  const giu = ease((t - 0.06) / 0.22);
+  p.scale(B.eyes, 1 + 0.3 * giu, 1 + 0.45 * giu, 1);
+  p.move(B.lenti, 0, -0.098 * giu + 0.05 * sin(PI * giu), 0.05 * giu).rot(B.lenti, 0.3 * giu, 0, 0.13 * giu + j);
   p.scale(B.root, 1, 1 + wobble(t, 28, 7) * 0.12, 1);
   ground(p, rest);
 }
@@ -474,6 +518,7 @@ export function eatPose(p: Pose, rest: Rest, t: number, lost: number): void {
   p.scale(B.mouth, 1.2, 1.4 + bite * 4 + (1 - bite) * max(0, sin(t * 13)) * 1.3, 1);
   if (bite < 0.2 && t > 1.5) p.scale(B.eyes, 1, 0.2, 1);
   const j = max(0, sin(t * 6)) * 0.05;
+  if (lost <= 2) teli(p, lost <= 1 ? VESTE : CAMICIA);
   if (lost >= 5) p.rot(B.legL, 0, 0, -0.12).rot(B.legR, 0, 0, 0.12);
   ground(p, rest, j);
 }
@@ -559,5 +604,6 @@ export function waitPose(p: Pose, rest: Rest, t: number): void {
     tmp.copy(p).rot(B.armL, 0.12, 0, 0.55).rot(B.foreL, -1.45, -0.95, 0).rot(B.armR, 0.12, 0, -0.55).rot(B.foreR, -1.45, 0.95, 0);
     p.blendBones(tmp, h, [B.armL, B.foreL, B.armR, B.foreR]);
   }
+  teli(p, VESTE);
   ground(p, rest);
 }

@@ -15,6 +15,11 @@ void main(){
   gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0);
 }`;
 
+/**
+ * Segni sottili: un filo di bordo, un velo di colore e le freccette che scorrono. Un'ombra scura di pochi
+ * centimetri attorno a ogni linea li stacca dalla pietra anche in pieno sole, e i colori saltano la resa
+ * fotografica del resto della scena, che al sole li sbiadiva.
+ */
 const FRAG = /* glsl */ `
 uniform float time;
 varying vec2 vUv; varying vec4 vS; varying float vKind; varying vec2 vDim;
@@ -22,38 +27,40 @@ float box(vec2 p, vec2 b, float r){ vec2 q = abs(p) - b + r; return length(max(q
 void main(){
   vec2 m = (vUv - 0.5) * vDim;      // metri
   float k = vS.z;                    // 0 appena comparso, 1 sta per succedere
-  vec3 hot = mix(vec3(1.0, 0.86, 0.12), vec3(1.0, 0.16, 0.08), smoothstep(0.35, 1.0, k));
-  float a = 0.0; vec3 c = hot;
-  float pulse = 0.75 + 0.25 * sin(time * mix(9.0, 24.0, k));
-  if (vKind < 0.5) {                 // arrivo: impronta piena con bordo
-    float d = box(m, vDim * 0.5 - 0.05, 0.16);
-    float edge = smoothstep(0.035, 0.0, abs(d + 0.045) - 0.03);
-    float fill = smoothstep(0.02, -0.02, d) * (0.42 + 0.3 * k);
+  vec3 hot = mix(vec3(1.0, 0.76, 0.0), vec3(1.0, 0.1, 0.05), smoothstep(0.35, 1.0, k));
+  float a = 0.0, linea = 0.0, ombra = 0.0;
+  float pulse = 0.82 + 0.18 * sin(time * mix(9.0, 24.0, k));
+  if (vKind < 0.5) {                 // arrivo: impronta con un filo di bordo
+    float d = box(m, vDim * 0.5 - 0.09, 0.16);
+    linea = smoothstep(0.02, 0.0, abs(d + 0.03) - 0.022);
+    ombra = smoothstep(0.075, 0.015, abs(d + 0.03) - 0.015);
     float st = smoothstep(0.42, 0.5, abs(fract((m.x + m.y) * 2.2 - time * 1.4) - 0.5) * 1.0);
-    a = max(edge, fill * (0.8 + 0.35 * st)) * pulse; c = mix(hot, vec3(1.0), edge * 0.35);
+    a = smoothstep(0.02, -0.02, d) * (0.4 + 0.25 * k) * (0.8 + 0.35 * st);
   } else if (vKind < 1.5) {          // frecce che scorrono verso l'arrivo
     float x = vUv.x * vDim.x;
-    float y = abs(m.y) / (vDim.y * 0.5);
+    float y = abs(m.y) / (vDim.y * 0.5 - 0.05);
     float f = fract((x + (1.0 - y) * -0.22) * 2.1 - time * 3.2);
-    float ch = smoothstep(0.0, 0.08, f) * smoothstep(0.55, 0.45, f) * step(y, 0.92);
-    a = ch * smoothstep(0.0, 0.12, vUv.x) * 0.95 * pulse; c = mix(hot, vec3(1.0), 0.25);
+    float capo = smoothstep(0.0, 0.12, vUv.x) * step(y, 1.08);
+    linea = smoothstep(0.0, 0.05, f - 0.06) * smoothstep(0.05, 0.0, f - 0.42) * smoothstep(1.0, 0.94, y) * capo;
+    ombra = smoothstep(0.0, 0.07, f) * smoothstep(0.08, 0.0, f - 0.48) * smoothstep(1.08, 1.0, y) * capo;
   } else if (vKind < 2.5) {          // si pianta lì: cerchio
-    float r = length(m) / (vDim.x * 0.5);
-    float ring = smoothstep(0.1, 0.0, abs(r - 0.86) - 0.06);
-    float grow = smoothstep(0.06, 0.0, abs(r - (1.0 - k) * 0.8) - 0.03) * 0.8;
-    float fill = smoothstep(0.9, 0.84, r) * (0.3 + 0.35 * k);
-    a = max(max(ring, grow), fill) * pulse; c = mix(hot, vec3(1.0), ring * 0.3);
+    float R = vDim.x * 0.5, r = length(m);
+    float bordo = abs(r - (R - 0.1)), giro = abs(r - (1.0 - k) * (R - 0.16));
+    linea = max(smoothstep(0.02, 0.0, bordo - 0.024), smoothstep(0.02, 0.0, giro - 0.014) * 0.9);
+    ombra = smoothstep(0.075, 0.015, bordo - 0.017);
+    a = smoothstep(R - 0.08, R - 0.12, r) * (0.3 + 0.32 * k);
   } else {                           // spazzata del bastone: ventaglio
     vec2 q = vec2(vUv.x * vDim.x, m.y);
-    float r = length(q) / vDim.x; float an = atan(q.y, q.x);
-    float in1 = smoothstep(1.0, 0.96, r) * step(0.12, r);
-    float rim = smoothstep(0.07, 0.0, abs(r - 0.95) - 0.03);
+    float R = vDim.x - 0.09, r = length(q), an = atan(q.y, q.x);
+    linea = smoothstep(0.02, 0.0, abs(r - R) - 0.022);
+    ombra = smoothstep(0.075, 0.015, abs(r - R) - 0.015);
     float sweep = smoothstep(0.0, 0.25, fract((an + 1.57) / 3.1416 * 1.0 - time * 1.3));
-    a = in1 * max(rim, 0.4 + 0.3 * k + 0.2 * (1.0 - sweep)) * pulse; c = mix(hot, vec3(1.0), rim * 0.3);
+    a = smoothstep(R, R - 0.03, r) * step(0.12, r) * (0.34 + 0.26 * k + 0.2 * (1.0 - sweep));
   }
-  gl_FragColor = vec4(c * 1.35, clamp(a * vS.w, 0.0, 0.95));
-  #include <tonemapping_fragment>
-  #include <colorspace_fragment>
+  // sotto l'ombra scura, poi il velo di colore, sopra la linea piena
+  vec3 c = mix(vec3(0.1, 0.03, 0.05), hot, max(linea, a > 0.01 ? 1.0 - ombra * 0.85 : 0.0));
+  float forza = max(max(linea, ombra * 0.62), a) * mix(pulse, 1.0, ombra * 0.5);
+  gl_FragColor = vec4(mix(c, vec3(1.0), linea * 0.14), clamp(forza * vS.w, 0.0, 0.97));
 }`;
 
 export type MarkKind = 0 | 1 | 2 | 3;

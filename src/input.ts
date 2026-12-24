@@ -2,9 +2,14 @@
 import { LANE_HALF } from './game/levels';
 import { emptyInput, type Input } from './game/sim';
 
+/** Col dito basta metà corsa: per attraversare la strada bastano un paio di centimetri di pollice. */
+const DITO = 1.45;
+
 interface Ptr {
   id: number;
   x: number;
+  /** quanto rende un pixel di trascinamento rispetto al mouse */
+  resa: number;
   /** posizione laterale da cui è partito il trascinamento */
   base: number;
   startX: number;
@@ -65,7 +70,7 @@ export class Controls {
     }
     const drag = ![...this.ptrs.values()].some((p) => p.drag);
     this.ptrs.set(e.pointerId, {
-      id: e.pointerId, x: e.clientX, base: this.heroX, startX: e.clientX,
+      id: e.pointerId, x: e.clientX, resa: e.pointerType === 'mouse' ? 1 : DITO, base: this.heroX, startX: e.clientX,
       drag, hist: [{ t: e.timeStamp, x: e.clientX, y: e.clientY }], frenato: false,
     });
   }
@@ -85,9 +90,9 @@ export class Controls {
     const dx = p.x - a.x;
     const dy = e.clientY - a.y;
     const vy = dy / dt;
-    // strisciata decisa verso il basso
+    // strisciata decisa verso il basso: di traverso non conta, se no si frena schivando
     if (p.frenato) p.frenato = vy > 0.16;
-    else if (dy > 30 && vy > 0.42 && dy > Math.abs(dx) * 1.35) this.brake = p.frenato = true;
+    else if (dy > 38 && vy > 0.5 && dy > Math.abs(dx) * 1.8) this.brake = p.frenato = true;
   }
 
   private up(e: PointerEvent): void {
@@ -108,7 +113,7 @@ export class Controls {
       for (const p of this.ptrs.values()) {
         if (!p.drag) continue;
         const lim = LANE_HALF - 0.3;
-        let want = p.base + (p.x - p.startX) * this.scale;
+        let want = p.base + (p.x - p.startX) * this.scale * p.resa;
         // oltre il muro il dito scivola a vuoto: appena torna indietro il personaggio risponde
         if (want > lim) { p.base -= want - lim; want = lim; }
         if (want < -lim) { p.base -= want + lim; want = -lim; }

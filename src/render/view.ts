@@ -87,7 +87,9 @@ const e3 = new THREE.Euler();
 const one = new THREE.Vector3(1, 1, 1);
 const big = new THREE.Vector3(1.15, 1.15, 1.15);
 /** distanza fra le mollette e il centro del vestito steso */
-const APPESO: Record<Garment, number> = { sciarpa: 0.17, giacca: 0.2, camicia: 0.2, scarpe: 0.09, pantaloni: 0.22, mutande: 0.1 };
+const APPESO: Record<Garment, number> = { alloro: 0.03, veste: 0.27, camicia: 0.2, scarpe: 0.05, calzamaglia: 0.26, mutande: 0.1 };
+/** da che altezza parte ogni vestito quando vola via */
+const PARTE: Record<Garment, number> = { alloro: 1.6, veste: 0.95, camicia: 0.95, scarpe: 0.15, calzamaglia: 0.5, mutande: 0.65 };
 
 export class GameView {
   readonly scene = new THREE.Scene();
@@ -119,6 +121,8 @@ export class GameView {
   readonly hero = new THREE.Vector3();
   heroYaw = 0;
   readonly headTop = new THREE.Vector3();
+  /** quanto si allunga il preavviso dei segni a terra (più di 1 solo sul telefono) */
+  preavviso = 1;
   mode: SceneMode = 'run';
   modeT = 0;
   shadows = true;
@@ -147,11 +151,11 @@ export class GameView {
     }
     this.rests = cast.tourists;
     this.heroRest = cast.hero.rest;
-    this.heroBody = new CharMesh(cast.hero.body, this.mats, 1);
+    this.heroBody = new CharMesh(cast.hero.body, this.mats, 1, cast.heroOmbra.body);
     this.heroPeli = new CharMesh(cast.hero.peli, this.mats, 1);
     s.add(this.heroBody.group, this.heroPeli.group);
     for (const g of GARMENTS) {
-      const m = new CharMesh(cast.hero.parts[g], this.mats, 1);
+      const m = new CharMesh(cast.hero.parts[g], this.mats, 1, cast.heroOmbra.parts[g]);
       this.heroParts[g] = m;
       s.add(m.group);
       const f = new CharMesh(cast.flying[g], this.mats, 2);
@@ -222,7 +226,7 @@ export class GameView {
     c.mode = 'fly';
     c.t = 0;
     c.owner = q.def.id;
-    c.from.set(this.hero.x, g === 'scarpe' ? 0.2 : g === 'pantaloni' || g === 'mutande' ? 0.65 : 1.05, this.hero.z);
+    c.from.set(this.hero.x, PARTE[g], this.hero.z);
     c.spin.set(Math.random() * 6 + 5, Math.random() * 8 - 4, Math.random() * 6 - 3);
     this.fx.burst(FX.star, this.hero.x, 1.15, this.hero.z, 12, 3.4, [0xffd23f, 0xff8c42, 0xffffff, 0xff5964], { life: 0.55, s: 0.17, g: 5 });
     this.fx.burst(FX.puff, this.hero.x, 0.8, this.hero.z, 6, 1.6, [0xffffff], { life: 0.5, s: 0.25, ds: 0.6 });
@@ -378,6 +382,7 @@ export class GameView {
     if (this.mode !== 'won') this.drawLaundry(sim, s, time, dt);
     this.drawComparse(run, s, f, dt, time);
     if (f.world === 'lungarno') this.drawOste(time);
+    this.city.folla(this.hero.x, this.mode === 'lost' ? clamp((this.modeT - 0.5) / 0.55, 0, 1) : 0);
 
     for (const k of KINDS) this.kinds[k].end(this.shadows);
     this.heroBody.end(this.shadows);
@@ -399,7 +404,7 @@ export class GameView {
       const dx = c.x - this.hero.x, dz = c.z - this.hero.z;
       const d = Math.hypot(dx, dz);
       let a = this.fermi.get(i);
-      if (c.luogo !== f.world || d > 78 || c.peso > this.vita || s > c.fino || (!run && d < 5.4)) {
+      if (c.luogo !== f.world || d > 78 || c.peso > this.vita || s > c.fino || s < c.da || (!run && d < 5.4)) {
         if (a) {
           this.release(a.row);
           this.fermi.delete(i);
@@ -603,31 +608,31 @@ export class GameView {
     if (d.moves.length === 0 && d.stopWarn === undefined && !d.sweep) return;
     const at = (s: number, x: number): { x: number; z: number } => toWorld(frameAt(s, this.tmpF), x);
     // l'asse x locale dei segni = destra di chi corre
-    const yaw = f.yaw;
+    const yaw = f.yaw, P = this.preavviso;
     for (const m of d.moves) {
-      if (m.warn <= 0 || tau > m.from + m.warn || tau < m.to - 0.12) continue;
-      const k = clamp(1 - (tau - m.to) / (m.from + m.warn - m.to), 0, 1);
-      const show = Math.min(1, (m.from + m.warn - tau) / 0.09) * clamp((tau - m.to + 0.12) / 0.12, 0, 1);
+      if (m.warn <= 0 || tau > m.from + m.warn * P || tau < m.to - 0.12) continue;
+      const k = clamp(1 - (tau - m.to) / (m.from + m.warn * P - m.to), 0, 1);
+      const show = Math.min(1, (m.from + m.warn * P - tau) / 0.09) * clamp((tau - m.to + 0.12) / 0.12, 0, 1);
       const c = at(d.sc + d.w * m.to * 0.5, m.x1);
-      this.marks.add(0, c.x, c.z, yaw, d.hw * 2 + 0.2, 2.5, k, show);
+      this.marks.add(0, c.x, c.z, yaw, d.hw * 2 + 0.24, 2.5, k, show);
       const dx = m.x1 - m.x0;
       const len = Math.abs(dx) - d.hw * 0.6;
       if (len > 0.3) {
         const mid = at(d.sc + d.w * m.to * 0.5, m.x1 - Math.sign(dx) * (Math.abs(dx) / 2 + d.hw * 0.3));
-        this.marks.add(1, mid.x, mid.z, yaw + (dx < 0 ? Math.PI : 0), len, 0.72, k, show);
+        this.marks.add(1, mid.x, mid.z, yaw + (dx < 0 ? Math.PI : 0), len, 0.86, k, show);
       }
     }
-    if (d.stop !== undefined && d.stopWarn && tau < d.stop + d.stopWarn && tau > -0.1) {
-      const k = clamp(1 - (tau - d.stop) / d.stopWarn, 0, 1);
+    if (d.stop !== undefined && d.stopWarn && tau < d.stop + d.stopWarn * P && tau > -0.1) {
+      const k = clamp(1 - (tau - d.stop) / (d.stopWarn * P), 0, 1);
       const c = at(d.sc, touristX(d, d.stop));
-      this.marks.add(2, c.x, c.z, yaw, d.hw * 2 + 0.55, d.hw * 2 + 0.55, k, Math.min(1, (d.stop + d.stopWarn - tau) / 0.09));
+      this.marks.add(2, c.x, c.z, yaw, d.hw * 2 + 0.6, d.hw * 2 + 0.6, k, Math.min(1, (d.stop + d.stopWarn * P - tau) / 0.09));
     }
     const sw = d.sweep;
-    if (sw && sw.warn > 0 && tau < sw.from + sw.warn && tau > -0.1) {
-      const k = clamp(1 - (tau - sw.to) / (sw.from + sw.warn - sw.to), 0, 1);
+    if (sw && sw.warn > 0 && tau < sw.from + sw.warn * P && tau > -0.1) {
+      const k = clamp(1 - (tau - sw.to) / (sw.from + sw.warn * P - sw.to), 0, 1);
       const L = sw.len + 0.12;
       const c = at(d.sc, d.x + (sw.side * L) / 2);
-      this.marks.add(3, c.x, c.z, yaw + (sw.side < 0 ? Math.PI : 0), L, L * 2, k, Math.min(1, (sw.from + sw.warn - tau) / 0.09));
+      this.marks.add(3, c.x, c.z, yaw + (sw.side < 0 ? Math.PI : 0), L, L * 2, k, Math.min(1, (sw.from + sw.warn * P - tau) / 0.09));
     }
   }
   private tmpF: Frame = { world: 'servi', x: 0, z: 0, yaw: 0 };
@@ -676,7 +681,9 @@ export class GameView {
     const blink = this.mode === 'run' && sim.protect > 0 && sim.protect < PLAYER.protect - 0.12 ? 0.16 + 0.16 * Math.sin(time * 38) : 0;
     this.heroBody.push(HERO, sun, blink);
     const ha = (g: Garment): boolean => this.cloths.some((c) => c.g === g && c.mode === 'worn');
-    for (const c of this.cloths) if (c.mode === 'worn' && !(c.g === 'mutande' && ha('pantaloni'))) this.heroParts[c.g].push(HERO, sun, blink);
+    // quello che sta sotto a un altro vestito non si disegna
+    const coperto = (g: Garment): boolean => (g === 'mutande' && ha('calzamaglia')) || (g === 'camicia' && ha('veste'));
+    for (const c of this.cloths) if (c.mode === 'worn' && !coperto(c.g)) this.heroParts[c.g].push(HERO, sun, blink);
     if (!ha('camicia')) this.heroPeli.push(HERO, sun, blink);
 
     if (this.mode === 'lost') {
@@ -766,6 +773,8 @@ export class GameView {
     for (const l of sim.laundry) {
       const ds = l.def.s - s;
       if (ds < -6 || ds > 60 || l.def.s < sim.startS) continue;
+      // nella scena di sconfitta la corda passerebbe davanti alla camera
+      if (this.mode === 'lost' && Math.abs(ds) < 10) continue;
       const f = frameAt(l.def.s, this.tmpF);
       if (f.world !== this.frame.world || (l.def.s > 460 && s < 458.5)) continue;
       const w = toWorld(f, l.def.x);

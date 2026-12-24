@@ -22,6 +22,8 @@ export interface Comparsa {
   peso: number;
   /** oltre questo punto del percorso non c'è più (chi sta al parapetto intralcerebbe il ritorno) */
   fino: number;
+  /** prima di questo punto non c'è ancora (all'andata lì ci si corre in mezzo) */
+  da: number;
 }
 
 const ALT = 0.12;
@@ -30,8 +32,8 @@ const PI = Math.PI;
 export function creaComparse(): Comparsa[] {
   const r = new Rng(20261224);
   const out: Comparsa[] = [];
-  const metti = (luogo: WorldId, x: number, z: number, y: number, yaw: number, kind: Kind, posa: PosaComparsa, fino = 1e9): void => {
-    out.push({ luogo, x, y, z, yaw, kind, posa, seed: Math.floor(r.next() * 1e9), peso: r.next(), fino });
+  const metti = (luogo: WorldId, x: number, z: number, y: number, yaw: number, kind: Kind, posa: PosaComparsa, fino = 1e9, da = 0): void => {
+    out.push({ luogo, x, y, z, yaw, kind, posa, seed: Math.floor(r.next() * 1e9), peso: r.next(), fino, da });
   };
   const gente: Kind[] = ['gelato', 'telefono', 'calzini', 'buste', 'innamorata', 'innamorato', 'zaino', 'cappellone'];
 
@@ -70,6 +72,11 @@ export function creaComparse(): Comparsa[] {
   for (let x = 37; x < 146; x += r.range(9, 17)) {
     metti('lungarno', x, 12.08, 0, r.range(-0.2, 0.2), r.pick(gente), 'affacciato', 452);
     if (r.chance(0.45)) metti('lungarno', x + 0.8, 12.08, 0, r.range(-0.4, 0.1), r.pick(gente), 'affacciato', 452);
+  }
+  // al ritorno, dietro alle transenne: la coda per gli Uffizi, che non si muove mai
+  for (let x = 44; x < 104; x += r.chance(0.12) ? r.range(3, 6) : r.range(0.8, 1.25)) {
+    const c = r.next();
+    metti('lungarno', x, 6.25 + r.range(-0.22, 0.12), 0, PI / 2 + r.range(-0.35, 0.35), r.pick(gente), c < 0.6 ? 'aspetta' : c < 0.8 ? 'chiacchiera' : 'foto', 1e9, 458);
   }
   // il pittore accanto ai quadri e la signora della bancarella
   metti('lungarno', 14.1, 1.75, 0, 0.15, 'cappellone', 'aspetta');

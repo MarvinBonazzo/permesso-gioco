@@ -1,4 +1,7 @@
-/** I giocatori finti: gli stessi numeri chiesti nel progetto, su semi mai usati per la messa a punto. */
+/**
+ * I giocatori finti, su semi mai usati per la messa a punto. All'inizio il bravo doveva vincere una volta su
+ * dieci: a giocarlo davvero era troppo facile, quindi adesso il bersaglio è due o tre volte su cento.
+ */
 import { availableParallelism } from 'node:os';
 import { mkdtempSync, rmSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -19,7 +22,7 @@ beforeAll(async () => {
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
 /** Divide n partite fra i thread, lasciando liberi un paio di core sui PC che ne hanno tanti. */
-async function torneo(kind: BotKind, n: number): Promise<RunResult[]> {
+async function torneo(kind: BotKind, n: number, telefono = false): Promise<RunResult[]> {
   const core = availableParallelism();
   const k = Math.max(1, Math.min(9, core > 6 ? core - 3 : core)); // su GitHub i core sono pochi: si usano tutti
   const parts = Array.from({ length: k }, (_, i) => [Math.floor((n * i) / k), Math.floor((n * (i + 1)) / k)]);
@@ -27,7 +30,7 @@ async function torneo(kind: BotKind, n: number): Promise<RunResult[]> {
     parts.map(
       ([a, b]) =>
         new Promise<RunResult[]>((ok, ko) => {
-          const w = new Worker(file, { workerData: { kind, n: b - a, from: a } });
+          const w = new Worker(file, { workerData: { kind, n: b - a, from: a, telefono } });
           w.once('message', ok);
           w.once('error', ko);
         }),
@@ -37,14 +40,14 @@ async function torneo(kind: BotKind, n: number): Promise<RunResult[]> {
 }
 
 describe('giocatori finti', () => {
-  it('il perfetto finisce senza urti su 200 semi diversi, in circa due minuti', async () => {
+  it('il perfetto finisce senza urti su 200 semi diversi, in meno di due minuti', async () => {
     const r = await torneo('perfetto', 200);
     expect(r.length).toBe(200);
     expect(r.filter((x) => !x.won)).toEqual([]);
     expect(r.reduce((a, x) => a + x.hits, 0)).toBe(0);
     const t = r.reduce((a, x) => a + x.time, 0) / r.length;
-    expect(t).toBeGreaterThan(100);
-    expect(t).toBeLessThan(135);
+    expect(t).toBeGreaterThan(90);
+    expect(t).toBeLessThan(120);
   }, 240000);
 
   it('il medio (280 ms) arriva di solito al livello 3 o 4', async () => {
@@ -58,11 +61,19 @@ describe('giocatori finti', () => {
     expect(w / r.length).toBeLessThan(0.03);
   }, 240000);
 
-  it('il bravo vince circa una volta su dieci', async () => {
+  it('il bravo vince di rado: è più dura della prima versione (dieci su cento)', async () => {
     const r = await torneo('bravo', 400);
     const w = r.filter((x) => x.won).length / r.length;
     process.stdout.write(`bravo: vittorie ${(w * 100).toFixed(1)}% su ${r.length}\n`);
-    expect(w).toBeGreaterThan(0.06);
-    expect(w).toBeLessThan(0.15);
+    expect(w).toBeGreaterThan(0.008);
+    expect(w).toBeLessThan(0.07);
+  }, 240000);
+
+  it('sul telefono lo stesso giocatore se la cava meglio, ma non è una passeggiata', async () => {
+    const r = await torneo('bravo', 200, true);
+    const w = r.filter((x) => x.won).length / r.length;
+    process.stdout.write(`bravo sul telefono: vittorie ${(w * 100).toFixed(1)}% su ${r.length}\n`);
+    expect(w).toBeGreaterThan(0.1);
+    expect(w).toBeLessThan(0.38);
   }, 240000);
 });

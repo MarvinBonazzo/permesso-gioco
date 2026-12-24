@@ -27,7 +27,7 @@ test('il mosaico copre sempre', async ({ page }, info) => {
     const fuori: string[] = [], macchie: string[] = [];
     let fotogrammi = 0, angoli = 0, pixel = 0, margine = 1;
     const V = g.v.constructor, W = innerWidth, H = innerHeight;
-    const colori = [[0.93, 0.72, 0.56], [0.80, 0.53, 0.39], [0.98, 0.82, 0.68], [0.66, 0.41, 0.31]];
+    const colori = [[0.73, 0.46, 0.32], [0.59, 0.35, 0.24], [0.84, 0.58, 0.44], [0.44, 0.25, 0.17]];
 
     const controlla = (cam: any, chi: string): { x0: number; x1: number; y0: number; y1: number } => {
       cam.updateMatrixWorld(true);

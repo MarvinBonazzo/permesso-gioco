@@ -1,7 +1,7 @@
 /**
  * Fotografa il gioco in punti precisi, senza aspettare il tempo reale.
  *   node scripts/foto.mjs <cartella> <scena,scena,...> [pc,tel,telo] [query]
- * Scene: c<x>_<y>_<z>_<mira x>_<y>_<z>_<campo> (camera libera sul Lungarno, `v` al posto di `c` per via dei Servi) | titolo | s<metri> | perso | vinto | vestiti<n> (corsa con n vestiti) | livello<n>
+ * Scene: c<x>_<y>_<z>_<mira x>_<y>_<z>_<campo> (camera libera sul Lungarno, `v` al posto di `c` per via dei Servi) | titolo | s<metri>[v<vestiti>][p = parla] | perso | vinto | vestiti<n> (corsa con n vestiti) | livello<n>
  */
 import { chromium, webkit } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
@@ -38,7 +38,7 @@ const jobs = views.split(',').map(async (vn) => {
       const { makeBot } = g;
       const seed = 77;
       const run = (until, dt = 1 / 60) => { let n = 0; while (!until() && n++ < 60 * 400) g.tick(dt, false); };
-      const worn = /v(\d)$/.exec(sc)?.[1];
+      const worn = /v(\d)p?$/.exec(sc)?.[1];
       if (sc === 'titolo') { g.home(); for (let i = 0; i < 150; i++) g.tick(1 / 60, false); }
       else if (/^[cv]-?\d/.test(sc)) {
         const [x, y, z, a, b, c, f] = sc.slice(1).split('_').map(Number);
@@ -72,6 +72,8 @@ const jobs = views.split(',').map(async (vn) => {
       if (sc.startsWith('pausa')) { run(() => g.sim.s >= 20); g.pause(); }
       if (sc.startsWith('carta')) run(() => g.sim.s >= +sc.slice(5));
       if (!/^(perso|vinto|titolo|carta)/.test(sc)) g.ui.hideCards();
+      // una `p` in fondo: fa parlare il protagonista
+      if (/^s.*p$/.test(sc)) { g.ui.say(worn === '6' || !worn ? 'Lasciate ogni selfie, voi ch’entrate!' : ['', 'La calzamaglia! Icché vu guardate?', 'Le scarpe no! Le pietre scottano!', 'L’è pelo, un l’è un tappeto!', 'La veste! Settecent’anni che la porto!', 'Oh, son poeta, no insalata!'][+worn], 3); g.tick(0.02, false); }
       g.tick(1 / 60, true);
     }, sc);
     await page.waitForTimeout(sc.startsWith('perso') || sc.startsWith('vinto') ? 700 : 260);
