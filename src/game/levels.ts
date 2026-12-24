@@ -37,8 +37,15 @@ export const STRETTOIA = { dietro: 0.85, unico: 1.4 } as const;
 /** Il muro: gomito a gomito, con una porta sempre aperta che però, spesso, si sposta all'ultimo. */
 export const MURO = { porta: [0.88, 1.04], finale: [0.86, 0.96], scorre: 0.85, ultimi: 34 } as const;
 
-/** Punti: ogni metro, ogni sfiorata (in serie vale di più, fino a cinque volte), l'arrivo e i vestiti rimasti. Arrivare conta più di tutto. */
-export const PUNTI = { metro: 20, pelo: 100, serie: 5, arrivo: 10000, vestito: 2000 } as const;
+/**
+ * Punti: ogni metro, ogni sfiorata (in serie vale di più, fino a cinque volte), l'arrivo e i vestiti rimasti. Arrivare conta più di tutto.
+ * Poi i premi: passare in mezzo a due, dribblare un calciante, i fiorini d'oro (e il tris), i panni presi quando si è già vestiti,
+ * un livello senza urti, un percorso intero senza urti.
+ */
+export const PUNTI = {
+  metro: 20, pelo: 100, serie: 5, arrivo: 10000, vestito: 2000,
+  infilata: 150, calciante: 300, fiorino: 100, tris: 200, panni: 250, pieno: 2000, pulito: 1000, intatto: 5000,
+} as const;
 export const puntiPelo = (serie: number): number => PUNTI.pelo * Math.min(PUNTI.serie, serie);
 
 /** I vestiti del protagonista, nell'ordine in cui li perde. */

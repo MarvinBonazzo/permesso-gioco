@@ -59,12 +59,14 @@ export function controllaNome(s: string): Esito {
 const intero = (v: unknown, max: number): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= max;
 /** Un punteggio che nel gioco può esistere davvero? (chi se ne intende può sempre inventarne uno credibile) */
 export function credibile(v: Impresa, percorso: PercorsoId): boolean {
-  const lungo = PERCORSI.find((p) => p.id === percorso)!.lungo;
+  const p = PERCORSI.find((q) => q.id === percorso)!, lungo = p.lungo;
   if (!intero(v.punti, 1e6) || !intero(v.metri, lungo) || !intero(v.vestiti, 6) || typeof v.tempo !== 'number') return false;
   const arrivato = v.vestiti > 0; // all'ultimo vestito si è perso: chi arriva ne ha sempre almeno uno
   if (v.punti < 1 || (arrivato && v.metri !== lungo) || !(v.tempo >= v.metri / 11 && v.tempo < 600)) return false;
-  // al massimo una sfiorata ogni quattro metri
-  return v.punti <= Math.ceil(v.metri / 4) * puntiPelo(PUNTI.serie) + v.metri * PUNTI.metro + (arrivato ? PUNTI.arrivo + v.vestiti * PUNTI.vestito : 0);
+  // al massimo una sfiorata e un'infilata ogni quattro metri, un calciante ogni dodici, tre fiorini ogni venticinque
+  const strada = Math.ceil(v.metri / 4) * (puntiPelo(PUNTI.serie) + PUNTI.infilata) + v.metri * PUNTI.metro + Math.ceil(v.metri / 12) * PUNTI.calciante + Math.ceil(v.metri / 25) * (3 * PUNTI.fiorino + PUNTI.tris);
+  const livelli = p.livelli.filter((l) => l.from < v.metri).length * (PUNTI.pieno + PUNTI.pulito);
+  return v.punti <= strada + livelli + (arrivato ? PUNTI.arrivo + PUNTI.intatto + v.vestiti * PUNTI.vestito : 0);
 }
 
 /** Dal testo di un messaggio firmato a una voce della classifica; null se qualcosa non torna. */

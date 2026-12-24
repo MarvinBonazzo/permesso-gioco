@@ -185,7 +185,7 @@ export class Ui {
     this.root.classList.toggle('prova', si);
     if (!si) return;
     const l = TESTI.livelli[0];
-    this.card.innerHTML = `<div class="grido">${l.titolo}</div><p>${l.cosa}</p>`;
+    this.card.innerHTML = `<div class="grido">${l.titolo}</div>`;
     this.plate.textContent = l.luogo;
     this.bubble.querySelector('p')!.textContent = TESTI.corsa[0];
   }
@@ -244,14 +244,13 @@ export class Ui {
     });
   }
 
-  levelCard(id: number, place: boolean): void {
+  /** si arriva in un posto nuovo: la targa della strada e una scritta grande */
+  levelCard(id: number): void {
     const l = TESTI.livelli[id - 1];
-    this.card.innerHTML = `<div class="grido">${l.titolo}</div><p>${l.cosa}</p>`;
+    this.card.innerHTML = `<div class="grido">${l.titolo}</div>`;
     retrigger(this.card);
-    if (place) {
-      this.plate.textContent = l.luogo;
-      retrigger(this.plate);
-    }
+    this.plate.textContent = l.luogo;
+    retrigger(this.plate);
   }
   hideCards(): void {
     this.card.classList.remove('on');
@@ -262,10 +261,17 @@ export class Ui {
   }
 
   /** scritta che vola via da un punto dello schermo */
-  pop(text: string, x: number, y: number, extra = '', color = ''): void {
+  pop(text: string, x: number, y: number, extra = '', color = '', aggiorna = false): void {
+    const html = text + (extra ? `<em>${extra}</em>` : ''), gia = this.root.querySelector<HTMLElement>('.volante');
+    if (aggiorna && gia) {
+      // la scritta di un attimo fa: si aggiorna senza farla ripartire
+      gia.innerHTML = html;
+      gia.style.color = color;
+      return;
+    }
     // una scritta alla volta: quando i turisti sono tanti si coprirebbero fra loro
     for (const v of this.root.querySelectorAll('.volante')) v.remove();
-    const e = el('div', 'grido volante', text + (extra ? `<em>${extra}</em>` : ''), this.root);
+    const e = el('div', 'grido volante', html, this.root);
     const w = innerWidth;
     e.style.setProperty('--x', `${Math.max(w * 0.24, Math.min(w * 0.76, x))}px`);
     e.style.setProperty('--y', `${y}px`);

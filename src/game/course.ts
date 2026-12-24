@@ -113,11 +113,15 @@ export interface LaundryDef {
   x: number;
 }
 
+/** Un fiorino d'oro per terra: sta un po' fuori mano, ma chi lo vuole ci arriva e fa in tempo a tornare. */
+export interface FiorinoDef { s: number; x: number; gruppo: number }
+
 export interface Course {
   percorso: PercorsoId;
   seed: number;
   waves: WaveDef[];
   laundry: LaundryDef[];
+  fiorini: FiorinoDef[];
   /** traiettoria sicura campionata ogni PATH_DT secondi di corsa nominale */
   safe: Float32Array;
   safeS: Float32Array;
@@ -946,7 +950,46 @@ export function generateCourse(seed: number): Course {
     i = best;
     safe[k] = cellX(i);
   }
-  return { seed, percorso: PERCORSO.id, waves, laundry, safe, safeS: NOMINAL_S, retries };
+  return { seed, percorso: PERCORSO.id, waves, laundry, fiorini: semina(seed, sets, safe, laundry), safe, safeS: NOMINAL_S, retries };
+}
+
+/** Tre fiorini in fila dove la strada è libera, a un passo o due dalla via più comoda. Un caso a parte: le file di turisti restano quelle. */
+function semina(seed: number, sets: Uint8Array[], safe: Float32Array, laundry: LaundryDef[]): FiorinoDef[] {
+  const rng = new Rng((seed ^ 0x5f10a1) >>> 0), out: FiorinoDef[] = [], PASSI = 4;
+  let gruppo = 0;
+  for (const lv of LEVELS) {
+    const da = lv.from + Math.min(lv.free, 12), a = (lv.chiuso ?? lv.to - lv.tail) - 5, quanti = Math.max(2, Math.round((a - da) / 34));
+    for (let g = 0; g < quanti; g++) {
+      for (let prova = 0; prova < 14; prova++) {
+        const s = lerp(da, a, (g + rng.range(0.15, 0.85)) / quanti), k = Math.round(nominalTimeAt(s) / PATH_DT);
+        if (k + PASSI * 2 + 15 >= safe.length || laundry.some((l) => Math.abs(l.s - s) < 7)) continue;
+        const x = safe[k] + rng.sign() * rng.range(0.6, 1.55), j = Math.round((x + LANE_HALF) / CELL);
+        if (Math.abs(x) > LANE_HALF - 0.42 || Math.abs(x - safe[k + PASSI * 2 + 15]) > 1.5) continue;
+        if (![0, 1, 2].every((i) => sets[k + i * PASSI][j]) || !tornabile(sets, safe, k + PASSI * 2, j)) continue;
+        for (let i = 0; i < 3; i++) out.push({ s: NOMINAL_S[k + i * PASSI], x, gruppo });
+        gruppo++;
+        break;
+      }
+    }
+  }
+  return out;
+}
+
+/** Preso l'ultimo fiorino si fa in tempo a rimettersi sulla via buona? */
+function tornabile(sets: Uint8Array[], safe: Float32Array, k: number, j: number): boolean {
+  const passo = Math.max(1, Math.floor((PLAYER.latMax * 0.85 * PATH_DT) / CELL));
+  let a = j, b = j;
+  for (let n = 1; n <= 15; n++) {
+    const s = sets[k + n];
+    let na = -1, nb = -1;
+    for (let i = Math.max(0, a - passo); i <= Math.min(CELLS - 1, b + passo); i++) if (s[i]) { if (na < 0) na = i; nb = i; }
+    if (na < 0) return false;
+    a = na;
+    b = nb;
+    const q = Math.round((safe[k + n] + LANE_HALF) / CELL);
+    if (q >= a && q <= b) return true;
+  }
+  return false;
 }
 
 function edgeCost(set: Uint8Array, j: number): number {

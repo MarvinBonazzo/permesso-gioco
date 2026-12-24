@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { generateCourse, usaPercorso, type Course } from './game/course';
 import { COURSE_LEN, GARMENTS, LEVELS, livello, PERCORSI, PERCORSO, percorsoDi, PUNTI, puntiPelo, TELEFONO, type PercorsoId } from './game/levels';
-import { Sim, STEP, type SimEvent, type SimOptions } from './game/sim';
+import { Sim, STEP, type Premio, type SimEvent, type SimOptions } from './game/sim';
 import { makeBot, type Bot, type BotKind } from './game/bots';
 import { GameView } from './render/view';
 import { GameCamera } from './render/camera';
@@ -31,6 +31,9 @@ const CHIESTO = PERCORSI.find((p) => p.id === params.get('percorso'))?.id ?? (pa
 
 /** partite truccate dall'indirizzo (prove, allenamenti, aiuti): non valgono per la classifica */
 const TRUCCATA = ['bot', 'seed', 'level', 'speed', 'vestiti', 'fino'].some((k) => params.has(k));
+
+/** quando capitano insieme, la scritta del premio che pesa di più vince */
+const PESO: Record<Premio, number> = { fiorino: 1, infilata: 4, calciante: 5, tris: 6, pieno: 7, pulito: 8, intatto: 9 };
 
 export class App {
   readonly canvas = document.getElementById('gioco') as HTMLCanvasElement;
@@ -355,6 +358,7 @@ export class App {
     this.acc = 0;
     this.slow = 0;
     this.endT = 0;
+    this.annuncio.quando = -9;
     this.lostShown = this.laughed = this.wonShown = this.annusato = this.brindato = false;
     this.partita = null;
     this.nome = '';
@@ -424,7 +428,7 @@ export class App {
     switch (e.type) {
       case 'level': {
         const pl = TESTI.livelli[e.level.id - 1].luogo;
-        this.ui.levelCard(e.level.id, pl !== this.place);
+        if (pl !== this.place) this.ui.levelCard(e.level.id);
         this.place = pl;
         this.audio.level(e.level.id);
         if (e.level.id > this.primato.reached) {
@@ -452,11 +456,15 @@ export class App {
       }
       case 'near': {
         this.view.onNear(e.tourist);
-        this.v.copy(this.view.headTop).project(this.cam.cam);
         const names = TESTI.peloSerie;
-        const t = e.streak === 1 ? TESTI.pelo : names[Math.min(e.streak - 1, names.length - 1)];
-        this.ui.pop(t, (this.v.x * 0.5 + 0.5) * innerWidth + e.side * 40, (-this.v.y * 0.5 + 0.5) * innerHeight - 24, `+${puntiPelo(e.streak)}`, e.streak > 2 ? 'var(--ocra)' : '');
+        this.annuncia(names[Math.min(e.streak - 1, names.length - 1)], puntiPelo(e.streak), e.streak > 2 ? 3 : 2, e.side, e.streak > 2);
         this.audio.near(e.streak);
+        break;
+      }
+      case 'premio': {
+        this.view.onPremio(e.che, e.x, e.s);
+        this.annuncia(TESTI.premi[e.che], e.punti, PESO[e.che], e.lato, e.che !== 'infilata');
+        this.audio.premio(e.che);
         break;
       }
       case 'laundry': {
@@ -464,6 +472,7 @@ export class App {
         this.view.onLaundry(e.garment, p.x, p.y, p.z);
         this.ui.setWorn(sim.worn);
         this.audio.laundry();
+        if (e.garment) this.annuncia(TESTI.premi.panni, PUNTI.panni, 5, 0, true);
         this.lineAt = (Math.random() * 5) | 0;
         this.say(e.garment ? TESTI.panni : TESTI.panniPieni, 1.4);
         break;
@@ -472,6 +481,17 @@ export class App {
       case 'won': this.win(); break;
       default: break;
     }
+  }
+
+  private annuncio = { quando: -9, punti: 0, peso: 0, testo: '', oro: false };
+  /** I punti volano sopra la testa. Più cose nello stesso momento fanno una scritta sola: vince la più bella e i punti si sommano. */
+  private annuncia(testo: string, punti: number, peso: number, lato: number, oro: boolean): void {
+    const a = this.annuncio, insieme = this.time - a.quando < 0.42;
+    if (insieme) punti += a.punti;
+    if (insieme && a.peso > peso) ({ testo, peso, oro } = a);
+    this.annuncio = { quando: this.time, punti, peso, testo, oro };
+    this.v.copy(this.view.headTop).project(this.cam.cam);
+    this.ui.pop(testo, (this.v.x * 0.5 + 0.5) * innerWidth + lato * 40, (-this.v.y * 0.5 + 0.5) * innerHeight - 24, `+${punti}`, oro ? 'var(--ocra)' : '', insieme);
   }
 
   private lose(): void {

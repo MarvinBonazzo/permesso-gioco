@@ -66,20 +66,20 @@ export const TESTI = {
   caricamento: 'Si scalda i’ brodo…',
   attesa: 'Un attimo: c’è coda a i’ sottopasso…',
 
-  /** scritta grande all'inizio di ogni livello: titolo + cosa cambia */
+  /** la scritta grande compare quando si arriva in un posto nuovo; gli altri titoli servono all'allenamento */
   livelli: [
-    { luogo: 'Via de’ Servi', titolo: 'Occhio a’ turisti!', cosa: 'I’ segno in terra dice dove vanno' },
-    { luogo: 'Via de’ Servi', titolo: 'Si fermano di botto!', cosa: 'Guardan la Cupola. E i trolley…' },
-    { luogo: 'Via de’ Servi', titolo: 'Bastoni e fidanzati!', cosa: 'Spazzano di lato, si lasciano, si ripigliano' },
-    { luogo: 'Lungarno degli Uffizi', titolo: 'Comitive e calcianti!', cosa: 'I’ varco si move, e dietro c’è chi para' },
-    { luogo: 'Lungarno degli Uffizi', titolo: 'Basta segni!', cosa: 'Guarda gli occhi, le spalle e i piedi' },
-    { luogo: 'Verso Ponte Vecchio', titolo: 'Gl’è di là, grullo!', cosa: 'Tutto insieme: cerca la porta!' },
-    { luogo: 'Piazzale degli Uffizi', titolo: 'Un son mica in coda!', cosa: 'Più svelto, e i segni un ci son sempre' },
-    { luogo: 'Piazzale degli Uffizi', titolo: 'Occhio a’ furbi!', cosa: 'Niente segni: finte, trappole e chi torna indietro' },
-    { luogo: 'Piazza della Signoria', titolo: 'Tutti a i’ David!', cosa: 'Ondate una dietro l’altra: cerca la porta!' },
-    { luogo: 'Ponte Vecchio', titolo: 'Tutti alle vetrine!', cosa: 'Fanno un passo indietro senza guardare' },
-    { luogo: 'Ponte Vecchio', titolo: 'Occhio alle statue!', cosa: 'Niente segni. E qualche statua la salta!' },
-    { luogo: 'Di là d’Arno', titolo: 'O tu passi, o tu ti spogli!', cosa: 'L’ultimo pezzo, i’ più cattivo di tutti' },
+    { luogo: 'Via de’ Servi', titolo: 'Occhio a’ turisti!' },
+    { luogo: 'Via de’ Servi', titolo: 'Si fermano di botto!' },
+    { luogo: 'Via de’ Servi', titolo: 'Bastoni e fidanzati!' },
+    { luogo: 'Lungarno degli Uffizi', titolo: 'Eccoci sull’Arno!' },
+    { luogo: 'Lungarno degli Uffizi', titolo: 'Basta segni!' },
+    { luogo: 'Verso Ponte Vecchio', titolo: 'Gl’è di là, grullo!' },
+    { luogo: 'Piazzale degli Uffizi', titolo: 'Un son mica in coda!' },
+    { luogo: 'Piazzale degli Uffizi', titolo: 'Occhio a’ furbi!' },
+    { luogo: 'Piazza della Signoria', titolo: 'Tutti a i’ David!' },
+    { luogo: 'Ponte Vecchio', titolo: 'Si passa i’ ponte!' },
+    { luogo: 'Ponte Vecchio', titolo: 'Occhio alle statue!' },
+    { luogo: 'Di là d’Arno', titolo: 'O tu passi, o tu ti spogli!' },
   ],
 
   /** il nome accanto alle battute */
@@ -105,6 +105,11 @@ export const TESTI = {
   dietrofront: ['Gl’è di là! Oh che grullo!'],
   /** passa davanti al banchino correndo dalla parte sbagliata */
   odorino: ['Che odorino… mah, tiriam via!'],
+  /** i premi, oltre a sfiorare la gente */
+  premi: {
+    infilata: 'Fra du’ fochi!', calciante: 'Dribblato!', fiorino: 'Fiorino!', tris: 'Tris di fiorini!',
+    pieno: 'Guardaroba pieno!', pulito: 'Senza un graffio!', intatto: 'Un m’han toccato!', panni: 'Rivestito!',
+  },
   pelo: 'Per un pelo!',
   peloSerie: ['Per un pelo!', 'Doppio pelo!', 'Che pelo!', 'Peloso!', 'Imprendibile!', 'Un gatto!'],
 

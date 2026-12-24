@@ -1,5 +1,6 @@
 /** Il suono del gioco: musica che accelera, versi buffi e folla. Tutto sintetizzato, nasce al primo tocco. */
 import * as S from './sintesi';
+import type { Premio } from '../game/sim';
 import type { Richiesta, Risposta } from './suoni.worker';
 import { accordo, ARRANGIAMENTI, FANFARA, FANFARA_ACCORDI, type Arrangiamento } from './musica';
 
@@ -290,6 +291,19 @@ export class GameAudio {
     if (streak > 2) this.fx('tin', 0.3, 2 ** ((scala[Math.min(streak - 1, scala.length - 1)] + 7) / 12), 0.09);
   }
   laundry(): void { this.fx('bucato', 0.75); }
+  private monete = 0;
+  /** ogni modo di fare punti ha il suo suonino */
+  premio(che: Premio): void {
+    const nota = (semi: number, vol: number, fra = 0): void => this.fx('tin', vol, 2 ** (semi / 12), fra);
+    if (che === 'fiorino') {
+      const k = this.monete++ % 3;
+      nota(7 + k * 2, 0.32);
+      nota(12 + k * 2, 0.34, 0.06);
+    } else if (che === 'tris') [12, 16, 19, 24].forEach((n, i) => nota(n, 0.32, 0.12 + i * 0.06));
+    else if (che === 'infilata') this.fx('su', 0.5, 0.85);
+    else if (che === 'calciante') { this.fx('su', 0.5, 0.7); this.fx('mani', 0.6, 1, 0.08); this.fx('mani', 0.6, 1.05, 0.24); }
+    else { this.monete = 0; [0, 4, 7, 12, 16].forEach((n, i) => nota(n, 0.36, i * 0.075)); }
+  }
   flash(): void { this.fx('scatto', 0.35, 0.9 + Math.random() * 0.3, 0, Math.random() * 1.4 - 0.7); }
 
   // ---------------------------------------------------------------- finali

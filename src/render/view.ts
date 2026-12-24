@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { GARMENTS, LEVELS, PLAYER, type Garment } from '../game/levels';
 import { KINDS, giroAmount, sweepAmount, touristS, touristX, TROLLEY_BACK, VETRINA_X, TROLLEY_LAG, type Course, type Kind, type TouristDef } from '../game/course';
 import { Rng, clamp, lerp } from '../game/rng';
-import type { Sim, Tourist } from '../game/sim';
+import type { Premio, Sim, Tourist } from '../game/sim';
 import { BoneStore, CharMaterials, CharMesh, MAX_ROWS, PAL, SLOT, type Finezza } from './charMaterial';
 import { B, NB, Pose, lastBonePoint, lastBonePos, solve } from './rig';
 import {
@@ -17,6 +17,7 @@ import { dressFilo, dressHero, dressOste, dressTourist } from './cast';
 import { frameAt, toWorld, cameraYaw, SWAP_S, type Frame, type WorldId } from './path';
 import { FILO, type CastAssets, type PropId } from './assets';
 import type { City } from './cityApi';
+import { Fiorini } from './fiorini';
 import { Marks } from './marks';
 import { Censor, FX, Particles } from './fx';
 import { scarto, type GameCamera } from './camera';
@@ -105,6 +106,7 @@ export class GameView {
   readonly store = new BoneStore();
   readonly mats = new CharMaterials(this.store);
   readonly marks = new Marks();
+  private fiorini = new Fiorini();
   readonly fx = new Particles();
   readonly censor = new Censor();
   /** una per ogni tipo di turista e per ogni personaggio speciale */
@@ -198,7 +200,7 @@ export class GameView {
     this.oste = new CharMesh(cast.oste.geo, this.mats, 1);
     this.osteRest = cast.oste.rest;
     attori.add(this.oste.group);
-    s.add(this.marks.mesh, this.fx.mesh, this.censor.mesh);
+    s.add(this.marks.mesh, this.fiorini.mesh, this.fx.mesh, this.censor.mesh);
     dressHero(this.store, HERO);
     dressOste(this.store, OSTE);
     dressFilo(this.store, 8);
@@ -443,12 +445,14 @@ export class GameView {
     for (const id in this.props) this.props[id as PropId].begin();
     this.oste.begin();
     this.marks.begin(time);
+    this.fiorini.begin(time);
 
     if (this.mode === 'lost' || this.mode === 'won') this.drawExtras(dt, time, this.mode === 'lost', cam);
     else this.drawTourists(sim, dt, lag, s, f.world);
     this.drawHero(sim, dt, x, f, time);
     this.drawCloths(sim, dt, time, f.world);
     if (this.mode !== 'won') this.drawLaundry(sim, s, time, dt);
+    if (this.mode === 'run') this.drawFiorini(sim, s, f.world);
     this.drawComparse(run, s, f, dt, time);
     if (f.world === arrivo().mondo) this.drawOste(time);
     this.city.folla(this.hero.x, this.hero.z, this.mode === 'lost' ? clamp((this.modeT - 0.5) / 0.55, 0, 1) : 0);
@@ -461,6 +465,7 @@ export class GameView {
     for (const id in this.props) this.props[id as PropId].end(this.shadows);
     this.oste.end(this.shadows && this.mode === 'won');
     this.marks.end();
+    this.fiorini.end();
     this.fx.update(dt);
     this.store.flush(this.palDirty);
     this.palDirty = false;
@@ -919,6 +924,28 @@ export class GameView {
     );
   }
   readonly kindOf = new Map<number, Kind>();
+
+  private drawFiorini(sim: Sim, s: number, mondo: string): void {
+    const tutti = sim.course.fiorini;
+    for (let i = 0; i < tutti.length; i++) {
+      const m = tutti[i], ds = m.s - s;
+      if (ds < -2) continue;
+      if (ds > 34) break;
+      if (sim.presi.has(i) || m.s < sim.startS) continue;
+      const f = frameAt(m.s, this.tmpF);
+      if (f.world !== mondo) continue;
+      const w = toWorld(f, m.x);
+      // da lontano spuntano crescendo, non di botto
+      this.fiorini.add(w.x, 0.5, w.z, i * 0.5, ease((34 - ds) / 5));
+    }
+  }
+  /** un premio appena preso */
+  onPremio(che: Premio, x: number, s: number): void {
+    if (che === 'fiorino' || che === 'tris') {
+      const w = toWorld(frameAt(s), x);
+      this.fx.burst(FX.star, w.x, 0.6, w.z, che === 'tris' ? 16 : 5, che === 'tris' ? 3.2 : 1.9, [0xffd23f, 0xffb81c, 0xfff3b0], { life: 0.5, s: che === 'tris' ? 0.13 : 0.09, g: 4 });
+    } else if (che === 'pieno' || che === 'pulito') this.fx.burst(FX.star, this.hero.x, 1.5, this.hero.z, 18, 3.2, [0xffd23f, 0xffffff, 0xffb81c], { life: 0.7, s: 0.14, g: 4 });
+  }
 
   private drawLaundry(sim: Sim, s: number, time: number, dt: number): void {
     for (const l of sim.laundry) {
