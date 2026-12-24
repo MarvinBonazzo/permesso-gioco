@@ -34,7 +34,7 @@ for (const { nome, livelli } of [{ nome: 'Duomo e Lungarno', livelli: [1, 2, 3, 
   await expect(page.getByText('Elegante come un Medici')).toBeVisible({ timeout: 8000 });
   await expect(page.getByText('100%')).toBeVisible();
   // finito un percorso si può passare subito al prossimo; l'ultimo invece si rigioca
-  const dopo = livelli[livelli.length - 1] + 1, avanti = page.getByRole('button', { name: 'Avanti: ' });
+  const dopo = livelli[livelli.length - 1] + 1, avanti = page.getByRole('button', { name: 'Avanti' });
   if (dopo <= 12) {
     await avanti.click();
     await page.waitForFunction((n) => window.permesso.state === 'run' && window.permesso.sim.level.id === n, dopo, { timeout: 15_000 });

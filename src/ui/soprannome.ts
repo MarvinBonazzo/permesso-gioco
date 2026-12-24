@@ -92,14 +92,20 @@ export class Soprannome {
             dico(r.testo);
             return;
           }
-          campo.blur();
-          // la scheda resta alta uguale, così i bottoni sotto non si spostano
-          this.box.style.minHeight = `${this.box.offsetHeight}px`;
-          this.campo = null;
-          this.fatto = nome;
-          this.box.replaceChildren();
-          el('p', 'fatto', r.testo, this.box);
+          this.condivisa(nome, r.testo);
         });
     });
+  }
+
+  /** La partita è in classifica, mandata da qui o dalla schermata della classifica: al posto del modulo resta com'è andata. */
+  condivisa(nome: string, testo: string): void {
+    if (!this.campo) return;
+    this.campo.blur();
+    // la scheda resta alta uguale, così i bottoni sotto non si spostano
+    this.box.style.minHeight = `${this.box.offsetHeight}px`;
+    this.campo = null;
+    this.fatto = nome;
+    this.box.replaceChildren();
+    el('p', 'fatto', testo, this.box);
   }
 }

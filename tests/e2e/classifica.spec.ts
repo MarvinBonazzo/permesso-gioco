@@ -153,6 +153,22 @@ test('chi arriva sceglie il soprannome sulla scheda e condivide i punti', async 
   await expect(pannello(page).locator('.lista li')).toHaveCount(2);
 });
 
+test('dopo l’arrivo si può condividere anche dalla classifica', async ({ page }) => {
+  await archivio(page, [altro('Nora', 99, { metri: 40 })]);
+  await vai(page);
+  await vinci(page, 23);
+  const scheda = page.locator('.vinto .scheda');
+  await expect(scheda.getByLabel(DOMANDA)).toBeVisible();
+  await scheda.getByRole('button', { name: 'Classifica' }).click();
+  await pannello(page).getByLabel(DOMANDA).fill('Nello');
+  await pannello(page).getByRole('button', { name: 'Condividi', exact: true }).click();
+  await expect(pannello(page).locator('.lista li')).toHaveCount(2);
+  await indietro(page);
+  // la partita è già andata: sulla scheda c'è com'è finita, non un altro modulo
+  await expect(scheda.getByText('Nello, tu sei 1° su 2!')).toBeVisible();
+  await expect(scheda.locator('form')).toHaveCount(0);
+});
+
 test('senza rete la classifica lo dice e il gioco va avanti', async ({ page }) => {
   await page.routeWebSocket(FINTO, (ws) => { void ws.close(); });
   await vai(page);

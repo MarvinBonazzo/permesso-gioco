@@ -405,7 +405,15 @@ export async function transenneUffizi(luce: LightRig, sole: (x: number, z: numbe
   return {
     group, folla,
     aggiorna(s) {
-      for (const t of tratti) t.g.visible = t.a > s - 9 && t.da < s + vista;
+      for (const t of tratti) {
+        t.g.visible = t.a > s - 9 && t.da < s + vista;
+        // laggiù in fondo si alzano da terra in dieci metri, se no un tratto intero spunta tutto insieme
+        const k = THREE.MathUtils.clamp((s + vista - t.da) / 10, 0.02, 1);
+        if (!t.g.visible || t.g.scale.y === k) continue;
+        t.g.scale.y = k;
+        t.g.updateMatrix();
+        t.g.updateMatrixWorld(true);
+      }
     },
   };
 }

@@ -549,6 +549,7 @@ export class App {
       this.partita = null;
       this.nome = nome;
       this.ui.setPosto(`${TESTI.classifica.titolo}: ${r.posto}`);
+      this.ui.soprannome.condivisa(nome, r.testo); // mandata dalla classifica: il modulo sulla scheda dell'arrivo non serve più
     }
     return r;
   };
