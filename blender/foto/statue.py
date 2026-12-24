@@ -27,6 +27,6 @@ def contorni(f, eps):
     """contorno esterno e buchi, semplificati: lista di (N, 2) in pixel; il primo è l'esterno"""
     c, g = cv2.findContours(f, cv2.RETR_CCOMP, cv2.CHAIN_APPROX_NONE); out = []
     for q, h in zip(c, g[0]):
-        if cv2.contourArea(q) < f.size * (.0008 if h[3] < 0 else .0012): continue
+        if cv2.contourArea(q) < f.size * (.0008 if h[3] < 0 else .0028): continue
         out.append((h[3] < 0, cv2.approxPolyDP(q, eps, True)[:, 0].astype(float)))
     return out
