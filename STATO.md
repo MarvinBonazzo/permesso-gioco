@@ -16,7 +16,9 @@ Lavoro in corso, un pezzo alla volta, pubblicando ogni pezzo finito:
 
 ## Percorso 2 (Uffizi e Signoria): progetto e misure
 Fatto: `blender/foto/uffizi_orto.py` (campata degli Uffizi), `uff_orto.py` (piani raddrizzati: pv, pv85, gen, nord, case), `rilievi_uff.py`, `componi_uff.py` -> `.cache/tex/f_{uffizi,pv,gen,case,nord}.png`; `statue.py` + `pezzi_uff.py` -> `.cache/tex/pezzi.png/json` (statue ritagliate, torre, colonna, bugna, intonaco, cornice, fascia).
-Da fare, in ordine: `blender/uffizi.py` (scena, cottura), `uffizi_esporta.py`, voce `uffizi` in `scripts/impacchetta.mjs`, `src/render/cityUffizi.ts`, percorsi nel gioco (levels/course/path/sim/bots/app/ui/save), livelli 7-9, prove, pubblicazione. Poi percorso 3 (Ponte Vecchio).
+Fatto anche: `blender/uffizi.py` (bozza --viste abcdefghi | prova | cuoci: la cottura scrive `.cache/cotto/uffizi*`, registro `.cache/cuoci-uffizi.log`), `blender/uffizi_esporta.py` (scritto, da lanciare dopo la cottura con $PY).
+Misure cambiate: 40 campate da z=143 a z=-297, si parte da z=108 (s=0), percorso di 500 m (408 dritti, curva 29,9, poi 62). La torre e' una maglia a parte (`torre`): da lontano si ingrandisce attorno alla base (5,18, 41,9, -327,5) fino a 1,55 volte. Campate: 12 vicine complete (`f_uffizi`, `logd/logs`), le altre semplici (`f_uffizi_s`, `lond/lons`), a istanze.
+Da fare, in ordine: `$PY blender/uffizi_esporta.py`, voce `uffizi` in `scripts/impacchetta.mjs`, `src/render/cityUffizi.ts` (matKit va reso adatto alle istanze con USE_INSTANCING; GIRO del cielo circa .02), percorsi nel gioco (levels/course/path/sim/bots/app/ui/save), livelli 7-9, prove, pubblicazione. Poi percorso 3 (Ponte Vecchio).
 
 Coordinate di gioco (x a destra, corsa verso -z, metri):
 - Piazzale da z=+33 a z=-297: ali con il muro a x=-7 e x=+7, 30 campate da 11 m per parte. Terreno 0; gradini fino a x=+-5,8 (tre alzate, in cima .45); colonne sotto il muro; loggia fonda 5,5 m; la facciata `uffizi` parte da y=6,4 (la sua quota 0 e' sotto la trabeazione); gronda a y=22,7. Corsia +-2,5 al centro.
