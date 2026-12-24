@@ -11,7 +11,7 @@ Lavoro in corso, un pezzo alla volta, pubblicando ogni pezzo finito:
 3. [x] Percorso nuovo: piazzale degli Uffizi e piazza della Signoria (livelli 7-9).
 4. [x] Classifica pubblica col nome legato al telefono (`src/classifica/`).
 5. [x] Quindici personaggi nuovi (`src/render/aspetti.ts`), con foto di gruppo in `docs/personaggi.jpg`.
-6. [ ] Percorso nuovo: sopra Ponte Vecchio fino in Oltrarno (livelli 10-12, luce del tramonto; musica già pronta).
+6. [x] Percorso nuovo: sopra Ponte Vecchio al tramonto fino in Oltrarno (livelli 10-12), con due mosse nuove: vetrine e statua che salta.
 
 ## Come si aggiunge un percorso
 Luogo: `blender/<luogo>.py` (modello e cottura) -> `blender/<luogo>_esporta.py` -> `node scripts/impacchetta.mjs <luogo>` -> `public/citta/<luogo>/`.
@@ -21,6 +21,7 @@ Difficoltà: `.cache/t3.ts` e `.cache/mosse3.ts` (giocatori finti per percorso).
 ## Finito
 - Percorso 1: via dei Servi (livelli 1-3) e Lungarno davanti agli Uffizi, verso est (4-5) e verso Ponte Vecchio (6).
 - Percorso 2: piazzale degli Uffizi (7-8) e piazza della Signoria (9).
+- Percorso 3: Ponte Vecchio al tramonto (10-11) e Oltrarno (12). Scena: `blender/ponte.py` (`bozza a…k` per guardare, `prova` veloce, `cuoci` definitiva, circa 4 minuti) -> `blender/ponte_esporta.py` -> `impacchetta.mjs ponte`; atlanti in `blender/foto/{botteghe,muri,riva2,cielo_sera}.py`.
 - Classifica: provata nel browser con un archivio finto e una volta con quelli veri (nome finto, scadenza un giorno).
 - Sconfitta con censura, vittoria al banchino, allenamento, pausa, crediti, immagine da condividere, audio sintetizzato.
 - `GIOCA.bat` con codice QR, pubblicazione automatica in `.github/workflows/pubblica.yml`.
@@ -31,7 +32,7 @@ Difficoltà: `.cache/t3.ts` e `.cache/mosse3.ts` (giocatori finti per percorso).
 - Codice QR letto da un telefono.
 
 ## Si può ancora migliorare
-- Alcune facciate viste da vicinissimo sono un po' morbide: c'è ancora margine di peso (circa 20 MB su 35).
+- Alcune facciate viste da vicinissimo sono un po' morbide: c'è ancora margine di peso (circa 23 MB su 35).
 
 ## Come si riprende
 ```bash

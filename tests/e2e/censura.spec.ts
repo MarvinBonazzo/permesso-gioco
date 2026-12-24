@@ -6,11 +6,12 @@ import { apri, expect, test } from './base';
  * Prova di geometria: ogni vertice del corpo legato al bacino (più l'attaccatura delle gambe) sta dentro il rettangolo del mosaico.
  * Prova sui pixel: dentro il rettangolo ci sono solo i colori del mosaico. In più, un foglio di provini da guardare.
  */
-const POSTI = { duomo: [60, 200, 350, 480, 570], signoria: [60, 300, 420, 470] };
+const POSTI = { duomo: [60, 200, 350, 480, 570], signoria: [60, 300, 420, 470], ponte: [60, 215, 320, 470] };
+const MONDO = { duomo: 'lungarno', signoria: 'uffizi', ponte: 'ponte' };
 
-for (const percorso of ['duomo', 'signoria'] as const) test(`il mosaico copre sempre: ${percorso}`, async ({ page }, info) => {
+for (const percorso of ['duomo', 'signoria', 'ponte'] as const) test(`il mosaico copre sempre: ${percorso}`, async ({ page }, info) => {
   await apri(page, `q=media&percorso=${percorso}`);
-  await page.waitForFunction((w) => window.permesso.city.ready(w), percorso === 'duomo' ? 'lungarno' : 'uffizi', { timeout: 40_000 });
+  await page.waitForFunction((w) => window.permesso.city.ready(w), MONDO[percorso], { timeout: 40_000 });
   const esito = await page.evaluate(async ({ posti, lungo }) => {
     const g = window.permesso, view = g.view;
     g.renderer.setAnimationLoop(null);

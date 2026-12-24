@@ -1,6 +1,6 @@
 import { apri, expect, test } from './base';
 
-for (const { nome, livelli } of [{ nome: 'Duomo e Lungarno', livelli: [1, 2, 3, 4, 5, 6] }, { nome: 'Uffizi e Signoria', livelli: [7, 8, 9] }]) test(`${nome}: dal titolo alla vittoria, poi rigioca`, async ({ page }, info) => {
+for (const { nome, livelli } of [{ nome: 'Duomo e Lungarno', livelli: [1, 2, 3, 4, 5, 6] }, { nome: 'Uffizi e Signoria', livelli: [7, 8, 9] }, { nome: 'Ponte Vecchio', livelli: [10, 11, 12] }]) test(`${nome}: dal titolo alla vittoria, poi rigioca`, async ({ page }, info) => {
   const seme = 1000 + info.project.name.length * 37;
   await apri(page);
   await page.getByRole('button', { name: nome }).click();
@@ -33,11 +33,11 @@ for (const { nome, livelli } of [{ nome: 'Duomo e Lungarno', livelli: [1, 2, 3, 
   expect(r.livelli).toEqual(livelli);
   await expect(page.getByText('Elegante come un Medici')).toBeVisible({ timeout: 8000 });
   await expect(page.getByText('100%')).toBeVisible();
-  // dopo il primo percorso si può passare subito al secondo; l'ultimo invece si rigioca
-  const avanti = page.getByRole('button', { name: 'Avanti: Uffizi e Signoria' });
-  if (livelli[0] === 1) {
+  // finito un percorso si può passare subito al prossimo; l'ultimo invece si rigioca
+  const dopo = livelli[livelli.length - 1] + 1, avanti = page.getByRole('button', { name: 'Avanti: ' });
+  if (dopo <= 12) {
     await avanti.click();
-    await page.waitForFunction(() => window.permesso.state === 'run' && window.permesso.sim.level.id === 7, null, { timeout: 15_000 });
+    await page.waitForFunction((n) => window.permesso.state === 'run' && window.permesso.sim.level.id === n, dopo, { timeout: 15_000 });
   } else {
     await expect(avanti).toBeHidden();
     await page.getByRole('button', { name: 'Rigioca' }).click();

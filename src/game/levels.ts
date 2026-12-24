@@ -64,9 +64,11 @@ export type Pattern =
   | 'indietro'
   | 'catena'
   | 'giravolta'
-  | 'trappola';
+  | 'trappola'
+  | 'vetrine'
+  | 'statua';
 
-export type PlaceId = 'servi' | 'lungarno-est' | 'lungarno-ovest' | 'uffizi' | 'signoria';
+export type PlaceId = 'servi' | 'lungarno-est' | 'lungarno-ovest' | 'uffizi' | 'signoria' | 'ponte';
 
 export interface LevelDef {
   id: number;
@@ -158,12 +160,34 @@ const SIGNORIA: LevelDef[] = [
   },
 ];
 
+const PONTE: LevelDef[] = [
+  {
+    id: 10, place: 'ponte', from: 0, to: 176, speed: 8.7, speedEnd: 9.2,
+    warn: 0.38, warnChance: 0.55, minGap: 0.8, gap: [0.86, 1.02], beat: [0.9, 0.78], free: 16, tail: 1.2,
+    fill: 1, move: 0.88,
+    weights: { vetrine: 1.7, comitiva: 0.6, selfie: 0.5, muro: 0.7, slalom: 0.5, zigzag: 0.5, catena: 0.6, giravolta: 0.6, coppia: 0.4, fermo: 0.3 }, laundry: true, difesa: 0.5,
+  },
+  {
+    id: 11, place: 'ponte', from: 176, to: 338, speed: 9.5, speedEnd: 10.0,
+    warn: 0, warnChance: 0, minGap: 0.8, gap: [0.84, 1.0], beat: [0.85, 0.72], free: 14, tail: 1.2,
+    fill: 1, move: 0.92,
+    weights: { statua: 1.6, attraversa: 0.6, finta: 0.8, trappola: 0.8, muro: 0.9, slalom: 0.6, indietro: 0.6, zigzag: 0.5, selfie: 0.4, giravolta: 0.5 }, laundry: true, difesa: 0.55,
+  },
+  {
+    id: 12, place: 'ponte', from: 338, to: 500, speed: 10.3, speedEnd: 11.0,
+    warn: 0.34, warnChance: 0.35, minGap: 0.8, gap: [0.83, 0.96], beat: [0.8, 0.66], free: 14, tail: 1.2,
+    fill: 1, move: 0.9,
+    weights: { muro: 1.4, statua: 0.9, vetrine: 0.8, comitiva: 0.6, slalom: 0.8, trappola: 0.8, finta: 0.5, catena: 0.6, giravolta: 0.5, attraversa: 0.4, zigzag: 0.5 }, laundry: true, difesa: 0.6,
+  },
+];
+
 /** I percorsi: ognuno è una partita a sé, dal primo metro al suo banchino. */
-export type PercorsoId = 'duomo' | 'signoria';
+export type PercorsoId = 'duomo' | 'signoria' | 'ponte';
 export interface PercorsoDef { id: PercorsoId; lungo: number; livelli: LevelDef[] }
 export const PERCORSI: readonly PercorsoDef[] = [
   { id: 'duomo', lungo: 600, livelli: DUOMO },
   { id: 'signoria', lungo: 500, livelli: SIGNORIA },
+  { id: 'ponte', lungo: 500, livelli: PONTE },
 ];
 export let PERCORSO: PercorsoDef = PERCORSI[0];
 /** I livelli del percorso scelto. */

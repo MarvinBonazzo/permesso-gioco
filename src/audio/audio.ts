@@ -399,15 +399,14 @@ export class GameAudio {
 
   // ---------------------------------------------------------------- a ogni fotogramma
 
-  update(dt: number, s: { running: boolean; crowd: number; place: string }): void {
+  update(dt: number, s: { running: boolean; crowd: number; fiume: number }): void {
     const c = this.c;
     if (!c || c.state !== 'running') return;
     if (this.suonando) this.batti();
     const t = c.currentTime;
     {
-      const lung = s.place === 'lungarno' || s.place === 'ponte';
       this.folla?.gain.setTargetAtTime(s.running ? 0.16 + Math.min(0.42, s.crowd * 0.026) : 0.2, t, 0.5);
-      this.fiume?.gain.setTargetAtTime(lung ? 0.22 : 0, t, 0.8);
+      this.fiume?.gain.setTargetAtTime(s.fiume, t, 0.8);
     }
     if (!s.running) return;
     this.chiacchiera -= dt;

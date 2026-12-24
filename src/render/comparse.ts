@@ -112,6 +112,31 @@ export function creaComparse(): Comparsa[] {
     metti('uffizi', x, z, 0, a, r.pick(gente), 'chiacchiera');
     metti('uffizi', x + Math.sin(a) * 0.92, z + Math.cos(a) * 0.92, 0, a + PI, r.pick(gente), 'chiacchiera');
   }
+  // Ponte Vecchio: marciapiedi stretti, tutti col naso alle vetrine; dove il ponte si apre si fotografa il tramonto
+  for (let z = 92; z > -340; z -= r.range(4.2, 8.5)) {
+    if (z < -84 && z > -150) continue;
+    lato = r.chance(0.72) ? -lato : lato;
+    const muro = lato > 0 ? PI / 2 : -PI / 2, c = r.next();
+    if (c < 0.62) {
+      metti('ponte', lato * 3.42, z, ALT, muro + r.range(-0.35, 0.35), r.pick(gente), 'vetrina');
+      if (r.chance(0.4)) metti('ponte', lato * 3.45, z - r.range(0.8, 1.1), ALT, muro + r.range(-0.4, 0.4), r.pick(gente), 'vetrina');
+    } else if (c < 0.8) {
+      metti('ponte', lato * 3.45, z, ALT, 0.1, r.pick(gente), 'chiacchiera');
+      metti('ponte', lato * 3.5, z + 0.86, ALT, PI - 0.1, r.pick(gente), 'chiacchiera');
+    } else metti('ponte', lato * 3.4, z, ALT, PI + r.range(-0.3, 0.3), r.chance(0.5) ? 'telefono' : 'fotografo', 'foto');
+  }
+  for (let z = -93; z > -144; z -= r.range(2.2, 4.4)) {
+    if (z > -122.5 && z < -113) continue;
+    metti('ponte', 11.55, z, ALT, PI / 2 + r.range(-0.4, 0.4), r.pick(gente), r.chance(0.55) ? 'affacciato' : 'foto');
+  }
+  for (const [x, z] of [[6.6, -99.5], [8.8, -107], [6.2, -128.5], [9.2, -135.5], [5.4, -141], [-6.9, -96.5], [-6.6, -110.4], [-7.2, -124.6], [-6.7, -138.5]] as const) {
+    const a = r.range(0, 6.2);
+    metti('ponte', x, z, ALT, a, r.pick(gente), 'chiacchiera');
+    metti('ponte', x + Math.sin(a) * 0.92, z + Math.cos(a) * 0.92, ALT, a + PI, r.pick(gente), 'chiacchiera');
+  }
+  for (const z of [-93.8, -100.6, -107.8, -114.9, -121.9, -129, -135.8, -142.6]) metti('ponte', -8.35, z, ALT, -PI / 2 + r.range(-0.3, 0.3), r.pick(gente), 'affacciato');
+  // Oltrarno: chi aspetta il panino e chi guarda le lampadine
+  for (const [x, z, a] of [[-3.7, -364, 0.3], [3.7, -369.5, 3.4], [-3.75, -374.6, 2.9], [3.8, -380, -1.4], [-3.7, -386.5, 3.2], [7.2, -394.6, 2.5], [8.6, -396.4, 2.2], [10.8, -399.5, -1.6], [9.6, -404.8, 0.6], [6.4, -406.6, 0.2], [-3.8, -396, 1.7], [-3.75, -405.5, 1.4], [-3.7, -411.5, 3.0], [3.6, -416, 3.3]] as const) metti('ponte', x, z, z < -391 && x > 0 ? 0 : ALT, a, r.pick(gente), r.chance(0.5) ? 'aspetta' : 'cupola');
   // chi in strada ci lavora: statue viventi, musicanti, il vigile, gli sposi col fotografo e un bagnante alla fontana del Nettuno
   const speciali: Comparsa[] = [];
   const fa = (luogo: WorldId, chi: Aspetto, x: number, z: number, y: number, yaw: number, kind: Kind = 'zaino', posa: PosaComparsa = 'mestiere', fino = 1e9, da = 0): void => {
@@ -135,6 +160,19 @@ export function creaComparse(): Comparsa[] {
   fa('uffizi', 'tamburino', -30, -348.5, 0, 0.7);
   fa('uffizi', 'fisarmonica', -40, -344.6, 0, 3.0);
   fa('uffizi', 'bagnante', -13, -361, 0, -0.3);
+  fa('ponte', 'fisarmonica', 5.3, -112.2, ALT, -0.9);
+  fa('ponte', 'sposa', 9.7, -103, ALT, -2.0, 'innamorata');
+  fa('ponte', 'sposo', 9.9, -102.35, ALT, -2.1, 'innamorato');
+  metti('ponte', 7.1, -104.2, ALT, 1.2, 'fotografo', 'foto');
+  fa('ponte', 'statua', 5.1, -132.4, ALT, -0.6);
+  fa('ponte', 'vigile', -3.6, -148.8, ALT, 0.4);
+  fa('ponte', 'beatrice', 3.45, 61, ALT, 1.2, 'guida', 'vetrina');
+  fa('ponte', 'dante', 3.5, 60.1, ALT, 0.4, 'guida');
+  fa('ponte', 'nonna', -3.45, -41, ALT, 0.6, 'buste', 'chiacchiera');
+  fa('ponte', 'laureato', 3.45, -205, ALT, -0.5);
+  fa('ponte', 'cameriere', -3.75, -379.5, ALT, 0.7);
+  fa('ponte', 'tamburino', 8.2, -407, 0, -0.9);
+  fa('ponte', 'monopattino', -3.6, -355.6, 0, 0.8);
   for (const [x, z] of [[-23, -325], [-38.5, -331], [-22.4, -344], [-34, -355.4], [-54.5, -377]] as const) metti('uffizi', x, z, 0, verso(x, z, 2, -328), r.pick(gente), 'cupola');
   // nessuno sta dentro a un altro
   return [...speciali, ...out.filter((c) => !speciali.some((s) => s.luogo === c.luogo && Math.hypot(s.x - c.x, s.z - c.z) < 0.95))];
@@ -150,6 +188,16 @@ export function calpestabile(luogo: WorldId, s: number, x: number, z: number): b
     if (x > 4 + (z + 310) * 0.128) return false;
     const q = dalBanchino(arrivo(), x, z);
     return !(q.x > 24.9 && q.x < 31 && q.z > 9.2);
+  }
+  if (luogo === 'ponte') {
+    if (z < -146 || z > -90) {
+      // lo slargo dell'arrivo si apre a destra, col banchino in mezzo
+      if (z < -391.8 && z > -408.5 && x > 3.6) { const q = dalBanchino(arrivo(), x, z); return x < 12.2 && !(q.x > 24.7 && q.x < 31.2 && q.z > 9.1 && q.z < 12.6); }
+      return Math.abs(x) < (z < -345 ? 4.3 : 3.75);
+    }
+    // sotto gli archi si sta fra un pilastro e l'altro
+    if (x < 0) return x > -8.5 && !(x < -4.1 && x > -5.6 && Math.abs(((z + 90) / 7) - Math.round((z + 90) / 7)) < 0.11);
+    return x < 11.7 && Math.hypot(x - 8.7, z + 118) > 2.7;
   }
   if (z > 12.15 || z < 1.2) return false;
   if (x > 24.9 && x < 31 && z > 9.2) return false;

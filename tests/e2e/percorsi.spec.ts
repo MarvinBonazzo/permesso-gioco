@@ -10,7 +10,7 @@ test('il percorso si sceglie dal titolo e resta scelto', async ({ page }) => {
   // nell'allenamento il primo livello di ogni percorso è aperto, gli altri si aprono arrivandoci
   await page.getByRole('button', { name: 'Allenamento' }).first().click();
   const aperti = await page.evaluate(() => [...document.querySelectorAll('.livelli button')].map((b) => !(b as HTMLButtonElement).disabled));
-  expect(aperti).toEqual([true, false, false, false, false, false, true, false, false]);
+  expect(aperti).toEqual([true, false, false, false, false, false, true, false, false, true, false, false]);
   await apri(page);
   await expect(due).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: 'Gioca', exact: true }).click();

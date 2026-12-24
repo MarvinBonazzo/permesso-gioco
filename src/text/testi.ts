@@ -23,6 +23,7 @@ export const TESTI = {
   percorsi: {
     duomo: { nome: 'Duomo e Lungarno', nota: 'Tosto' },
     signoria: { nome: 'Uffizi e Signoria', nota: 'Da pazzi' },
+    ponte: { nome: 'Ponte Vecchio', nota: 'Senza pietà' },
   } as Record<PercorsoId, { nome: string; nota: string }>,
   classifica: {
     titolo: 'Classifica',
@@ -66,6 +67,9 @@ export const TESTI = {
     { luogo: 'Piazzale degli Uffizi', titolo: 'Un son mica in coda!', cosa: 'Più svelto, e i segni un ci son sempre' },
     { luogo: 'Piazzale degli Uffizi', titolo: 'Occhio a’ furbi!', cosa: 'Niente segni: finte, trappole e chi torna indietro' },
     { luogo: 'Piazza della Signoria', titolo: 'Tutti a i’ David!', cosa: 'Ondate una dietro l’altra: cerca la porta!' },
+    { luogo: 'Ponte Vecchio', titolo: 'Tutti alle vetrine!', cosa: 'Fanno un passo indietro senza guardare' },
+    { luogo: 'Ponte Vecchio', titolo: 'Occhio alle statue!', cosa: 'Niente segni. E qualche statua la salta!' },
+    { luogo: 'Di là d’Arno', titolo: 'O tu passi, o tu ti spogli!', cosa: 'L’ultimo pezzo, i’ più cattivo di tutti' },
   ],
 
   /** il nome accanto alle battute */

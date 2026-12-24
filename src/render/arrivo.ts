@@ -3,7 +3,7 @@
  * le misure sono quelle del Lungarno, e per gli altri percorsi tutto l'insieme si gira e si sposta in blocco.
  */
 import { PERCORSO, type PercorsoId } from '../game/levels';
-import { SIGNORIA, type WorldId } from './path';
+import { PONTE_Z0, SIGNORIA, type WorldId } from './path';
 
 export interface Arrivo {
   mondo: WorldId;
@@ -33,6 +33,11 @@ const ARRIVI: Record<PercorsoId, Arrivo> = {
     x: FINE.x - seno * AVANTI + coseno * DESTRA, z: FINE.z - coseno * AVANTI - seno * DESTRA,
     yaw: BASE.yaw + S.ang + Math.PI / 2, giro: S.ang + Math.PI / 2,
     camera: [Math.PI - 1.24 + S.ang + Math.PI / 2, Math.PI - 1.13 + S.ang + Math.PI / 2],
+  },
+  // in Oltrarno sta a destra, nello slargo con le lampadine: dietro al panino si vede tutto il ponte
+  ponte: {
+    mondo: 'ponte', x: DESTRA, z: PONTE_Z0 - 500 - AVANTI, yaw: BASE.yaw + Math.PI / 2, giro: Math.PI / 2,
+    camera: [Math.PI - 1.24 + Math.PI / 2, Math.PI - 1.13 + Math.PI / 2],
   },
 };
 export const arrivo = (): Arrivo => ARRIVI[PERCORSO.id];

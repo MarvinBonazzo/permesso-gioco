@@ -381,7 +381,7 @@ export class App {
     const sim = this.sim;
     switch (e.type) {
       case 'level': {
-        const pl = e.level.place === 'lungarno-est' ? 'lungarno' : e.level.place === 'lungarno-ovest' ? 'ponte' : e.level.place;
+        const pl = TESTI.livelli[e.level.id - 1].luogo;
         this.ui.levelCard(e.level.id, pl !== this.place);
         this.place = pl;
         this.audio.level(e.level.id);
@@ -599,7 +599,7 @@ export class App {
     this.ui.updateBubble(real);
     this.controls.scale = this.metersPerPixel();
 
-    this.audio.update(real, { running: this.state === 'run', crowd: sim.tourists.length, place: this.place });
+    this.audio.update(real, { running: this.state === 'run', crowd: sim.tourists.length, fiume: this.fiume(s) });
     view.shadows = this.quality.shadows;
     ({ extras: view.vita, vicino: view.vicino, lontano: view.lontano } = this.quality.step);
     if (!draw) return;
@@ -612,7 +612,10 @@ export class App {
       c.updateProjectionMatrix();
     }
     // l'occhio si abitua: dal vicolo in ombra al lungarno, o alla piazza, pieni di sole
-    this.renderer.toneMappingExposure = THREE.MathUtils.lerp(1.08, 0.86, ease(duomo ? (s - 281) / 17 : (s - 402) / 22));
+    this.renderer.toneMappingExposure = PERCORSO.id === 'ponte'
+      // sul ponte la strada è in ombra: l'occhio si stringe dove si apre sul tramonto e si allarga di nuovo in Oltrarno
+      ? 1.24 - 0.2 * Math.min(ease((s - 182) / 16), 1 - ease((s - 238) / 16)) + 0.12 * ease((s - 352) / 24)
+      : THREE.MathUtils.lerp(1.08, 0.86, ease(duomo ? (s - 281) / 17 : (s - 402) / 22));
     this.city.riflessi(this.quality.step.reflect);
     this.city.update(dt, this.time, s, this.cam.cam);
     this.renderer.render(view.scene, this.cam.cam);
@@ -641,6 +644,12 @@ export class App {
     c.spostaY += (y - c.spostaY) * k;
   }
 
+  /** quanto si sente l'Arno: dal Lungarno bene, sul ponte solo dove le botteghe si aprono */
+  private fiume(s: number): number {
+    if (PERCORSO.id === 'duomo') return s > 278 && this.state !== 'title' ? 0.22 : 0;
+    if (PERCORSO.id !== 'ponte') return 0;
+    return s > 352 ? 0 : 0.06 + 0.26 * Math.min(ease((s - 178) / 14), 1 - ease((s - 244) / 14));
+  }
   /** larghezza dello schermo: chiederla a ogni fotogramma costa più di tutta la fisica */
   private largo = Math.max(1, innerWidth);
   private metersPerPixel(): number {

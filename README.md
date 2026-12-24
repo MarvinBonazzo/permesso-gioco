@@ -12,6 +12,7 @@ Un fiorentino, centinaia di metri di turisti e un panino al lampredotto che si f
 |---|---|---|
 | Duomo e Lungarno | 1-6 | via dei Servi con la Cupola in fondo, poi il Lungarno davanti agli Uffizi, guardato in tutti e due i versi |
 | Uffizi e Signoria | 7-9 | il piazzale degli Uffizi, Palazzo Vecchio, la Loggia dei Lanzi e piazza della Signoria |
+| Ponte Vecchio | 10-12 | sopra il ponte al tramonto, fra le botteghe degli orafi e la terrazza sull'Arno, fino al banchino in Oltrarno |
 
 ## Chi s'incontra
 

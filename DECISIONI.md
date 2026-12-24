@@ -19,6 +19,16 @@ Scelte fatte senza chiedere, con il motivo in una riga.
 - **Prima in ombra, poi la piazza in pieno sole**: fa capire al volo che si è cambiato livello.
 - **Livelli misurati con i giocatori finti**: quello perfetto arriva sempre senza urti, quello bravo circa una volta su cento.
 
+## Percorso nuovo: sopra Ponte Vecchio (24 dicembre 2026)
+- **Al tramonto**: gli altri due percorsi sono di mattina. Qui la strada sta in ombra e le vetrine degli orafi sono accese, così si riconosce al primo sguardo e la fatica cresce anche nell'umore.
+- **Botteghe e case da fotografie vere**: quattordici botteghe diverse, il Corridoio, le case di Borgo San Jacopo e il Ponte Santa Trinita. I nomi veri sono coperti da tende e insegne inventate.
+- **Il ponte è più lungo del vero** (circa 460 m invece di 95): alla velocità di questi livelli quello vero durerebbe dieci secondi.
+- **A metà si apre sull'Arno**: arcate da una parte, terrazza col busto del Cellini dall'altra, e il sole basso che taglia la strada. Lì cambia il livello.
+- **Arrivo in Oltrarno, in uno slargo con le lampadine**: la terrazza degli Uffizi era già l'arrivo del primo percorso.
+- **Due mosse solo qui**: chi guarda una vetrina e fa un passo indietro in mezzo alla strada senza voltarsi, e la statua vivente che salta di lato col piedistallo. La statua ha sempre il segno a terra, anche nel livello senza segni, perché da lontano non si distingue da una vera.
+- **Il più difficile dei tre**: si arriva a 11 m/s. Il giocatore finto perfetto lo finisce sempre senza urti, quello bravo circa una volta su cento.
+- **L'elenco dei livelli scorre da solo**: con dodici livelli il tasto "Indietro" finiva fuori dallo schermo dei telefoni piccoli.
+
 ## Classifica
 - **Rete Nostr invece di un server**: gli altri archivi gratuiti chiedono un account o una chiave segreta, che in un sito pubblico chiunque potrebbe leggere. Qui ogni punteggio è firmato dal telefono e copiato in cinque archivi diversi: se uno chiude, restano gli altri.
 - **Il telefono si riconosce da una chiave tenuta in due memorie del browser**: un sito non può leggere il numero di serie o altri dati veri del telefono, ed è giusto così.

@@ -8,7 +8,7 @@ o = ['# Crediti', '', "Fonti e licenze di tutto quello che c'è nel gioco. Gioco
 for v in sorted(F.values(), key=lambda v: (pulito(v['by']).lower(), v['title'])):
     t = pulito(re.sub(r'^File:|\.(jpe?g|png|tiff?)$', '', v['title'], flags=re.I)); u = v['page'].replace('(', '%28').replace(')', '%29'); l = v.get('licurl') or ''
     o.append(f"- [{t}]({u}), {pulito(v['by'])}, " + (f"[{v['lic']}]({l})" if l else v['lic']))
-o += ['', '## Materiali e cielo', '', '- [Poly Haven](https://polyhaven.com/license), CC0. Cielo: kloofendal_48d_partly_cloudy_puresky. Materiali scaricati per le superfici: ' + ', '.join(PH) + '.', '',
+o += ['', '## Materiali e cielo', '', '- [Poly Haven](https://polyhaven.com/license), CC0. Cieli: kloofendal_48d_partly_cloudy_puresky (mattina) e kloppenheim_06_puresky (tramonto). Materiali scaricati per le superfici: ' + ', '.join(PH) + '.', '',
  '## Caratteri', '', '- Bowlby One, ridotto e rinominato "Permesso Grido", e Barlow Condensed: [SIL Open Font License 1.1](https://openfontlicense.org), testo completo nella cartella `licenze`.',
  '- Insegne dipinte con Lobster, Limelight, Old Standard TT, Great Vibes, Playfair Display SC e Federo, da Google Fonts: SIL Open Font License 1.1.', '',
  '## Musica e suoni', '', '- Tutto sintetizzato dal codice del gioco: nessuna registrazione, nessun campione.', '',

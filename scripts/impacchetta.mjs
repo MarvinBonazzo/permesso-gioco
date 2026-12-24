@@ -39,6 +39,13 @@ export const LISTE = {
     ['luce_f', ['.cache/uscita/uffizi/luce_f.png', 'e', 200]],
     ['luce_s', ['.cache/uscita/uffizi/luce_s.png', 'e', 230]],
   ]),
+  ponte: Object.fromEntries([
+    ['botteghe', [`${T}botteghe.png`, 'e', 235]],
+    ['muri', [`${T}muri.png`, 'e', 225]],
+    ['rive', [`${T}riva2.png`, 'e', 215]],
+    ['luce_f', ['.cache/uscita/ponte/luce_f.png', 'e', 215]],
+    ['luce_s', ['.cache/uscita/ponte/luce_s.png', 'e', 230]],
+  ]),
 };
 
 async function texture(src, dst, modo, q, scala) {

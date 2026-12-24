@@ -78,7 +78,7 @@ describe('giocatori finti', () => {
     expect(w).toBeLessThan(0.25);
   }, 240000);
 
-  it.each([['signoria', 3]] as const)('percorso %s: si può sempre finire senza urti, ma il bravo ci riesce ancora più di rado', async (percorso, livelli) => {
+  it.each([['signoria', 3], ['ponte', 3]] as const)('percorso %s: si può sempre finire senza urti, ma il bravo ci riesce ancora più di rado', async (percorso, livelli) => {
     const [p, b] = [await torneo('perfetto', 200, false, percorso), await torneo('bravo', 400, false, percorso)];
     expect(p.filter((x) => !x.won || x.hits)).toEqual([]);
     expect(p[0].hitsPerLevel.length).toBe(livelli);

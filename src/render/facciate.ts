@@ -1,6 +1,6 @@
 /** Facciate vere ripetute con istanze: un tipo = una foto raddrizzata e il suo rilievo. */
 import * as THREE from 'three';
-import { matFacciata } from './cityMat';
+import { matFacciata, type OpzFacciata } from './cityMat';
 
 export interface DatiFacciata { k: string; O: number[]; U: number[]; N: number[]; s: [number, number]; lm: number[]; t: number[] }
 
@@ -19,13 +19,13 @@ export interface Luogo {
 }
 
 /** Una maglia a istanze per ogni tipo di facciata presente nell'elenco. */
-export function creaFacciate(k: string, base: THREE.BufferGeometry, foto: THREE.Texture, luce: THREE.Texture, scala: number, S: THREE.Vector3, muro: number[], elenco: DatiFacciata[]): THREE.InstancedMesh {
+export function creaFacciate(k: string, base: THREE.BufferGeometry, foto: THREE.Texture, luce: THREE.Texture, scala: number, S: THREE.Vector3, muro: number[], elenco: DatiFacciata[], opz?: OpzFacciata): THREE.InstancedMesh {
   const el = elenco.filter((f) => f.k === k);
   // le coordinate si condividono fra i luoghi, solo le istanze sono nuove
   const b = new THREE.BufferGeometry();
   for (const n of ['position', 'normal', 'uv', 'uv1']) b.setAttribute(n, base.getAttribute(n));
   b.setIndex(base.getIndex());
-  const mesh = new THREE.InstancedMesh(b, matFacciata(foto, luce, scala, S, muro), el.length);
+  const mesh = new THREE.InstancedMesh(b, matFacciata(foto, luce, scala, S, muro, opz), el.length);
   const rett = new Float32Array(el.length * 4), tinta = new Float32Array(el.length * 3), nor = new Float32Array(el.length * 3);
   const M = new THREE.Matrix4();
   el.forEach((f, j) => {

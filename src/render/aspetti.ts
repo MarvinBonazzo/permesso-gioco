@@ -49,6 +49,8 @@ export function assegna(corso: Course): Map<number, Aspetto> {
         if (lui && c.length && r.chance(0.7)) { const [a, b] = r.pick(c); dai(t, a); dai(lui, b); }
         continue;
       }
+      if (t.statua) { dai(t, 'statua'); continue; }
+      if (t.vetrina) continue;
       // in posa per la foto c'è spesso una statua vivente
       if (t.posa) { if (libero('statua', t.sc) && r.chance(0.65)) dai(t, 'statua'); continue; }
       if (t.giro || t.spalle || t.catena !== undefined) continue;

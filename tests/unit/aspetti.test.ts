@@ -5,7 +5,7 @@ import { BoneStore, PAL } from '../../src/render/charMaterial';
 import { dressTourist } from '../../src/render/cast';
 
 describe('personaggi speciali', () => {
-  it.each(['duomo', 'signoria'] as const)('%s: dallo stesso seme sempre gli stessi, mai due uguali vicini', (p) => {
+  it.each(['duomo', 'signoria', 'ponte'] as const)('%s: dallo stesso seme sempre gli stessi, mai due uguali vicini', (p) => {
     usaPercorso(p);
     const visti = new Set<string>();
     for (let seme = 1; seme <= 12; seme++) {
@@ -16,10 +16,12 @@ describe('personaggi speciali', () => {
         const a = chi.get(t.id);
         if (!a) continue;
         visti.add(a);
+        // la statua che salta è una mossa, non una comparsata: può capitare più spesso
+        if (t.statua) { expect(a).toBe('statua'); dove.set(a, t.sc); continue; }
         expect(t.sc - (dove.get(a) ?? -1e9), `${a} al metro ${t.sc.toFixed(0)}`).toBeGreaterThan(60);
         dove.set(a, t.sc);
         // chi ha una mossa sua deve tenere in mano quello che gli serve
-        expect(t.giro || t.spalle, a).toBeFalsy();
+        expect(t.giro || t.spalle || t.vetrina, a).toBeFalsy();
         if (a === 'nonna') expect(t.trolley).toBe(true);
         if (a === 'statua') expect(t.posa).toBe(true);
       }

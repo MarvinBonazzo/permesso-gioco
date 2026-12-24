@@ -44,7 +44,7 @@ export const matAcqua = (uniforms: Record<string, THREE.IUniform>): THREE.Shader
     uniform mat4 uP; varying vec3 vW; varying vec2 vP; varying vec4 vS;
     void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vP = position.xz; vS = uP * w; gl_Position = projectionMatrix * viewMatrix * w; }`,
   fragmentShader: /* glsl */ `
-    uniform sampler2D uSpecchio, uOnde; uniform vec3 uCorpo, uFog, uSole, uCielo; uniform float uTempo, uVero, uFogK;
+    uniform sampler2D uSpecchio, uOnde; uniform vec3 uCorpo, uFog, uSole, uCielo, uBagliore; uniform float uTempo, uVero, uFogK;
     varying vec3 vW; varying vec2 vP; varying vec4 vS;
     void main(){
       vec3 V = cameraPosition - vW; float d = length(V); V /= d;
@@ -68,7 +68,7 @@ export const matAcqua = (uniforms: Record<string, THREE.IUniform>): THREE.Shader
       vec3 corpo = uCorpo * (0.86 + 0.3 * vento);
       vec3 col = mix(corpo, R, clamp(F * 1.12 + 0.05, 0.0, 0.93));
       float g = pow(max(dot(normalize(V + uSole), normalize(vec3(n.x * 0.42, 1.0, n.y * 0.42))), 0.0), 380.0);
-      col += vec3(1.0, 0.9, 0.72) * g * 9.0;
+      col += uBagliore * g * 9.0;
       col = mix(col, uFog, 1.0 - exp(-max(d - 14.0, 0.0) * uFogK * 0.7));
       gl_FragColor = vec4(col, 1.0);
       #include <tonemapping_fragment>
@@ -88,17 +88,18 @@ export class Acqua {
   attiva = true;
   private salta = 0;
 
-  constructor(private r: THREE.WebGLRenderer, x0: number, x1: number, z0: number, z1: number) {
+  constructor(private r: THREE.WebGLRenderer, x0: number, x1: number, z0: number, z1: number, o: { corpo?: THREE.Color; sole?: THREE.Vector3; bagliore?: THREE.Color; cielo?: THREE.Color } = {}) {
     this.rt = new THREE.WebGLRenderTarget(512, 256, { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: true, stencilBuffer: false });
     this.U = {
       ...COMUNI,
       uSpecchio: { value: this.rt.texture },
       uP: { value: this.P },
       uOnde: { value: onde() },
-      uCorpo: { value: new THREE.Color(0.115, 0.145, 0.085) },
-      uSole: { value: new THREE.Vector3(0.45, 0.71, 0.54).normalize() },
+      uCorpo: { value: o.corpo ?? new THREE.Color(0.115, 0.145, 0.085) },
+      uSole: { value: o.sole ?? new THREE.Vector3(0.45, 0.71, 0.54).normalize() },
+      uBagliore: { value: o.bagliore ?? new THREE.Color(1, 0.9, 0.72) },
       uVero: { value: 1 },
-      uCielo: { value: new THREE.Color(0.75, 0.95, 1.2) },
+      uCielo: { value: o.cielo ?? new THREE.Color(0.75, 0.95, 1.2) },
     };
     const g = new THREE.PlaneGeometry(x1 - x0, z1 - z0).rotateX(-Math.PI / 2).translate((x0 + x1) / 2, LIVELLO, (z0 + z1) / 2);
     this.mesh = new THREE.Mesh(g, matAcqua(this.U));

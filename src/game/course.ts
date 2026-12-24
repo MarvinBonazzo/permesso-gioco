@@ -82,6 +82,10 @@ export interface TouristDef {
   spalle?: boolean;
   /** fermo in posa per la foto */
   posa?: boolean;
+  /** sta col naso alla vetrina (1 = bottega a destra di chi corre), finché non fa un passo indietro in mezzo alla strada */
+  vetrina?: -1 | 1;
+  /** statua vivente: sembra un monumento, poi salta di lato */
+  statua?: boolean;
   /** a braccetto: 1 con chi ha a destra, -1 a sinistra, 0 da tutt'e due le parti (visto da chi corre) */
   catena?: -1 | 0 | 1;
   group?: number;
@@ -128,6 +132,8 @@ export const TROLLEY_BACK = 0.72;
 export const TROLLEY_HALF = 0.2;
 export const TROLLEY_HALF_DEPTH = 0.2;
 export const STICK_HALF = 0.09;
+/** dove sta chi guarda una vetrina: sul marciapiede, fuori dalla corsia (m dal centro) */
+export const VETRINA_X = 3.4;
 
 /** Tempo proprio del turista: 0 quando il protagonista lo incontra andando a velocità nominale. */
 export function ownTau(t: TouristDef, wave: WaveDef, tauWave: number): number {
@@ -312,7 +318,9 @@ export function passaggio(ts: readonly TouristDef[], sc: number, tau: number): n
 
 /** Vero se da vicino nessuna fila dell'ondata è mai una parete chiusa. */
 export function sempreAperta(ts: readonly TouristDef[]): boolean {
-  for (const t of ts) for (let tau = PORTA.da; tau > -0.05; tau -= 0.05) if (passaggio(ts, t.sc, tau) < PORTA.min) return false;
+  // la statua salta in un attimo: con lei si guarda più fitto
+  const passo = ts.some((t) => t.statua) ? 0.02 : 0.05;
+  for (const t of ts) for (let tau = PORTA.da; tau > -0.05; tau -= passo) if (passaggio(ts, t.sc, tau) < PORTA.min) return false;
   return true;
 }
 
@@ -727,6 +735,33 @@ function buildWave(c: Ctx, pattern: Pattern, gap: number, xg: number): TouristDe
       if (Math.abs(t.x - (xg + side * need)) > 0.05) return [];
       add(t);
       for (const x of fillSides(c, xg, gap, lv.fill * 0.8)) if (Math.abs(x - t.x) > 0.95) add(mk(c, walker(), x, { w, sc: c.sc + rng.range(-0.25, 0.4) }));
+      break;
+    }
+    case 'vetrine': {
+      // col naso alla vetrina; poi un passo indietro per vederla meglio, in mezzo alla strada e senza guardare
+      const n = rng.chance(0.7) ? 2 : 1, s0 = c.prev >= xg ? 1 : -1;
+      for (let i = 0; i < 2 && ts.length < n; i++) {
+        const side = (i ? -s0 : s0) as -1 | 1, k = rng.pick(['telefono', 'buste', 'cappellone', 'fotografo', 'gelato'] as Kind[]);
+        const x1 = xg + side * (gap / 2 + KIND_HALF[k] + rng.range(0, 0.1));
+        if (Math.abs(x1) > LANE_HALF - 0.45) continue;
+        const t = mk(c, k, x1, { w: 0, stop: 60, sc: c.sc + ts.length * rng.range(0.1, 0.7), vetrina: side });
+        const to = rng.range(0.32, 0.46), d = clamp((VETRINA_X - Math.abs(x1)) / 3, 0.45, 0.9);
+        t.moves.push({ from: to + d, to, x0: side * VETRINA_X, x1: t.x, warn: warnFor(c) });
+        add(t);
+      }
+      if (!ts.length) return [];
+      for (const x of fillSides(c, xg, gap, lv.fill * 0.8)) add(mk(c, walker(), x, { w, sc: c.sc + rng.range(-0.25, 0.4) }));
+      break;
+    }
+    case 'statua': {
+      // sta immobile dov'è il varco buono e sembra un monumento: all'ultimo salta di lato, piedistallo e tutto
+      const x1 = blockX(KIND_HALF.zaino);
+      const t = mk(c, 'zaino', x1, { w: 0, stop: 60, statua: true });
+      if (Math.abs(t.x - x1) > 0.05) return [];
+      const verso = Math.sign(xg - x1) || 1, from = clamp(xg + verso * rng.range(-0.15, 0.2), -2.15, 2.15), to = rng.range(0.32, 0.44);
+      t.moves.push({ from: to + rng.range(0.3, 0.4), to, x0: from, x1, warn: Math.max(0.42, warnFor(c)) });
+      add(t);
+      for (const x of fillSides(c, xg, gap, lv.fill * 0.8)) add(mk(c, walker(), x, { w, sc: c.sc + rng.range(-0.25, 0.45) }));
       break;
     }
     case 'trappola': {

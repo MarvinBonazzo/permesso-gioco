@@ -121,6 +121,8 @@ export interface TouristPoseInput {
   catena?: number;
   /** in posa per la foto */
   posa?: boolean;
+  /** 0..1: guarda la vetrina, poi alza il telefono e s'inarca all'indietro per farla entrare tutta */
+  vetrina?: number;
 }
 
 export function touristPose(p: Pose, rest: Rest, i: TouristPoseInput): void {
@@ -151,6 +153,12 @@ export function touristPose(p: Pose, rest: Rest, i: TouristPoseInput): void {
     p.rot(B.head, -0.08, 0, s * 0.22);
     p.rot(B.hips, 0, s * 0.25, s * 0.07);
     p.scale(B.mouth, 1.7, 1.5, 1);
+  }
+  if (i.vetrina !== undefined) {
+    const k = i.vetrina;
+    tmp.copy(p).rot(B.armL, -1.45, -0.2, 0.1).rot(B.foreL, -0.65).rot(B.armR, -1.45, 0.2, -0.1).rot(B.foreR, -0.65);
+    p.blendBones(tmp, k, [B.armL, B.armR, B.foreL, B.foreR]);
+    p.add(B.spine, 0.14 - 0.42 * k, 0, 0).add(B.head, 0.12 - 0.1 * k + sin(i.t * 0.9 + i.seed) * 0.1 * (1 - k), sin(i.t * 0.6 + i.seed) * 0.4 * (1 - k), 0);
   }
   if (i.giro) {
     tmp.copy(p).rot(B.armL, 0, 0, 1.42).rot(B.foreL, -0.1).rot(B.armR, 0, 0, -1.42).rot(B.foreR, -0.1).rot(B.head, -0.1, 0, 0);

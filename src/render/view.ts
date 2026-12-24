@@ -4,7 +4,7 @@
  */
 import * as THREE from 'three';
 import { GARMENTS, LEVELS, PLAYER, type Garment } from '../game/levels';
-import { KINDS, giroAmount, sweepAmount, touristS, touristX, TROLLEY_BACK, TROLLEY_LAG, type Course, type Kind, type TouristDef } from '../game/course';
+import { KINDS, giroAmount, sweepAmount, touristS, touristX, TROLLEY_BACK, VETRINA_X, TROLLEY_LAG, type Course, type Kind, type TouristDef } from '../game/course';
 import { Rng, clamp, lerp } from '../game/rng';
 import type { Sim, Tourist } from '../game/sim';
 import { BoneStore, CharMaterials, CharMesh, MAX_ROWS, PAL, SLOT, type Finezza } from './charMaterial';
@@ -200,6 +200,13 @@ export class GameView {
     this.propRows.clear();
     this.kindOf.clear();
     this.aspetti = corso ? assegna(corso) : new Map();
+    // chi sta alla vetrina per finta lascia il posto a chi poi fa il passo indietro davvero
+    this.scansate.clear();
+    const f: Frame = { world: 'servi', x: 0, z: 0, yaw: 0 };
+    for (const w of corso?.waves ?? []) for (const t of w.tourists) if (t.vetrina) {
+      const p = toWorld(frameAt(t.sc, f), t.vetrina * VETRINA_X);
+      this.comparse.forEach((c, i) => { if (c.luogo === f.world && Math.hypot(c.x - p.x, c.z - p.z) < 0.95) this.scansate.add(i); });
+    }
     this.fermi.clear();
     this.extras.length = 0;
     this.free.length = 0;
@@ -425,6 +432,7 @@ export class GameView {
     this.palDirty = false;
   }
 
+  private scansate = new Set<number>();
   /** Chi guarda le vetrine, fotografa o si affaccia sull'Arno: fuori corsia, fermi. */
   private drawComparse(run: boolean, s: number, f: Frame, dt: number, time: number): void {
     const fx = -Math.sin(f.yaw), fz = -Math.cos(f.yaw);
@@ -433,7 +441,7 @@ export class GameView {
       const dx = c.x - this.hero.x, dz = c.z - this.hero.z;
       const d = Math.hypot(dx, dz);
       let a = this.fermi.get(i);
-      if (c.luogo !== f.world || d > 78 || c.peso > this.vita || s > c.fino || s < c.da || (!run && d < 5.4)) {
+      if (c.luogo !== f.world || this.scansate.has(i) || d > 78 || c.peso > this.vita || s > c.fino || s < c.da || (!run && d < 5.4)) {
         if (a) {
           this.release(a.row);
           this.fermi.delete(i);
@@ -568,11 +576,11 @@ export class GameView {
       }
       a.lastX = qx;
       a.t += dt;
-      const stopped = d.stop !== undefined && tau <= d.stop;
-      const speed = stopped ? 0 : d.w;
+      const stopped = d.stop !== undefined && tau <= d.stop && !(d.vetrina && Math.abs(a.vx) > 0.3);
+      const speed = stopped ? 0 : d.w, bottega = d.vetrina ?? 0, m0 = d.moves[0];
       a.still += ((stopped ? 1 : 0) - a.still) * Math.min(1, dt * 14);
       a.gawk += ((stopped ? 1 : 0) - a.gawk) * Math.min(1, dt * 9);
-      const verso = d.spalle ? -1 : 1;
+      const verso = d.spalle || bottega ? -1 : 1;
       a.ph += (verso * (speed + Math.abs(a.vx) * 0.7) * dt * Math.PI * 2) / (STRIDE * a.size);
       if (a.bump >= 0) a.bump += dt;
 
@@ -599,20 +607,25 @@ export class GameView {
       let yaw = f.yaw + (d.spalle ? Math.PI : 0);
       if (d.giro) yaw += (d.seed & 1 ? 1 : -1) * Math.PI * 2 * ease((d.giro.from - tau) / (d.giro.from - d.giro.to));
 
+      // al marciapiede si sta uno scalino più su; la statua salta davvero
+      let su = bottega ? 0.12 * ease((Math.abs(qx) - 2.75) / 0.3) : 0;
+      if (bottega) { yaw += (bottega * Math.PI) / 2; eyes = sh = ft = 0; }
+      if (d.statua) su = 0.34 * Math.sin(Math.PI * clamp((m0.from - tau) / (m0.from - m0.to), 0, 1));
+
       const pt = toWorld(f, qx);
       // da lontano un passo di due centimetri non si vede: la posa si ricalcola un fotogramma sì e uno (o due) no
       const passo = ds > 44 ? 3 : ds > 24 ? 2 : 1, chi = this.aspetti.get(d.id);
       this.ferma = a.fatto && (this.stamp + a.row) % passo !== 0;
       if (!this.ferma) {
         touristPose(p, this.rests[d.kind].rest, {
-          kind: d.kind, chi, ph: a.ph, t: a.t, still: a.still, gawk: d.posa ? 0 : a.gawk, eyes: eyes * verso, shoulders: sh * verso, feet: ft * verso, vx: a.vx * verso,
-          sweep: sa, sweepSide: sw?.side ?? 1, bump: a.bump, seed: d.seed, giro, catena: d.catena, posa: d.posa,
+          kind: d.kind, chi, ph: a.ph, t: a.t, still: a.still, gawk: d.posa || d.statua || bottega ? 0 : a.gawk, eyes: eyes * verso, shoulders: sh * verso, feet: ft * verso, vx: bottega ? 0 : a.vx * verso,
+          sweep: sa, sweepSide: sw?.side ?? 1, bump: a.bump, seed: d.seed, giro, catena: d.catena, posa: d.posa, vetrina: bottega ? ease((m0.from + 0.75 - tau) / 0.3) : undefined,
         });
-        solve(p, this.rests[d.kind].rest, pt.x, 0, pt.z, yaw, a.size, this.store.data, this.store.rowOffset(a.row));
+        solve(p, this.rests[d.kind].rest, pt.x, su, pt.z, yaw, a.size, this.store.data, this.store.rowOffset(a.row));
         a.fatto = true;
       }
       const sun = this.sunFor(a, world, pt.x, pt.z, dt || 1);
-      this.gente(d.kind, chi, a.row, sun, Math.abs(ds));
+      this.gente(d.kind, chi, a.row, sun, Math.abs(ds), 0, bottega ? su : 0);
       this.drawHeld(d, a, tau, qs, qx, f, sun, sa);
       this.ferma = false;
       this.drawMarks(d, tau, f);

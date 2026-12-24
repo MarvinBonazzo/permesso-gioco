@@ -11,6 +11,7 @@ import { Magazzino } from './cityLoad';
 import { creaServi } from './cityServi';
 import { creaLungarno, type Lungarno } from './cityLungarno';
 import { creaUffizi } from './cityUffizi';
+import { creaPonte, type Ponte } from './cityPonte';
 import type { Luogo } from './facciate';
 import { greyLungarno, greyServi } from './greyworld';
 
@@ -18,9 +19,12 @@ const LUCI: Record<WorldId, LightRig> = {
   servi: { sunDir: new THREE.Vector3(-0.269, 0.819, 0.507), sunColor: new THREE.Color(3.5, 3.0, 2.35), sky: new THREE.Color(0.62, 0.68, 0.8), ground: new THREE.Color(0.52, 0.46, 0.38) },
   lungarno: { sunDir: new THREE.Vector3(0.45, 0.71, 0.54), sunColor: new THREE.Color(3.5, 3.0, 2.35), sky: new THREE.Color(0.8, 0.9, 1.08), ground: new THREE.Color(0.62, 0.55, 0.45) },
   uffizi: { sunDir: new THREE.Vector3(-0.333, 0.866, 0.373), sunColor: new THREE.Color(3.5, 3.0, 2.35), sky: new THREE.Color(0.66, 0.72, 0.84), ground: new THREE.Color(0.52, 0.47, 0.4) },
+  ponte: { sunDir: new THREE.Vector3(0.923, 0.242, 0.3).normalize(), sunColor: new THREE.Color(3.7, 2.35, 1.35), sky: new THREE.Color(0.74, 0.62, 0.58), ground: new THREE.Color(0.78, 0.58, 0.4) },
 };
+/** foschia: azzurra di mattina, dorata la sera */
+const FOSCHIA = COMUNI.uFog.value.clone(), FOSCHIA_SERA = new THREE.Color(0.7, 0.47, 0.32), VELO = COMUNI.uFogK.value, VELO_SERA = 0.0008;
 /** giro del cielo: nei due luoghi il sole sta alle spalle o di lato, e davanti restano azzurro e nuvole basse */
-const GIRO: Record<WorldId, number> = { servi: 0.08, lungarno: 0.36, uffizi: 0.02 };
+const GIRO: Record<WorldId, number> = { servi: 0.08, lungarno: 0.36, uffizi: 0.02, ponte: 0 };
 /** tratto in cui i due luoghi si vedono insieme, attraverso il sottopasso */
 const VEDE_DA = 246, LASCIA = 296, CIELO_NUOVO = 270.5;
 
@@ -120,10 +124,10 @@ async function riscalda(r: THREE.WebGLRenderer, l: Luogo & { acqua?: Lungarno['a
 export async function createCity(r: THREE.WebGLRenderer, progress: (k: number) => void, primo: WorldId): Promise<City> {
   const group = new THREE.Group();
   const m = new Magazzino(r, progress);
-  const luoghi: { servi?: Luogo; lungarno?: Lungarno; uffizi?: Luogo } = {};
+  const luoghi: { servi?: Luogo; lungarno?: Lungarno; uffizi?: Luogo; ponte?: Ponte } = {};
   const vuoto = (w: WorldId): THREE.Group => {
     const g = w === 'servi' ? greyServi() : w === 'lungarno' ? greyLungarno() : new THREE.Group();
-    if (w === 'uffizi') g.add(new THREE.Mesh(new THREE.PlaneGeometry(300, 900).rotateX(-Math.PI / 2).translate(0, 0, -200), new THREE.MeshLambertMaterial({ color: 0xb9ad98 })));
+    if (w === 'uffizi' || w === 'ponte') g.add(new THREE.Mesh(new THREE.PlaneGeometry(300, 900).rotateX(-Math.PI / 2).translate(0, 0, -200), new THREE.MeshLambertMaterial({ color: 0xb9ad98 })));
     g.add(new THREE.HemisphereLight(0xcfe3ff, 0x9a8870, 3.2));
     g.visible = false;
     group.add(g);
@@ -138,6 +142,7 @@ export async function createCity(r: THREE.WebGLRenderer, progress: (k: number) =
       let l: Luogo;
       if (w === 'servi') l = await creaServi(m);
       else if (w === 'uffizi') l = await creaUffizi(m, LUCI.uffizi);
+      else if (w === 'ponte') l = await creaPonte(m, r);
       else l = await creaLungarno(m, r, cielo?.map ?? (await m.foto('cielo.webp')), LUCI.lungarno);
       l.group.visible = false;
       group.add(l.group);
@@ -187,7 +192,7 @@ export async function createCity(r: THREE.WebGLRenderer, progress: (k: number) =
     update(dt, time, s, cam) {
       COMUNI.uTempo.value = time;
       const S = luoghi.servi, L = luoghi.lungarno;
-      const altrove = ora === 'uffizi', servi = ora === 'servi', insieme = !altrove && s > VEDE_DA && s < LASCIA;
+      const altrove = ora === 'uffizi' || ora === 'ponte', servi = ora === 'servi', insieme = !altrove && s > VEDE_DA && s < LASCIA;
       if (S) {
         S.group.visible = servi || insieme;
         metti(S.group, servi ? null : inversa);
@@ -200,12 +205,19 @@ export async function createCity(r: THREE.WebGLRenderer, progress: (k: number) =
       }
       if (grigi.servi) grigi.servi.visible = servi;
       if (grigi.lungarno) grigi.lungarno.visible = ora === 'lungarno';
-      if (grigi.uffizi) grigi.uffizi.visible = altrove;
-      const U = luoghi.uffizi;
-      if (U) {
-        U.group.visible = altrove;
-        if (altrove) U.update(dt, time, s, cam);
+      if (luoghi.ponte) luoghi.ponte.acqua.attiva = riflessi.valore;
+      for (const w of ['uffizi', 'ponte'] as const) {
+        const g = grigi[w], l = luoghi[w];
+        if (g) g.visible = ora === w;
+        if (!l) continue;
+        l.group.visible = ora === w;
+        if (ora === w) l.update(dt, time, s, cam);
       }
+      // la sera ha il suo cielo
+      const sera = ora === 'ponte' && !!luoghi.ponte;
+      COMUNI.uFog.value.copy(sera ? FOSCHIA_SERA : FOSCHIA);
+      COMUNI.uFogK.value = sera ? VELO_SERA : VELO;
+      if (cielo) cielo.mesh.visible = !sera;
       const g = servi && s > CIELO_NUOVO ? GIRO.lungarno - giro / (2 * Math.PI) : GIRO[ora];
       cielo?.gira(g);
       if (S?.group.visible) S.update(dt, time, s, cam);

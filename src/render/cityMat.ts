@@ -24,10 +24,12 @@ varying vec3 vW; varying vec2 vUv;
 `;
 
 /** Facciate vere, ripetute con istanze: ognuna ha il suo rettangolo nella carta della luce e la sua tinta d'intonaco. */
-export function matFacciata(map: THREE.Texture, luce: THREE.Texture, scala: number, sole: THREE.Vector3, muro: number[]): THREE.ShaderMaterial {
+/** `sole`: colore del sole sulle facciate (di mattina quello di base); `tutto`: la tinta prende tutta la facciata, non solo l'intonaco */
+export interface OpzFacciata { sole?: THREE.Color; tutto?: boolean }
+export function matFacciata(map: THREE.Texture, luce: THREE.Texture, scala: number, sole: THREE.Vector3, muro: number[], o: OpzFacciata = {}): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     uniforms: {
-      ...COMUNI, map: { value: map }, luce: { value: luce }, uScala: { value: scala }, uSole: { value: sole }, uMuro: { value: new THREE.Vector3(...muro) },
+      ...COMUNI, map: { value: map }, luce: { value: luce }, uScala: { value: scala }, uSole: { value: sole }, uMuro: { value: new THREE.Vector3(...muro) }, uSoleC: { value: o.sole ?? new THREE.Color(5.4, 4.65, 3.62) }, uTutto: { value: o.tutto ? 1 : 0 },
     },
     side: THREE.DoubleSide,
     vertexShader: /* glsl */ `
@@ -45,21 +47,21 @@ export function matFacciata(map: THREE.Texture, luce: THREE.Texture, scala: numb
       }`,
     fragmentShader: /* glsl */ `
       ${TESTA}
-      uniform sampler2D map, luce; uniform float uScala; uniform vec3 uMuro;
+      uniform sampler2D map, luce; uniform float uScala, uTutto; uniform vec3 uMuro, uSoleC;
       varying vec2 vUl; varying vec3 vTinta; varying vec4 vLato;
-      const vec3 SOLE = vec3(5.4, 4.65, 3.62);
       void main(){
         vec3 a = texture2D(map, vUv).rgb;
         float la = dot(a, vec3(0.3333)) + 0.004, lm = dot(uMuro, vec3(0.3333));
         float m = smoothstep(0.30, 0.12, distance(a / la, uMuro / lm)) * smoothstep(0.30, 0.62, la / lm);
+        m = max(m, uTutto);
         a *= mix(vec3(1.0), vTinta, m);
         vec3 L = texture2D(luce, vUl).rgb * uScala;
         float l = dot(L, vec3(0.3333));
         float f = vLato.z * 4.55;
         float vis = f > 0.3 ? smoothstep(0.30, 0.75, (l - 0.32) / f) : 0.0;
         // dove batte il sole, la strada chiara rimanda luce anche negli spessori in ombra
-        vec3 amb = max(L - SOLE * vLato.z * vis, vec3(0.10)) + vec3(0.30, 0.26, 0.21) * vis;
-        L = mix(L, SOLE * vLato.y * vis * 0.9 + amb * vLato.w, vLato.x);
+        vec3 amb = max(L - uSoleC * vLato.z * vis, vec3(0.10)) + vec3(0.30, 0.26, 0.21) * vis;
+        L = mix(L, uSoleC * vLato.y * vis * 0.9 + amb * vLato.w, vLato.x);
         vec3 c = a * L;
         ${FINE}
       }`,
