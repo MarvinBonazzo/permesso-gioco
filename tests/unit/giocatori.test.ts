@@ -1,6 +1,7 @@
 /**
- * I giocatori finti, su semi mai usati per la messa a punto. All'inizio il bravo doveva vincere una volta su
- * dieci: a giocarlo davvero era troppo facile, e lo era ancora a tre su cento. Adesso è una o due su cento.
+ * I giocatori finti, su semi mai usati per la messa a punto. Per un pezzo il bravo ha perso per colpa sua: puntava dritto
+ * alla mossa dopo e tagliava la strada addosso a chi stava ancora passando. Corretto quello, i primi due percorsi li vince
+ * sempre (e così chi gioca davvero): il difficile comincia da Ponte Vecchio, e lì i numeri sono quelli qui sotto.
  */
 import { availableParallelism } from 'node:os';
 import { mkdtempSync, rmSync, mkdirSync } from 'node:fs';
@@ -62,40 +63,28 @@ describe('giocatori finti', () => {
     expect(w / r.length).toBeLessThan(0.03);
   }, 240000);
 
-  it('il bravo vince di rado: è più dura della prima versione (dieci su cento)', async () => {
-    const r = await torneo('bravo', 400);
-    const w = r.filter((x) => x.won).length / r.length;
-    process.stdout.write(`bravo: vittorie ${(w * 100).toFixed(1)}% su ${r.length}\n`);
-    expect(w).toBeGreaterThan(0.002);
-    expect(w).toBeLessThan(0.045);
+  // Il percorso d'ingresso e gli Uffizi restano alla portata di chi ha la mano ferma: si comincia a soffrire da Ponte Vecchio.
+  it.each([['duomo', false], ['duomo', true], ['signoria', false]] as const)('il bravo sul percorso %s (telefono: %s) ce la fa quasi sempre', async (percorso, telefono) => {
+    const r = await torneo('bravo', 120, telefono, percorso);
+    expect(r.filter((x) => x.won).length / r.length).toBeGreaterThan(0.9);
   }, 240000);
 
-  it('sul telefono lo stesso giocatore se la cava meglio, ma non è una passeggiata', async () => {
-    const r = await torneo('bravo', 400, true);
-    const w = r.filter((x) => x.won).length / r.length;
-    process.stdout.write(`bravo sul telefono: vittorie ${(w * 100).toFixed(1)}% su ${r.length}\n`);
-    expect(w).toBeGreaterThan(0.02);
-    expect(w).toBeLessThan(0.25);
-  }, 240000);
-
-  it.each([['signoria', 3, 9], ['ponte', 3, 12]] as const)('percorso %s: si può sempre finire senza urti, ma il bravo ci riesce ancora più di rado', async (percorso, livelli, ultimo) => {
-    const [p, b] = [await torneo('perfetto', 200, false, percorso), await torneo('bravo', 400, false, percorso)];
+  it('agli Uffizi si può sempre finire senza urti', async () => {
+    const p = await torneo('perfetto', 200, false, 'signoria');
     expect(p.filter((x) => !x.won || x.hits)).toEqual([]);
-    expect(p[0].hitsPerLevel.length).toBe(livelli);
-    const w = b.filter((x) => x.won).length / b.length;
-    process.stdout.write(`${percorso}: bravo ${(w * 100).toFixed(1)}% su ${b.length}, durata ${(p.reduce((a, x) => a + x.time, 0) / p.length).toFixed(0)} s\n`);
-    // le vittorie si contano sulle dita: per sapere che non è un muro si guarda quanti vedono l'ultimo livello
-    expect(b.filter((x) => x.level === ultimo).length / b.length).toBeGreaterThan(0.04);
-    expect(w).toBeLessThan(0.035);
+    expect(p[0].hitsPerLevel.length).toBe(3);
   }, 240000);
 
-  it('il percorso segreto è quasi impossibile, ma un passaggio c’è sempre', async () => {
-    const [p, b] = [await torneo('perfetto', 300, false, 'inferno'), await torneo('bravo', 400, false, 'inferno')];
+  it.each([['ponte', 12, [0.03, 0.2], [0.12, 0.45]], ['inferno', 15, [0, 0.04], [0.005, 0.15]]] as const)('percorso %s: si può sempre finire senza urti, ma anche il bravo ci lascia i vestiti', async (percorso, ultimo, pc, tel) => {
+    const p = await torneo('perfetto', 300, false, percorso);
     expect(p.length).toBe(300);
     expect(p.filter((x) => !x.won || x.hits)).toEqual([]);
-    const w = b.filter((x) => x.won).length / b.length, oltre = b.filter((x) => x.level > 13).length / b.length;
-    process.stdout.write(`inferno: bravo ${(w * 100).toFixed(1)}% su ${b.length}, oltre il primo livello ${(oltre * 100).toFixed(0)}%\n`);
-    expect(w).toBeLessThan(0.006);
-    expect(oltre, 'il secondo livello almeno si deve vedere').toBeGreaterThan(0.4);
+    const b = await torneo('bravo', 400, false, percorso), t = await torneo('bravo', 250, true, percorso);
+    const vince = (r: RunResult[]): number => r.filter((x) => x.won).length / r.length;
+    const infondo = b.filter((x) => x.level === ultimo).length / b.length;
+    process.stdout.write(`${percorso}: bravo ${(vince(b) * 100).toFixed(1)}%, sul telefono ${(vince(t) * 100).toFixed(1)}%, vede l'ultimo livello ${(infondo * 100).toFixed(0)}%, durata ${(p.reduce((a, x) => a + x.time, 0) / p.length).toFixed(0)} s\n`);
+    for (const [w, [min, max]] of [[vince(b), pc], [vince(t), tel]] as const) { expect(w).toBeGreaterThanOrEqual(min); expect(w).toBeLessThan(max); }
+    // non dev'essere un muro: l'ultimo livello si deve vedere spesso
+    expect(infondo).toBeGreaterThan(0.25);
   }, 240000);
 });

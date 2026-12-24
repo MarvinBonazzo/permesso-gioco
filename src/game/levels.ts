@@ -1,6 +1,6 @@
 /**
  * Regole del gioco: tutti i numeri che contano stanno qui.
- * I valori sono stati regolati con i giocatori finti (vedi tests/unit/bilanciamento.test.ts).
+ * I valori sono stati regolati con i giocatori finti (vedi tests/unit/giocatori.test.ts).
  */
 /** Lunghezza del percorso scelto (m): cambia con `scegliPercorso`. */
 export let COURSE_LEN = 600;
@@ -10,7 +10,7 @@ export const CORSIA = 1.1;
 export const CORSIE = [-2 * CORSIA, -CORSIA, 0, CORSIA, 2 * CORSIA] as const;
 /** Mezza larghezza della strada giocabile (m): le cinque corsie, arrotondate alle caselle da 4 cm del generatore. */
 export const LANE_HALF = 2.76;
-/** Le corsie si vedono solo nei primi `metri` della partita, poi in altri `sfuma` svaniscono e ci si arrangia. La scia compare `anticipo` secondi prima della fila. */
+/** Come si gioca (scia, velo rosso e due frasi) si spiega una volta sola: nei primi `metri` del primo livello, poi in altri `sfuma` svanisce. La scia compare `anticipo` secondi prima della fila. */
 export const GUIDA = { metri: 45, sfuma: 15, anticipo: 2 } as const;
 
 export const PLAYER = {
@@ -56,8 +56,12 @@ export const MURO = { scorre: 0.85, ultimi: 34 } as const;
  */
 export const PUNTI = {
   metro: 20, pelo: 100, serie: 5, arrivo: 10000, vestito: 2000,
-  infilata: 150, calciante: 300, fiorino: 100, tris: 200, panni: 250, pieno: 2000, pulito: 1000, intatto: 5000,
+  infilata: 150, scarto: 100, mimo: 300, bravo: 250, calciante: 300, fiorino: 100, tris: 200, panni: 250, pieno: 2000, pulito: 1000, intatto: 5000,
 } as const;
+/** Le lodi: dopo quante file di seguito senza farsi toccare arriva la prossima. Ognuna vale `PUNTI.bravo` per il suo grado. */
+export const LODI = [7, 15, 25, 36, 48, 62] as const;
+/** Uno scarto è uno scarto se `prima` secondi fa si era ancora sulla strada di chi si è evitato; non se ne contano due a meno di `ogni` secondi. */
+export const SCARTO = { prima: 0.36, ogni: 2.6 } as const;
 export const puntiPelo = (serie: number): number => PUNTI.pelo * Math.min(PUNTI.serie, serie);
 
 /** I vestiti del protagonista, nell'ordine in cui li perde. */
@@ -88,7 +92,11 @@ export type Pattern =
   | 'piccioni'
   | 'tombino'
   | 'bassotto'
-  | 'botte';
+  | 'botte'
+  | 'mimo'
+  | 'bandiera'
+  | 'trenino'
+  | 'trecarte';
 
 export type PlaceId = 'servi' | 'lungarno-est' | 'lungarno-ovest' | 'uffizi' | 'signoria' | 'ponte' | 'gola' | 'dite' | 'cocito';
 
@@ -120,6 +128,12 @@ export interface LevelDef {
   laundry: boolean;
   /** quante volte dietro a un varco unico c'è un calciante a fare la guardia, 0..1 */
   difesa?: number;
+  /** quanto bisogna essere svelti di lato perché il passaggio garantito basti (m/s); se manca vale `COMFORT` */
+  lesto?: number;
+  /** le mosse arrivano più tardi e più secche: moltiplica tutti i loro tempi (1 = come sono scritte) */
+  tardi?: number;
+  /** secondi di strada libera dietro a un varco unico; se manca vale `STRETTOIA.dietro` */
+  dietro?: number;
 }
 
 const DUOMO: LevelDef[] = [
@@ -182,46 +196,47 @@ const SIGNORIA: LevelDef[] = [
   },
 ];
 
+// Da qui in poi si fa sul serio: file fittissime, mosse tardive e secche, e le quattro mosse che negli altri percorsi non ci sono.
 const PONTE: LevelDef[] = [
   {
     id: 10, place: 'ponte', from: 0, to: 176, speed: 9, speedEnd: 9.5,
-    warn: 0.38, warnChance: 0.55, minGap: 0.8, beat: [0.61, 0.52], free: 16, tail: 1.2,
+    warn: 0.38, warnChance: 0.3, minGap: 0.8, beat: [0.359, 0.304], free: 16, tail: 1.2,
     fill: 1, move: 0.94,
-    weights: { vetrine: 1.7, comitiva: 0.6, selfie: 0.5, muro: 1.26, slalom: 0.9, zigzag: 0.9, catena: 0.6, giravolta: 0.6, coppia: 0.49, fermo: 0.3, botte: 0.8, bassotto: 0.65, piccioni: 0.5 }, laundry: true, difesa: 0.6,
+    weights: { mimo: 4, bandiera: 5, trenino: 3.4, trecarte: 4.6, vetrine: 1.7, comitiva: 0.6, selfie: 0.5, muro: 1.26, slalom: 0.9, zigzag: 0.9, catena: 0.6, giravolta: 0.6, coppia: 0.49, fermo: 0.3, botte: 0.8, bassotto: 0.65, piccioni: 0.5 }, laundry: true, difesa: 0.6, tardi: 0.53, dietro: 0.43, lesto: 4.1,
   },
   {
-    id: 11, place: 'ponte', from: 176, to: 338, speed: 9.8, speedEnd: 10.3,
-    warn: 0, warnChance: 0, minGap: 0.8, beat: [0.61, 0.515], free: 14, tail: 1.2,
+    id: 11, place: 'ponte', from: 176, to: 338, speed: 10, speedEnd: 10.6,
+    warn: 0, warnChance: 0, minGap: 0.8, beat: [0.294, 0.248], free: 14, tail: 1.2,
     fill: 1, move: 0.96,
-    weights: { statua: 1.6, attraversa: 0.6, finta: 0.8, trappola: 1.68, muro: 1.89, slalom: 1.26, indietro: 0.6, zigzag: 1.05, selfie: 0.4, giravolta: 0.5, tombino: 1.15, botte: 0.7, piccioni: 0.5 }, laundry: true, difesa: 0.65,
+    weights: { mimo: 6, bandiera: 8, trenino: 5, trecarte: 7, statua: 1.6, attraversa: 0.6, finta: 0.8, trappola: 1.68, muro: 1.89, slalom: 1.26, indietro: 0.6, zigzag: 1.05, selfie: 0.4, giravolta: 0.5, tombino: 1.15, botte: 0.7, piccioni: 0.5 }, laundry: true, difesa: 0.65, tardi: 0.435, dietro: 0.39, lesto: 4.4,
   },
   {
-    id: 12, place: 'ponte', from: 338, to: 500, speed: 10.6, speedEnd: 11.3,
-    warn: 0.34, warnChance: 0.35, minGap: 0.8, beat: [0.585, 0.48], free: 14, tail: 1.2,
+    id: 12, place: 'ponte', from: 338, to: 500, speed: 11, speedEnd: 11.8,
+    warn: 0.34, warnChance: 0.2, minGap: 0.8, beat: [0.239, 0.193], free: 14, tail: 1.2,
     fill: 1, move: 0.96,
-    weights: { muro: 3.08, statua: 0.9, vetrine: 0.8, comitiva: 0.6, slalom: 1.76, trappola: 1.76, finta: 0.5, catena: 0.6, giravolta: 0.5, attraversa: 0.4, zigzag: 1.1, tombino: 1.3, botte: 0.9, bassotto: 0.6, piccioni: 0.5 }, laundry: true, difesa: 0.7,
+    weights: { mimo: 8, bandiera: 11, trenino: 7, trecarte: 10, muro: 3.08, statua: 0.9, vetrine: 0.8, comitiva: 0.6, slalom: 1.76, trappola: 1.76, finta: 0.5, catena: 0.6, giravolta: 0.5, attraversa: 0.4, zigzag: 1.1, tombino: 1.3, botte: 0.9, bassotto: 0.6, piccioni: 0.5 }, laundry: true, difesa: 0.7, tardi: 0.372, dietro: 0.35, lesto: 4.7,
   },
 ];
 
 /** Il percorso segreto, l'Inferno: quasi impossibile, ma un passaggio c'è sempre. */
 const INFERNO: LevelDef[] = [
   {
-    id: 13, place: 'gola', from: 0, to: 200, speed: 10.9, speedEnd: 11.5,
-    warn: 0.36, warnChance: 0.5, minGap: 0.8, beat: [0.59, 0.48], free: 20, tail: 1.2,
+    id: 13, place: 'gola', from: 0, to: 200, speed: 11.1, speedEnd: 11.8,
+    warn: 0.36, warnChance: 0.2, minGap: 0.8, beat: [0.271, 0.221], free: 20, tail: 1.2,
     fill: 1, move: 0.96,
-    weights: { fiammata: 2.56, masso: 1.0, muro: 2.6, comitiva: 0.5, selfie: 0.6, slalom: 1.56, zigzag: 1.3, catena: 0.6, giravolta: 0.6, coppia: 0.35, finta: 0.4, bassotto: 1, tombino: 0.9 }, laundry: true, difesa: 0.7,
+    weights: { mimo: 7, bandiera: 9, trenino: 6, trecarte: 8, fiammata: 2.56, masso: 1.0, muro: 2.6, comitiva: 0.5, selfie: 0.6, slalom: 1.56, zigzag: 1.3, catena: 0.6, giravolta: 0.6, coppia: 0.35, finta: 0.4, bassotto: 1, tombino: 0.9 }, laundry: true, difesa: 0.7, tardi: 0.42, dietro: 0.38, lesto: 4.5,
   },
   {
-    id: 14, place: 'dite', from: 200, to: 400, speed: 11.7, speedEnd: 12.4,
-    warn: 0, warnChance: 0, minGap: 0.8, beat: [0.54, 0.45], free: 16, tail: 1.2,
+    id: 14, place: 'dite', from: 200, to: 400, speed: 12, speedEnd: 12.8,
+    warn: 0, warnChance: 0, minGap: 0.8, beat: [0.209, 0.175], free: 16, tail: 1.2,
     fill: 1, move: 0.96,
-    weights: { fiammata: 5.2, masso: 0.6, statua: 0.8, attraversa: 0.5, finta: 0.6, trappola: 2.88, muro: 4.8, slalom: 3.84, indietro: 0.6, zigzag: 2.88, giravolta: 0.5, coppia: 0.28, tombino: 2.1, bassotto: 1 }, laundry: true, difesa: 0.8,
+    weights: { mimo: 15, bandiera: 20, trenino: 13, trecarte: 17, fiammata: 5.2, masso: 0.6, statua: 0.8, attraversa: 0.5, finta: 0.6, trappola: 2.88, muro: 4.8, slalom: 3.84, indietro: 0.6, zigzag: 2.88, giravolta: 0.5, coppia: 0.28, tombino: 2.1, bassotto: 1 }, laundry: true, difesa: 0.8, tardi: 0.365, dietro: 0.34, lesto: 4.75,
   },
   {
-    id: 15, place: 'cocito', from: 400, to: 600, speed: 12.8, speedEnd: 14,
-    warn: 0.32, warnChance: 0.3, minGap: 0.8, beat: [0.52, 0.43], free: 14, tail: 1.0,
+    id: 15, place: 'cocito', from: 400, to: 600, speed: 13.2, speedEnd: 14.5,
+    warn: 0.32, warnChance: 0.1, minGap: 0.8, beat: [0.184, 0.152], free: 14, tail: 1.0,
     fill: 1, move: 0.96,
-    weights: { fiammata: 4.68, masso: 0.8, muro: 6.4, comitiva: 0.8, slalom: 5.12, trappola: 2.88, statua: 0.6, catena: 0.4, giravolta: 0.5, attraversa: 0.4, zigzag: 3.2, coppia: 0.28, bassotto: 1.6, tombino: 1.5 }, laundry: true, difesa: 0.85,
+    weights: { mimo: 18, bandiera: 25, trenino: 16, trecarte: 20, fiammata: 4.68, masso: 0.8, muro: 6.4, comitiva: 0.8, slalom: 5.12, trappola: 2.88, statua: 0.6, catena: 0.4, giravolta: 0.5, attraversa: 0.4, zigzag: 3.2, coppia: 0.28, bassotto: 1.6, tombino: 1.5 }, laundry: true, difesa: 0.85, tardi: 0.333, dietro: 0.32, lesto: 4.85,
   },
 ];
 
@@ -243,6 +258,8 @@ export function scegliPercorso(id: PercorsoId): void {
   LEVELS = PERCORSO.livelli;
   COURSE_LEN = PERCORSO.lungo;
 }
+/** Le istruzioni a terra ci sono solo dove si comincia: al primo livello, partendo dall'inizio. */
+export const siSpiega = (startS: number): boolean => PERCORSO.id === 'duomo' && startS === 0;
 /** Il percorso a cui appartiene un livello (i livelli sono numerati di seguito). */
 export const percorsoDi = (livello: number): PercorsoId => PERCORSI.find((p) => p.livelli.some((l) => l.id === livello))?.id ?? 'duomo';
 export const livello = (id: number): LevelDef => LEVELS.find((l) => l.id === id) ?? LEVELS[0];

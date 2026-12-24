@@ -7,7 +7,7 @@ import { createServer } from 'vite';
 const [scaletta, out = 'shots/sfilata'] = process.argv.slice(2);
 mkdirSync(out, { recursive: true });
 const { default: scene } = await import(pathToFileURL(resolve(scaletta)).href);
-const vite = await createServer({ server: { port: 0, host: '127.0.0.1' }, logLevel: 'error', cacheDir: '.cache/vite' });
+const vite = await createServer({ server: { port: 0, host: '127.0.0.1', watch: null }, optimizeDeps: { entries: ['scripts/sfilata.html'], include: ['three'] }, logLevel: 'error', cacheDir: '.cache/vite-sfilata' });
 await vite.listen();
 const url = `http://127.0.0.1:${vite.httpServer.address().port}/scripts/sfilata.html`;
 const b = await chromium.launch({ channel: 'chromium', args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] });

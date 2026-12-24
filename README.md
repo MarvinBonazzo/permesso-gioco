@@ -40,7 +40,14 @@ E non ci sono solo persone. Lo stormo di piccioni che si alza e va a posarsi nel
 
 ![Piccioni, tombino, bassotto e botte](docs/ostacoli.jpg)
 
-Per terra si vedono appena appena cinque corsie sottilissime. Nei primi 60 metri ci sono anche le istruzioni: la scia verde dice dove passare, il rosso dove c'è qualcuno. Poi bisogna arrangiarsi. Le corsie non obbligano a niente: ci si muove liberi, anche fra l'una e l'altra.
+Da Ponte Vecchio in poi si fa sul serio, e arrivano altri quattro impicci:
+
+- **il mimo** ti copia corsia per corsia, poi si pianta: va scartato all'ultimo;
+- **lo sbandieratore** chiude una corsia con la bandiera, se la passa sopra la testa e chiude quella dall'altra parte;
+- **il trenino** viene avanti dritto, mani sulle spalle, e poi taglia la strada come una biscia;
+- **le tre carte**: una fila intera con un varco solo, che cambia posto due volte.
+
+Per terra si vedono appena appena cinque corsie sottilissime. Nei primi 60 metri del primo livello ci sono anche le istruzioni: la scia verde dice dove passare, il rosso dove c'è qualcuno. Poi, e in tutti gli altri percorsi, bisogna arrangiarsi. Le corsie non obbligano a niente: ci si muove liberi, anche fra l'una e l'altra.
 
 ## Punti
 
@@ -49,6 +56,9 @@ Per terra si vedono appena appena cinque corsie sottilissime. Nei primi 60 metri
 | Ogni metro | 20 |
 | Per un pelo: sfiorare un turista senza toccarlo | 100, e in serie fino a 500 |
 | Fra du' fochi: passare in mezzo a due persone vicine | 150 |
+| Dribbling: cambiare corsia proprio all'ultimo davanti a qualcuno | 100 |
+| Bravo, Bravissimo, Fenomeno…: tante file di seguito senza farsi toccare | 250, poi 500, fino a 1.500; un urto fa ripartire da capo |
+| Fregato i' mimo: scartarlo quando si pianta | 300 |
 | Dribblato: superare il calciante in maglia che ti sbarra la strada | 300 |
 | Fiorino d'oro raccolto | 100, e altri 200 se si prendono tutti e tre |
 | Panni stesi, se manca un vestito | 250 e il vestito torna addosso |

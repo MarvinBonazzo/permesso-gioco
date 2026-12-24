@@ -127,10 +127,17 @@ export interface TouristPoseInput {
   posa?: boolean;
   /** dà la mano a chi ha accanto: 1 = braccio sinistro, -1 = destro */
   mano?: -1 | 1;
+  /** la bandiera: -1 = tutta alla sua destra, 0 = sopra la testa, 1 = tutta alla sua sinistra */
+  bandiera?: number;
+  /** il mimo: 0 = sta copiando, 1 = s'è piantato */
+  mimo?: number;
+  /** che posto ha nel trenino: 0 è il capotreno */
+  vagone?: number;
   /** 0..1: guarda la vetrina, poi alza il telefono e s'inarca all'indietro per farla entrare tutta */
   vetrina?: number;
 }
 
+const clampa = (x: number): number => Math.max(-1, Math.min(1, x));
 export function touristPose(p: Pose, rest: Rest, i: TouristPoseInput): void {
   p.reset();
   const g = (i.chi && ANDATURA[i.chi]) || WALK;
@@ -164,6 +171,31 @@ export function touristPose(p: Pose, rest: Rest, i: TouristPoseInput): void {
     p.rot(B.armL, -1.5, -0.12, 0.12).rot(B.foreL, -0.35).rot(B.armR, -1.5, 0.12, -0.12).rot(B.foreR, -0.35);
     p.add(B.spine, 0.3, 0, 0).add(B.chest, 0.18, sin(i.ph) * 0.14, 0).add(B.head, -0.34, 0, sin(i.ph) * 0.08);
     p.scale(B.mouth, 1.5, 1.7 + max(0, sin(i.t * 6)) * 1.4, 1);
+  }
+  if (i.bandiera !== undefined) {
+    // tutt'e due le mani sull'asta: di lato le braccia si stendono, al centro vanno sopra la testa
+    const b = i.bandiera, k = Math.abs(b), su = 1 - k;
+    p.rot(B.armL, -1.35 - su * 1.25, b * 0.5, 0.05 + b * 0.35).rot(B.foreL, -0.75 + su * 0.35, -0.35, 0);
+    p.rot(B.armR, -1.35 - su * 1.25, b * 0.5, -0.05 + b * 0.35).rot(B.foreR, -0.75 + su * 0.35, 0.35, 0);
+    p.rot(B.chest, -0.06, b * 0.42, -b * 0.16).rot(B.spine, -0.04, b * 0.2, -b * 0.1).rot(B.head, -0.05 - su * 0.25, b * 0.3, b * 0.1);
+    p.scale(B.mouth, 1.35, 1.3 + su * 1.9, 1);
+  }
+  if (i.mimo !== undefined) {
+    // copia: tasta un muro che un c'è, a palme aperte. Quando si pianta, allarga le mani e strabuzza gli occhi.
+    const f = i.mimo, a = sin(i.t * 7), v = clampa(i.vx * 0.5);
+    p.rot(B.armL, -1.15 - a * 0.22 * (1 - f), 0, 0.42 + f * 0.25).rot(B.foreL, -1.15 + a * 0.2 * (1 - f) + f * 0.2, 0.1, 0).rot(B.handL, -0.7);
+    p.rot(B.armR, -1.15 + a * 0.22 * (1 - f), 0, -0.42 - f * 0.25).rot(B.foreR, -1.15 - a * 0.2 * (1 - f) + f * 0.2, -0.1, 0).rot(B.handR, -0.7);
+    p.add(B.head, -0.04, v * 0.3, sin(i.t * 3.5) * 0.14 * (1 - f)).add(B.chest, 0, 0, -v * 0.14);
+    p.scale(B.mouth, 1.1 + f * 0.3, 1.1 + f * 2.2, 1).scale(B.eyes, 1 + f * 0.14, 1 + f * 0.3, 1);
+    p.move(B.brows, 0, 0.018 + f * 0.022, 0);
+  }
+  if (i.vagone !== undefined) {
+    // mani sulle spalle di chi è davanti, e un calcetto di qua e uno di là; il capotreno tira il fischio
+    const c = sin(i.t * 7.4 - i.vagone * 0.55), giu = max(0, c);
+    if (i.vagone) p.rot(B.armL, -1.38, 0, 0.06).rot(B.foreL, -0.14).rot(B.armR, -1.38, 0, -0.06).rot(B.foreR, -0.14);
+    else p.rot(B.armR, -2.75 + giu * 0.4, 0, -0.18).rot(B.foreR, -0.35 - giu * 0.9, 0, 0).rot(B.armL, 0.05 + c * 0.5, 0, 0.3).rot(B.foreL, -1.45, 0, 0);
+    p.add(B.head, -0.08, 0, c * 0.2).add(B.spine, 0, 0, c * 0.12).add(B.hips, 0, 0, -c * 0.1);
+    p.scale(B.mouth, 1.35, 1.5 + max(0, sin(i.t * 7.4)) * 2.3, 1);
   }
   if (i.posa && i.chi !== 'statua') {
     // sorriso tirato e braccia al cielo, o mano sul fianco e ditino

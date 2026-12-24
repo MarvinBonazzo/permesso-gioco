@@ -10,7 +10,7 @@ import { PrimBuilder } from './prim';
 import { ease } from './anim';
 import { toWorld, type Frame } from './path';
 
-export type Ostacolo = 'piccioni' | 'tombino' | 'arca' | 'bassotto' | 'cerbero' | 'botte';
+export type Ostacolo = 'piccioni' | 'tombino' | 'arca' | 'bassotto' | 'cerbero' | 'botte' | 'bandiera' | 'insegna';
 type V = [number, number, number];
 const PI = Math.PI;
 
@@ -125,7 +125,41 @@ function botte(p: PrimBuilder): void {
   for (const s of [1, -1]) p.box(0, S.accB, [s * 1.005, 0, 0], [0.03, 0.17, 1.42]).cyl(0, S.accC, [s * 1.02, -0.3, 0], 0.09, 0.09, 0.08, 8, [0, 0, PI / 2]);
 }
 
-const FORME: Record<Ostacolo, (p: PrimBuilder) => void> = { piccioni, tombino, arca, bassotto: (p) => cane(p, false), cerbero: (p) => cane(p, true), botte };
+/** Un giglio di Firenze, alto 2 e centrato: tre petali, i due stami e la fascia. */
+function giglio(): THREE.Shape[] {
+  const c = new THREE.Shape(), out = [c];
+  c.moveTo(0, 1.02); c.bezierCurveTo(0.34, 0.6, 0.34, 0.2, 0.1, -0.22); c.lineTo(-0.1, -0.22); c.bezierCurveTo(-0.34, 0.2, -0.34, 0.6, 0, 1.02);
+  for (const s of [1, -1]) {
+    const p = new THREE.Shape(), g = new THREE.Shape(), b = new THREE.Shape();
+    p.moveTo(s * 0.16, -0.22); p.bezierCurveTo(s * 0.3, 0.3, s * 0.52, 0.72, s * 0.86, 0.5); p.bezierCurveTo(s * 1.06, 0.34, s * 0.98, 0.02, s * 0.72, 0.04); p.bezierCurveTo(s * 0.86, 0.2, s * 0.78, 0.34, s * 0.66, 0.3); p.bezierCurveTo(s * 0.5, 0.22, s * 0.4, 0, s * 0.36, -0.22); p.closePath();
+    g.moveTo(s * 0.1, -0.44); g.bezierCurveTo(s * 0.16, -0.72, s * 0.34, -0.9, s * 0.58, -0.78); g.bezierCurveTo(s * 0.46, -0.6, s * 0.36, -0.52, s * 0.3, -0.44); g.closePath();
+    b.moveTo(s * 0.3, 0.62); b.bezierCurveTo(s * 0.36, 0.78, s * 0.46, 0.86, s * 0.5, 0.98); b.bezierCurveTo(s * 0.56, 0.84, s * 0.46, 0.7, s * 0.36, 0.56); b.closePath();
+    out.push(p, g, b);
+  }
+  const f = new THREE.Shape(), z = new THREE.Shape();
+  f.moveTo(-0.42, -0.25); f.lineTo(0.42, -0.25); f.lineTo(0.42, -0.41); f.lineTo(-0.42, -0.41); f.closePath();
+  z.moveTo(-0.09, -0.44); z.lineTo(0.09, -0.44); z.lineTo(0, -1.02); z.closePath();
+  return [...out, f, z];
+}
+/** Asta in verticale lungo Y, il drappo sventola verso +X. Ossa: 0 = asta, 1-4 = quattro strisce di stoffa, incernierate una all'altra. */
+const DRAPPO = { da: 0.5, a: 1.42, largo: 0.92, strisce: 4 };
+function bandiera(p: PrimBuilder, piena: boolean): void {
+  const { da, a, largo, strisce } = DRAPPO, passo = largo / strisce, h = a - da, cy = (a + da) / 2;
+  p.tube(0, S.accB, [0, -0.28, 0], [0, a + 0.05, 0], 0.019, 0.016, 7).ball(0, S.accC, [0, a + 0.1, 0], [0.034, 0.062, 0.034], 8).ball(0, S.accC, [0, -0.3, 0], 0.03, 7);
+  const osso = (x: number): [number, number, number] => { const q = clamp(x / passo, 0, strisce - 1e-3), i = Math.floor(q), k = q - i; return k < 0.5 && i ? [i, i + 1, 0.5 - k] : k >= 0.5 && i < strisce - 1 ? [i + 1, i + 2, 1.5 - k] : [i + 1, 0, 1]; };
+  // davanti e dietro, col bordo di un altro colore
+  for (const s of [1, -1]) {
+    const banda = (slot: number, x0: number, x1: number, y0: number, y1: number, n: number, m: number, z: number): void => { p.tela(slot, n, m, (u, v) => { const t = s > 0 ? u : 1 - u; return [x0 + (x1 - x0) * t, y1 - (y1 - y0) * v, s * z]; }, (u) => osso(x0 + (x1 - x0) * (s > 0 ? u : 1 - u)), () => 1, () => [0, 0, s]); };
+    banda(S.accA, 0, largo, da, a, 12, 1, 0.004);
+    banda(S.vivo, 0.02, largo, a - 0.075, a, 12, 1, 0.007); banda(S.vivo, 0.02, largo, da, da + 0.075, 12, 1, 0.007); banda(S.vivo, largo - 0.075, largo, da, a, 2, 4, 0.0075);
+    if (piena) {
+      const r = h * 0.35;
+      p.decalco(S.vivo, giglio(), 4, (x, y) => { const X = largo * 0.48 + x * r * 0.95; return { p: [X, cy + y * r, s * 0.0085], n: [0, 0, s], o: osso(X) }; });
+    }
+  }
+}
+
+const FORME: Record<Ostacolo, (p: PrimBuilder) => void> = { piccioni, tombino, arca, bassotto: (p) => cane(p, false), cerbero: (p) => cane(p, true), botte, bandiera: (p) => bandiera(p, true), insegna: (p) => bandiera(p, false) };
 const forma = (o: Ostacolo, finezza = 1): THREE.BufferGeometry => { const p = new PrimBuilder(finezza); FORME[o](p); return p.build(); };
 
 // ------------------------------------------------------------------ colori
@@ -140,7 +174,9 @@ function vesti(st: BoneStore, row: number, o: Ostacolo, seme: number, ghiaccio: 
   else if (o === 'tombino') { c(S.accA, r.pick(GILET)); c(S.accB, 0xff5a1c); c(S.skin, r.pick([0xe6aa84, 0xc98a62, 0x9a6242, 0xf0bd98])); c(S.fluo, 0xffd21c); c(S.metal, 0x6d7176); c(S.hair, r.pick([0x2a1a10, 0x6a4426, 0x9a9a98])); }
   else if (o === 'arca') {
     c(S.skin, ghiaccio ? 0xa9c6d6 : 0xd9a487); c(S.top, ghiaccio ? 0x7fa9c0 : 0xe2cfa4); c(S.accA, ghiaccio ? 0x3d6a94 : 0xc3221a); c(S.accC, ghiaccio ? 0xbfe2f0 : 0x7d6656); c(S.accD, ghiaccio ? 0x8cc3dc : 0x5c4a3f); c(S.hair, ghiaccio ? 0xe8f4fa : 0x2c1a12);
-  } else if (o === 'botte') { c(S.accA, 0xa8713c); c(S.accB, 0x754a24); c(S.accC, 0x5a1426); c(S.metal, 0x55585c); }
+  } else if (o === 'bandiera') { c(S.accA, 0xfaf6ea); c(S.vivo, 0xd0141c); c(S.accB, 0x7a4a22); c(S.accC, 0xe0a51c); }
+  else if (o === 'insegna') { c(S.accA, ghiaccio ? 0x1d5f96 : 0x8c0a05); c(S.vivo, ghiaccio ? 0xe8f6ff : 0xffb01c); c(S.accB, 0x2a2024); c(S.accC, 0x8c8f96); }
+  else if (o === 'botte') { c(S.accA, 0xa8713c); c(S.accB, 0x754a24); c(S.accC, 0x5a1426); c(S.metal, 0x55585c); }
   else {
     const m = o === 'cerbero' ? [0x6b5470, 0x3b2a40, 0xd9602c] : r.pick(MANTELLI);
     c(S.accA, m[0]); c(S.accB, m[1]); c(S.accC, m[2]); c(S.vivo, o === 'cerbero' ? 0xff5a1c : r.pick([0xe02424, 0x1f6fe0, 0x7a2be0])); c(S.mouth, 0xf08a96);
@@ -160,7 +196,7 @@ interface Vivo {
   via: number; frulla: boolean;
   seme: number;
 }
-const po = new THREE.Vector3(), ta = new THREE.Vector3(), eu = new THREE.Euler(), qu = new THREE.Quaternion(), base = new THREE.Matrix4(), loc = new THREE.Matrix4(), su = new THREE.Vector3(0, 1, 0);
+const po = new THREE.Vector3(), ta = new THREE.Vector3(), eu = new THREE.Euler(), qu = new THREE.Quaternion(), base = new THREE.Matrix4(), loc = new THREE.Matrix4(), base2 = new THREE.Matrix4(), pz = new THREE.Matrix4(), su = new THREE.Vector3(0, 1, 0);
 
 export class Ostacoli {
   private mesh = {} as Record<Ostacolo, CharMesh>;
@@ -168,7 +204,7 @@ export class Ostacoli {
   private stamp = 0;
   private row = 0;
   /** è successo qualcosa che si sente: che cosa, e da che lato */
-  onSuono: ((o: Ostacolo, lato: number) => void) | null = null;
+  onSuono: ((o: Ostacolo | 'mimo' | 'trenino', lato: number) => void) | null = null;
   /** ha cambiato la tavolozza: va rimandata alla scheda video */
   tinta = false;
 
@@ -203,8 +239,10 @@ export class Ostacoli {
   /** Mette un osso: punto e giro sono rispetto alla base, che guarda verso chi arriva. */
   private osso(b: number, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0, s: number | V = 1): void {
     if (typeof s === 'number') ta.set(s, s, s); else ta.set(...s);
-    loc.compose(po.set(x, y, z), qu.setFromEuler(eu.set(rx, ry, rz, 'YXZ')), ta).premultiply(base);
-    const e = loc.elements, d = this.store.data, i = this.store.rowOffset(this.row) + b * 12;
+    this.scrivi(b, loc.compose(po.set(x, y, z), qu.setFromEuler(eu.set(rx, ry, rz, 'YXZ')), ta).premultiply(base));
+  }
+  private scrivi(b: number, m: THREE.Matrix4): void {
+    const e = m.elements, d = this.store.data, i = this.store.rowOffset(this.row) + b * 12;
     for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) d[i + r * 4 + c] = e[c * 4 + r];
   }
   private posa(v: Vivo, x: number, z: number, yaw: number, y: number, grande: number, dt: number): void {
@@ -307,6 +345,32 @@ export class Ostacoli {
     const d = this.store.data, i = this.store.rowOffset(this.row) + 7 * 12;
     d.fill(0, i, i + 12);
     d[i] = d[i + 5] = d[i + 10] = 1; d[i + 3] = v.mano.x; d[i + 7] = v.mano.y; d[i + 11] = v.mano.z;
+    this.mostra(v, ds > 15);
+  }
+
+  /**
+   * La bandiera, impugnata in `mano`. `a` -1..1 = da che parte pende l'asta (1 = verso la sinistra di chi la tiene, cioè la destra di chi corre).
+   * `volo` 0..1 = quanto è in volo da una parte all'altra: a metà strada il drappo si rigira, così pende in giù anche dall'altra.
+   */
+  bandiera(id: number, seme: number, mano: { x: number; y: number; z: number } | null, yaw: number, a: number, verso: number, volo: number, inferno: boolean, ghiaccio: boolean, dt: number, ds: number, subito: boolean): void {
+    const v = this.prendi(id, inferno ? 'insegna' : 'bandiera', seme, subito, ghiaccio);
+    if (!v) return;
+    if (mano) v.mano.set(mano.x, mano.y, mano.z);
+    if (volo > 0.04 && !v.frulla) { v.frulla = true; this.onSuono?.(v.o, verso * 0.4); }
+    this.posa(v, v.mano.x, v.mano.z, yaw, v.mano.y, 1, dt);
+    // pende di lato quasi in orizzontale, un po' verso chi arriva; il drappo sta sotto l'asta, e in volo resta indietro
+    const gira = PI * ease(clamp((volo - 0.45) / 0.5, 0, 1));
+    this.osso(0, 0, 0, 0, 0.12, 0, -a * 1.5);
+    // le strisce girano attorno all'asta: ognuna parte dove finisce quella prima
+    const e = base2.copy(loc), passo = DRAPPO.largo / DRAPPO.strisce, forte = volo > 0.02 && volo < 0.98 ? 1 : 0.45;
+    const ang = verso > 0 ? PI + gira : -gira;
+    let x = 0, z = 0;
+    for (let i = 0; i < DRAPPO.strisce; i++) {
+      const onda = Math.sin(v.t * 9 - i * 1.15) * (0.1 + i * 0.09) * forte, q = ang + onda;
+      pz.compose(po.set(x - Math.cos(q) * passo * i, 0, z + Math.sin(q) * passo * i), qu.setFromAxisAngle(su, q), ta.set(1, 1, 1));
+      this.scrivi(1 + i, pz.premultiply(e));
+      x += Math.cos(q) * passo; z -= Math.sin(q) * passo;
+    }
     this.mostra(v, ds > 15);
   }
 

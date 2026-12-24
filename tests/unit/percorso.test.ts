@@ -64,7 +64,7 @@ describe.each(PERCORSI.map((p) => [p.id, p] as const))('percorso %s', (id, def) 
         for (const v of strettoie(w)) {
           varchi++;
           const libero = liberoDietro(v, waves.slice(Math.max(0, i - 2), i + 4));
-          if (libero < STRETTOIA.dietro - 0.03) throw new Error(`seme ${seed}, livello ${w.level}, ${w.pattern} a ${w.sc.toFixed(0)} m: qualcuno ${libero.toFixed(2)} s dietro al varco`);
+          if (libero < (LEVELS.find((l) => l.id === w.level)?.dietro ?? STRETTOIA.dietro) - 0.03) throw new Error(`seme ${seed}, livello ${w.level}, ${w.pattern} a ${w.sc.toFixed(0)} m: qualcuno ${libero.toFixed(2)} s dietro al varco`);
         }
       });
     }
@@ -129,7 +129,7 @@ describe.each(PERCORSI.map((p) => [p.id, p] as const))('percorso %s', (id, def) 
       if (t.fuoco) continue; // le fiammate ci sono solo quando bruciano
       const n = touristBoxes(t, ownTau(t, w, 0.5), boxes);
       expect(n).toBeGreaterThan(0);
-      for (let i = 0; i < n; i++) expect(boxes[i].hw).toBeLessThan(t.giro ? 0.7 : t.masso ? 0.5 : t.cosa ? 0.45 : 0.4);
+      for (let i = 0; i < n; i++) expect(boxes[i].hw).toBeLessThan(t.giro ? 0.7 : t.masso ? 0.5 : t.cosa ? 0.45 : t.bandiera ? 0.41 : 0.4);
     }
   });
 });

@@ -1,10 +1,10 @@
 /**
  * Le cinque corsie disegnate a terra, come in un gioco da sala: righe sottilissime, che si vedono appena appena, per tutta la corsa.
- * Solo nei primi metri, per prendere la mano, ci sono anche le istruzioni: un velo di luce con le freccette dove conviene
+ * Solo nei primi metri del primo livello, per prendere la mano, ci sono anche le istruzioni: un velo di luce con le freccette dove conviene
  * passare e un velo rosso dove c'è qualcuno. Una sola draw call.
  */
 import * as THREE from 'three';
-import { CORSIA, CORSIE, COURSE_LEN, GUIDA, LANE_HALF, PERCORSO } from '../game/levels';
+import { CORSIA, CORSIE, COURSE_LEN, GUIDA, LANE_HALF, PERCORSO, siSpiega } from '../game/levels';
 import { leggiCorsie, nuoveCorsie } from '../game/corsie';
 import type { Sim } from '../game/sim';
 import { frameAt, SWAP_S, toWorld, UTURN, UTURN_END, type Frame } from './path';
@@ -110,7 +110,7 @@ export class DisegnoCorsie {
   }
 
   update(sim: Sim, s: number, dt: number, time: number, anticipo: number, acceso: boolean): void {
-    const fine = sim.startS + GUIDA.metri + GUIDA.sfuma;
+    const fine = siSpiega(sim.startS) ? GUIDA.metri + GUIDA.sfuma : -99;
     this.mesh.visible = acceso;
     if (!this.mesh.visible) return;
     const base = Math.floor(s);

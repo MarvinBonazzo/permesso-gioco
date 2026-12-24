@@ -15,10 +15,12 @@ import { B } from './rig';
 export const ASPETTI = [
   'sposa', 'sposo', 'beatrice', 'dante', 'virgilio', 'laureato', 'vigile', 'cameriere',
   'tamburino', 'bagnante', 'corridore', 'monopattino', 'nonna', 'fisarmonica', 'statua',
-  'diavolo', 'caronte', 'fantasma',
+  'diavolo', 'caronte', 'fantasma', 'mimo', 'alfiere',
 ] as const;
 /** Questi stanno solo all'Inferno: a Firenze non si devono vedere mai, se no il segreto è finito. */
 export const DANNATI: readonly string[] = ['diavolo', 'caronte', 'fantasma'];
+/** Questi vengono con la loro mossa, e la mossa c'è solo da Ponte Vecchio in poi. */
+export const DEL_MESTIERE: readonly string[] = ['mimo', 'alfiere'];
 export type Aspetto = (typeof ASPETTI)[number];
 /** Tutto quello che si può disegnare: i tipi di turista e i personaggi speciali. */
 export type Figura = Kind | Aspetto;
@@ -36,7 +38,7 @@ const PARTI: Partial<Record<Kind, readonly Aspetto[]>> = {
 };
 /** All'Inferno: chi guida è Caronte, il resto lo fanno diavoli in ferie e anime in gita. */
 const PARTI_INFERNO: typeof PARTI = {
-  selfie: ['diavolo', 'dante'], mappa: ['fantasma', 'diavolo'], gelato: ['fantasma', 'laureato'], trolley: ['nonna'], cappellone: ['diavolo'], guida: ['caronte', 'virgilio'],
+  selfie: ['diavolo', 'dante'], mappa: ['fantasma', 'diavolo'], gelato: ['fantasma', 'laureato'], trolley: ['nonna'], cappellone: ['diavolo', 'caronte'], guida: ['caronte', 'virgilio'],
   fotografo: ['fantasma', 'diavolo'], zaino: ['diavolo'], telefono: ['fantasma', 'corridore', 'beatrice'], calzini: ['bagnante', 'diavolo'], buste: ['fantasma', 'sposa'], bastoncini: ['diavolo'],
 };
 const COPPIE: readonly (readonly [Aspetto, Aspetto])[] = [['sposa', 'sposo'], ['beatrice', 'dante']];
@@ -60,7 +62,10 @@ export function assegna(corso: Course): Map<number, Aspetto> {
         continue;
       }
       if (t.statua) { dai(t, 'statua'); continue; }
-      if (t.vetrina) continue;
+      if (t.mimo) { dai(t, 'mimo'); continue; }
+      // laggiù l'insegna la porta un ignavo: è condannato a correrle dietro
+      if (t.bandiera) { dai(t, giu ? 'fantasma' : 'alfiere'); continue; }
+      if (t.vetrina || t.vagone !== undefined) continue;
       // in posa per la foto c'è spesso una statua vivente
       if (t.posa) { if (libero('statua', t.sc) && r.chance(0.65)) dai(t, 'statua'); continue; }
       if (t.giro || t.spalle || t.masso || t.cane || t.catena !== undefined) continue;
@@ -170,6 +175,26 @@ function cifra(p: PrimBuilder, n: number, x: number, y: number, h: number, z: nu
   const pos: [number, number, boolean][] = [[0, h / 2, true], [w / 2, h / 4, false], [w / 2, -h / 4, false], [0, -h / 2, true], [-w / 2, -h / 4, false], [-w / 2, h / 4, false], [0, 0, true]];
   const f = new THREE.PlaneGeometry(1, 1);
   pos.forEach(([dx, dy, piatto], i) => { if (SEG & (1 << i)) p.add(f, new THREE.Matrix4().makeScale(piatto ? w : g, piatto ? g : h / 2, 1).setPosition(x + dx, y + dy, z), B.chest, S.black); });
+}
+
+/** Il costume del corteo storico: mezzo d'un colore e mezzo dell'altro, gorgiera e berretto con la piuma. */
+function corteo(p: PrimBuilder): void {
+  face(p, 0.06, p.k);
+  chioma(p);
+  const F: Sagoma = [...GIACCA.slice(0, 7), [0.62, 0.23, 0.21, 0.014], [0.53, 0.262, 0.244, 0.008]];
+  p.busto(S.panno, F, 11, 1, 0, 0.5).busto(S.accD, F, 11, 1, 0.5, 1);
+  for (const [s, U, E, H, L, K, Fo] of LATI) {
+    const a = s > 0 ? S.accD : S.panno, b = s > 0 ? S.panno : S.accD;
+    p.tube(U, a, [s * 0.2, 1.1, 0], [s * 0.225, 0.86, 0], 0.068, 0.058, 8).tube(E, a, [s * 0.225, 0.86, 0], [s * 0.2345, 0.68, 0.008], 0.052, 0.044, 8).ball(H, S.skin, [s * 0.235, 0.61, 0.01], [0.045, 0.06, 0.045], 9);
+    p.ball(U, b, [s * 0.21, 1.04, 0], [0.108, 0.1, 0.105], 9);
+    p.tube(L, a, [s * 0.1, 0.57, 0], [s * 0.105, 0.33, 0], 0.092, 0.076, 9).tube(K, a, [s * 0.105, 0.33, 0], [s * 0.11, 0.09, 0], 0.072, 0.056, 9).ball(Fo, S.shoes, [s * 0.115, 0.05, 0.045], [0.062, 0.05, 0.13], 9);
+  }
+  // gorgiera
+  if (!vicino(p)) p.anello(B.chest, S.white, [0, 1.195, 0.006], 0.13, 0.034, [1, 1, 1], 14);
+  else for (let i = 0; i < 9; i++) { const a = (i / 9) * 2 * PI; p.ball(B.chest, S.white, [Math.sin(a) * 0.125, 1.19 + (i % 2) * 0.016, 0.006 + Math.cos(a) * 0.12], [0.052, 0.03, 0.052], 6); }
+  // berretto a sghembo con la piuma
+  p.add(new THREE.SphereGeometry(1, 12, 7), new THREE.Matrix4().compose(new THREE.Vector3(0.03, 1.66, -0.01), new THREE.Quaternion().setFromEuler(new THREE.Euler(0.12, 0, -0.2)), new THREE.Vector3(0.285, 0.09, 0.275)), B.hat, S.panno);
+  p.serpe(B.hat, S.white, [[-0.2, 1.64, 0.13], [-0.29, 1.8, 0.07], [-0.3, 1.95, -0.07], [-0.21, 2.0, -0.24]], [0.018, 0.044, 0.046, 0.008], 6, 3, [0, 0, 1]);
 }
 
 /** Quello che si tiene in mano o sotto i piedi: nella scena finale lo lasciano, perché le mani servono per indicare. */
@@ -341,28 +366,44 @@ const MODELLI: Record<Aspetto, (p: PrimBuilder, molla: Molla) => void> = {
 
   /** Dal corteo storico: berretto piumato, calze di due colori e tamburo. Ha perso il corteo ma non il ritmo. */
   tamburino(p) {
-    face(p, 0.06, p.k);
-    chioma(p);
-    const F: Sagoma = [...GIACCA.slice(0, 7), [0.62, 0.23, 0.21, 0.014], [0.53, 0.262, 0.244, 0.008]];
-    p.busto(S.panno, F, 11, 1, 0, 0.5).busto(S.accD, F, 11, 1, 0.5, 1);
-    for (const [s, U, E, H, L, K, Fo] of LATI) {
-      const a = s > 0 ? S.accD : S.panno, b = s > 0 ? S.panno : S.accD;
-      p.tube(U, a, [s * 0.2, 1.1, 0], [s * 0.225, 0.86, 0], 0.068, 0.058, 8).tube(E, a, [s * 0.225, 0.86, 0], [s * 0.2345, 0.68, 0.008], 0.052, 0.044, 8).ball(H, S.skin, [s * 0.235, 0.61, 0.01], [0.045, 0.06, 0.045], 9);
-      p.ball(U, b, [s * 0.21, 1.04, 0], [0.108, 0.1, 0.105], 9);
-      p.tube(L, a, [s * 0.1, 0.57, 0], [s * 0.105, 0.33, 0], 0.092, 0.076, 9).tube(K, a, [s * 0.105, 0.33, 0], [s * 0.11, 0.09, 0], 0.072, 0.056, 9).ball(Fo, S.shoes, [s * 0.115, 0.05, 0.045], [0.062, 0.05, 0.13], 9);
-    }
-    // gorgiera
-    if (!vicino(p)) p.anello(B.chest, S.white, [0, 1.195, 0.006], 0.13, 0.034, [1, 1, 1], 14);
-    else for (let i = 0; i < 9; i++) { const a = (i / 9) * 2 * PI; p.ball(B.chest, S.white, [Math.sin(a) * 0.125, 1.19 + (i % 2) * 0.016, 0.006 + Math.cos(a) * 0.12], [0.052, 0.03, 0.052], 6); }
-    // berretto a sghembo con la piuma
-    p.add(new THREE.SphereGeometry(1, 12, 7), new THREE.Matrix4().compose(new THREE.Vector3(0.03, 1.66, -0.01), new THREE.Quaternion().setFromEuler(new THREE.Euler(0.12, 0, -0.2)), new THREE.Vector3(0.285, 0.09, 0.275)), B.hat, S.panno);
-    p.serpe(B.hat, S.white, [[-0.2, 1.64, 0.13], [-0.29, 1.8, 0.07], [-0.3, 1.95, -0.07], [-0.21, 2.0, -0.24]], [0.018, 0.044, 0.046, 0.008], 6, 3, [0, 0, 1]);
+    corteo(p);
     // tamburo inclinato davanti alla pancia, a tracolla
     const inc = 0.42, asse = new THREE.Vector3(0, Math.cos(inc), Math.sin(inc)), c = new THREE.Vector3(0, 0.66, 0.36), su = (h: number): V => c.clone().addScaledVector(asse, h).toArray() as V;
     p.cyl(B.belly, S.accD, su(0), 0.165, 0.165, 0.2, 16, [inc, 0, 0]).cyl(B.belly, S.white, su(0.119), 0.158, 0.158, 0.008, 16, [inc, 0, 0]);
     for (const h of [-0.1, 0.1]) p.cyl(B.belly, S.panno, su(h), 0.176, 0.176, 0.036, 16, [inc, 0, 0]);
     p.serpe(B.chest, S.white, [[0.13, 1.17, 0.05], [0.07, 1.03, 0.185], [-0.05, 0.9, 0.235], [-0.12, 0.8, 0.27]], [0.02, 0.021, 0.021, 0.02], 5, 2, [0, 0, 1]);
     for (const [s, b] of [[-1, B.prop], [1, B.prop2]] as const) p.tube(b, S.accB, [s * 0.235, 0.6, -0.04], [s * 0.235, 0.6, 0.25], 0.014, 0.012, 4).ball(b, S.accB, [s * 0.235, 0.6, 0.26], 0.026, 6);
+  },
+
+  /** Lo sbandieratore: stesso corteo, altri colori. La bandiera la disegna ostacoli.ts, perché sbandiera davvero. */
+  alfiere(p) {
+    corteo(p);
+    baffi(p, 0.024);
+    // fusciacca in vita, col nodo da una parte
+    p.anello(B.belly, S.vivo, [0, 0.79, 0.022], 0.226, 0.034, [1, 1, 0.94], 16);
+    for (const d of [0, 0.07]) p.serpe(B.belly, S.vivo, [[0.17, 0.78, 0.17], [0.19 + d, 0.66, 0.2], [0.18 + d, 0.52, 0.18]], [0.026, 0.03, 0.022], 6, 3, [0, 0, 1]);
+  },
+
+  /** Il mimo: faccia bianca, basco, maglia a righe, bretelle e guanti. Fa tutto quello che fai te. */
+  mimo(p) {
+    face(p, 0, p.k);
+    chioma(p);
+    p.busto(S.top, allarga(CORPETTO, 0.004), 22);
+    braccia(p, S.top, S.top, 1.02);
+    for (const [s, , , H, L, K, F] of LATI) {
+      p.ball(H, S.white, [s * 0.235, 0.61, 0.01], [0.058, 0.072, 0.056], 10).cyl(H, S.white, [s * 0.235, 0.668, 0.008], 0.05, 0.058, 0.03, 10);
+      p.tube(L, S.bottom, [s * 0.1, 0.57, 0], [s * 0.105, 0.33, 0], 0.095, 0.072, 9).tube(K, S.bottom, [s * 0.105, 0.33, 0], [s * 0.11, 0.09, 0], 0.07, 0.058, 9).ball(F, S.shoes, [s * 0.115, 0.05, 0.045], [0.062, 0.05, 0.13], 9);
+      // bretelle
+      p.serpe(B.chest, S.vivo, [[s * 0.1, 1.18, 0.05], [s * 0.115, 1.05, 0.168], [s * 0.12, 0.9, 0.2]], [0.018, 0.018, 0.018], 5, 3, [1, 0, 0]);
+      p.ball(B.belly, S.accB, [s * 0.12, 0.8, 0.232], 0.024, 6);
+      // le lacrime nere disegnate sotto agli occhi, e i pomelli rossi
+      p.ball(B.head, S.black, [s * 0.082, 1.378, 0.2], [0.014, 0.036, 0.016], 7).ball(B.head, S.vivo, [s * 0.128, 1.352, 0.168], [0.036, 0.034, 0.022], 8);
+    }
+    p.tornito(B.belly, S.bottom, [[0.55, 0.2], [0.62, 0.222], [0.74, 0.228], [0.82, 0.22]], 18, [0, 0, 0.018], 0.94);
+    // fazzoletto al collo e basco storto
+    p.anello(B.chest, S.vivo, [0, 1.185, 0.008], 0.112, 0.03, [1, 1, 0.94], 14).ball(B.chest, S.vivo, [0.05, 1.165, 0.135], [0.035, 0.028, 0.026], 7);
+    p.add(new THREE.SphereGeometry(1, 14, 8), new THREE.Matrix4().compose(new THREE.Vector3(0.05, 1.655, -0.015), new THREE.Quaternion().setFromEuler(new THREE.Euler(0.05, 0, -0.26)), new THREE.Vector3(0.262, 0.075, 0.252)), B.hat, S.black);
+    p.tube(B.hat, S.black, [0.065, 1.715, -0.015], [0.08, 1.765, -0.015], 0.014, 0.012, 5);
   },
 
   /** Cercava il mare: pinne, maschera, crema sul naso e un fenicottero gonfiabile. */
@@ -581,6 +622,7 @@ export function sagomeSpeciali(p: PrimBuilder): void {
   p.solo(numero('sposo')).box(B.hat, S.accA, [0, 1.78, 0], [0.36, 0.36, 0.36]);
   p.solo(numero('vigile')).tornito(B.hat, S.white, [[1.55, 0.31], [1.76, 0.12], [1.77, 0.001]], 8);
   p.solo(numero('cameriere'), true).box(B.prop, S.metal, [-0.235, 0.7, 0.02], [0.36, 0.05, 0.36]).box(B.prop, S.vivo, [-0.28, 0.79, 0.09], [0.15, 0.12, 0.13]);
+  p.solo(numero('mimo')).ball(B.hat, S.black, [0.04, 1.66, 0], [0.27, 0.08, 0.26], 8);
   p.solo(numero('tamburino')).box(B.belly, S.panno, [0, 0.66, 0.36], [0.3, 0.24, 0.3], [0.42, 0, 0]);
   p.solo(numero('monopattino'), true).box(B.root, S.black, [0, 0.08, 0.03], [0.17, 0.1, 0.9]).box(B.root, S.vivo2, [0, 0.54, 0.38], [0.055, 0.9, 0.055], [-0.1, 0, 0]).box(B.root, S.black, [0, 0.98, 0.33], [0.46, 0.045, 0.045]);
   p.solo(numero('fisarmonica'), true).box(B.chest, S.vivo2, [0, 0.93, 0.3], [0.5, 0.36, 0.2]);

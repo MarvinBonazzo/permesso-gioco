@@ -10,7 +10,7 @@ Scelte fatte senza chiedere, con il motivo in una riga.
 - **Nessuna fila è mai una parete**: da 1,3 s prima dell'incontro ogni fila mostra un passaggio di almeno 0,8 m; il "muro" ha una porta di 0,9-1 m. L'utente aveva trovato 5 persone in riga impossibili da superare.
 - **Il protagonista è Gosto, un uomo qualunque**: pelle chiara, capelli castani corti, corporatura normale, come chiesto dall'utente. I vestiti li ho scelti io: sciarpa viola, giubbotto rosso, camicia azzurra, scarpe da ginnastica bianche, jeans, mutande coi cuori. Rosso e viola accesi insieme non li porta nessun turista: si ritrova con la coda dell'occhio.
 - **Dietro a un varco unico può esserci solo un calciante** (calcio in costume, dal livello 4): l'utente lo voleva, ma visibile. Braccia al cielo sopra la folla, cerchio a terra da 7 s prima, e da un lato almeno si passa sempre larghi. Nessun altro può nascondersi lì dietro.
-- **Difficoltà molto alta**: l'utente l'ha chiesta due volte. Il giocatore finto bravo vince circa 2 volte su 100 (non più 1 su 10), quello perfetto sempre e senza urti.
+- **Difficoltà molto alta**: l'utente l'ha chiesta più volte. Le misure buone sono quelle in fondo, nell'ultima sezione: quelle di prima erano falsate da un errore del giocatore finto.
 - **Aiuti solo sul telefono**: dito più sensibile, visuale più alta, tempo più lento del 12% e segni a terra un po' più lunghi; su PC nessun aiuto.
 
 ## Dito fluido, musica italiana, festa e nuova fine partita (24 dicembre 2026)
@@ -158,3 +158,14 @@ Scelte fatte senza chiedere, con il motivo in una riga.
 - **Battute**: da un centinaio a quattrocento. Ogni tipo di turista e ogni ostacolo ha le sue quando ti prende, ogni posto le sue mentre corri, e ce ne sono per quando sei a petto nudo, in mutande, vicino all'arrivo o dopo una bella schivata. Escono come da un mazzo di carte: finché non sono finite non se ne ripete nessuna.
 - **Difficoltà**: con le file in ordine il gioco era più facile, quindi sono più fitte. Misurata col giocatore finto bravo, gli urti ogni 100 metri salgono di circa il 5-10% rispetto a prima (un po' di più all'Inferno). Il giocatore perfetto passa sempre senza urti.
 - **Premi**: "Fra du' fochi" vale anche se non si è precisi al centimetro in mezzo ai due, perché ora fra due corsie c'è sempre la stessa aria.
+
+## Da Ponte Vecchio in poi si fa sul serio, più scritte quando si gioca bene (24 dicembre 2026)
+- **Solo i livelli 10-15**, come chiesto: i primi nove sono identici a prima, fila per fila (confrontati partita per partita con la versione online).
+- **I giocatori finti sbagliavano loro**: puntavano già alla mossa dopo e tagliavano la strada addosso a chi stava ancora passando. Per questo le vecchie misure ("il bravo vince una o due volte su cento") erano sballate, e chi ci gioca davvero batteva tutto al primo colpo. Corretto il giocatore finto, vinceva sempre su tutti e quattro i percorsi.
+- **Nuove misure**: il bravo ora vince Ponte Vecchio circa 1 volta su 10 col PC e 3 su 10 col telefono, l'Inferno 2-3 volte su 100 col PC e 7 su 100 col telefono. Il perfetto arriva sempre, senza urti: un passaggio c'è sempre.
+- **Come**: file più ravvicinate, un po' di velocità in più, mosse più tardive e più secche (`tardi` in `src/game/levels.ts`) e quattro mosse nuove: mimo, sbandieratore, trenino e tre carte. Anche lo sguardo e le spalle si girano più tardi, ma si girano: chi li legge ha il tempo di spostarsi.
+- **Chi si sposta finisce sempre in mezzo alla corsia** almeno un decimo di secondo prima dell'incontro.
+- **All'Inferno** l'insegna la porta un ignavo, che è condannato a correrle dietro. Il mimo resta mimo: i mimi stanno laggiù, si sa.
+- **Scia verde e istruzioni solo nel primo livello**, e solo partendo dall'inizio. Le righe sottili restano dappertutto.
+- **Scritte nuove**: Bravo, Bravissimo, Fenomeno, Icché tu sei, Un marziano, Leggenda ogni tot file senza urti, con coriandoli, bordo dorato, applausi e note sempre più alte; Dribbling, Che riflessi, Olé per gli scarti all'ultimo; Sfiorato, A un dito, A un millimetro per chi passa rasente. Sempre una scritta alla volta, su tutti i percorsi.
+- **I punteggi si alzano un po'** per i premi nuovi. La classifica resta quella: azzerarla avrebbe cancellato i punti di chi ha già giocato.

@@ -25,7 +25,7 @@ describe('battute', () => {
     }
   });
   it('chi urta si piglia la sua, chiunque sia', () => {
-    const cose = ['piccioni', 'tombino', 'bassotto', 'botte', 'cerbero', 'arca', 'masso'];
+    const cose = ['piccioni', 'tombino', 'bassotto', 'botte', 'cerbero', 'arca', 'masso', 'trenino', 'trecarte', 'insegna'];
     expect(Object.keys(TESTI.colpa).filter((k) => !cose.includes(k) && !(KINDS as readonly string[]).includes(k) && !(ASPETTI as readonly string[]).includes(k))).toEqual([]);
     expect([...KINDS, ...ASPETTI, ...cose].filter((k) => !TESTI.colpa[k]?.length)).toEqual([]);
   });

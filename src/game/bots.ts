@@ -3,7 +3,7 @@
  * (perfetto) e regolare la difficoltà su persone vere (medio, bravo).
  * Girano sia nei test sia nel gioco vero, con ?bot=perfetto|medio|bravo.
  */
-import { CANE_HALF, FUOCO_HD, MASSO_AVANTI, NOMINAL_S, caneAmount, giroAmount, touristX, type Course } from './course';
+import { BANDIERA_BASSA, BANDIERA_HALF, CANE_HALF, FUOCO_HD, MASSO_AVANTI, NOMINAL_S, bandieraAmount, caneAmount, giroAmount, touristX, type Course } from './course';
 import { CORSIA, LANE_HALF, LEVELS, PLAYER } from './levels';
 import { Rng, clamp, lerp } from './rng';
 import { emptyInput, type Input, type Sim } from './sim';
@@ -74,23 +74,26 @@ interface Snap {
   list: Seen[];
 }
 
-const DX = 0.1;
+const DX = 0.06;
 const NX = Math.round((LANE_HALF * 2) / DX) + 1;
-const DT = 0.1;
+const DT = 0.05;
+/** quanti passi guarda avanti al massimo, e quanti ne tiene a mente fra una decisione e l'altra */
+const PASSI = 60, VIA = 24;
 
 export class HumanBot implements Bot {
   private rng: Rng;
   private snaps: Snap[] = [];
   private nextTick = 0;
   private inp = emptyInput();
-  private aim = 0;
+  private via = new Float32Array(VIA);
+  private viaT = -9;
   private lapseUntil = -1;
   private nextLapse: number;
   private noise = 0;
   private reads = new Map<number, boolean>();
   private lastSnap = -1;
-  private cost = new Float32Array(NX * 64);
-  private choice = new Int8Array(NX * 64);
+  private cost = new Float32Array(NX * (PASSI + 1));
+  private choice = new Int8Array(NX * (PASSI + 1));
   private bufA = new Float32Array(NX);
   private bufB = new Float32Array(NX);
 
@@ -115,7 +118,7 @@ export class HumanBot implements Bot {
     for (const q of sim.tourists) {
       const d = q.s - sim.s;
       if (d < -1 || d > 22) continue;
-      const t = q.def;
+      const t = q.def, lesto = t.scatto ?? 1;
       let vx = 0;
       let dest: number | null = null;
       for (const m of t.moves) {
@@ -126,7 +129,7 @@ export class HumanBot implements Bot {
         // segno a terra
         if (m.warn > 0 && q.tau <= m.from + m.warn && q.tau > m.to) dest = m.x1;
         // linguaggio del corpo: parte circa mezzo secondo prima
-        if (m.warn === 0 && q.tau <= m.from + 0.5 && q.tau > m.to && this.canRead(q.def.id)) dest = m.x1;
+        if (m.warn === 0 && q.tau <= m.from + 0.5 * lesto && q.tau > m.to && this.canRead(q.def.id)) dest = m.x1;
       }
       const stopped = t.stop !== undefined && q.tau <= t.stop;
       if (t.fuoco) {
@@ -140,21 +143,28 @@ export class HumanBot implements Bot {
         vx = (touristX(t, q.tau - 0.05) - touristX(t, q.tau + 0.05)) / 0.1;
         if ((t.onda.warn > 0 && q.tau <= 0.45 + t.onda.warn) || (q.tau < 0.7 && this.canRead(t.id))) dest = t.x;
       }
+      // finché copia, il mimo starà dove si va: inutile scappargli prima. Quando si pianta è un ostacolo come gli altri
+      if (t.mimo && q.tau > t.mimo.fermo) continue;
+      if (t.bandiera) {
+        const b = t.bandiera, visto = (b.warn > 0 ? q.tau <= b.from + b.warn : q.tau <= b.from + 0.35 * lesto && this.canRead(t.id)) || q.tau < b.from - 0.1;
+        const a = visto ? 1 : bandieraAmount(b, q.tau);
+        if (Math.abs(a) > BANDIERA_BASSA) list.push({ id: t.id, s: q.s, x: q.x + Math.sign(a) * b.side * CORSIA, vx: 0, w: t.w, hw: BANDIERA_HALF, hd: 0.16, dest: null });
+      }
       let largo = 0;
       if (t.giro) {
         const g = t.giro;
-        const visto = (g.warn > 0 ? q.tau <= g.from + g.warn : q.tau <= g.from + 0.3 && this.canRead(t.id)) || (q.tau < g.from - 0.12 && q.tau > g.to);
+        const visto = (g.warn > 0 ? q.tau <= g.from + g.warn : q.tau <= g.from + 0.3 * lesto && this.canRead(t.id)) || (q.tau < g.from - 0.12 && q.tau > g.to);
         largo = (visto ? 1 : giroAmount(g, q.tau)) * g.largo;
       }
       list.push({ id: t.id, s: q.s, x: q.x, vx, w: stopped ? 0 : t.w, hw: t.hw + largo, hd: 0.2 + largo, dest });
       if (t.trolley) list.push({ id: t.id, s: q.s + 0.72, x: q.x, vx, w: stopped ? 0 : t.w, hw: 0.22, hd: 0.2, dest });
       if (t.cane) {
-        const c = t.cane, visto = (c.warn > 0 ? q.tau <= c.from + c.warn : q.tau <= c.from + 0.35 && this.canRead(t.id)) || q.tau < c.from - 0.12;
+        const c = t.cane, visto = (c.warn > 0 ? q.tau <= c.from + c.warn : q.tau <= c.from + 0.35 * lesto && this.canRead(t.id)) || q.tau < c.from - 0.12;
         list.push({ id: t.id, s: q.s - 0.1, x: q.x + c.side * CORSIA * (visto ? 1 : caneAmount(c, q.tau)), vx: 0, w: t.w, hw: CANE_HALF, hd: 0.26, dest: null });
       }
       if (t.sweep) {
         const sw = t.sweep;
-        const on = (sw.warn > 0 ? q.tau <= sw.from + sw.warn : q.tau <= sw.from + 0.4 && this.canRead(q.def.id)) || q.tau < sw.from - 0.12;
+        const on = (sw.warn > 0 ? q.tau <= sw.from + sw.warn : q.tau <= sw.from + 0.4 * lesto && this.canRead(q.def.id)) || q.tau < sw.from - 0.12;
         if (on) list.push({ id: t.id, s: q.s, x: q.x + (sw.side * sw.len) / 2, vx: 0, w: t.w, hw: sw.len / 2, hd: 0.3, dest: null });
       }
     }
@@ -175,7 +185,8 @@ export class HumanBot implements Bot {
       this.plan(sim);
     }
     // la mano si muove verso la mira a velocità finita
-    const goal = clamp(this.aim + this.noise, -LANE_HALF + 0.3, LANE_HALF - 0.3);
+    const q = clamp((sim.t - this.viaT) / DT + 0.2, 0, VIA - 1.01), i = Math.floor(q);
+    const goal = clamp(lerp(this.via[i], this.via[i + 1], q - i) + this.noise, -LANE_HALF + 0.3, LANE_HALF - 0.3);
     const cur = inp.target ?? sim.x;
     const step = k.lat / 120;
     inp.target = cur + clamp(goal - cur, -step, step);
@@ -193,17 +204,17 @@ export class HumanBot implements Bot {
     }
     if (!snap) return;
     const age = sim.t - snap.t;
-    const steps = Math.round(k.look / DT);
+    const steps = Math.min(PASSI, Math.round(k.look / DT));
     const cost = this.cost;
     cost.fill(0);
     const half = PLAYER.halfFront;
     for (const o of snap.list) {
-      const tc = (o.s - o.w * age - sim.s) / Math.max(0.5, sim.v + o.w);
-      if (tc < -0.15 || tc > k.look + 0.1) continue;
+      const vicino = Math.max(0.5, sim.v + o.w), tc = (o.s - o.w * age - sim.s) / vicino;
+      const dur = (o.hd + PLAYER.halfDepth) / vicino;
+      if (tc < -dur || tc > k.look + 0.1) continue;
       let x: number;
       if (o.dest !== null) x = o.dest;
       else x = o.x + o.vx * Math.min(age + Math.max(0, tc), 0.35);
-      const dur = (o.hd + PLAYER.halfDepth) / Math.max(0.5, sim.v + o.w);
       const i0 = Math.max(0, Math.floor((tc - dur) / DT));
       const i1 = Math.min(steps, Math.ceil((tc + dur) / DT));
       const r = o.hw + half;
@@ -216,7 +227,7 @@ export class HumanBot implements Bot {
       }
     }
     // programmazione dinamica all'indietro
-    const reach = Math.max(1, Math.round((k.lat * DT) / DX));
+    const reach = Math.max(1, Math.floor((k.lat * DT) / DX + 1e-6));
     let next = this.bufA;
     let cur = this.bufB;
     const choice = this.choice;
@@ -231,7 +242,7 @@ export class HumanBot implements Bot {
         for (let d = -reach; d <= reach; d++) {
           const q = j + d;
           if (q < 0 || q >= NX) continue;
-          const v = next[q] + Math.abs(d) * 0.05;
+          const v = next[q] + Math.abs(d) * DX * 0.5;
           if (v < b) { b = v; bj = d; }
         }
         const x = -LANE_HALF + j * DX;
@@ -240,10 +251,13 @@ export class HumanBot implements Bot {
       }
       const tmp = next; next = cur; cur = tmp;
     }
-    let j = clamp(Math.round(((this.inp.target ?? sim.x) + LANE_HALF) / DX), 3, NX - 4);
-    // mira al punto della traiettoria fra ~0,3 s
-    for (let i = 0; i < Math.min(steps, 3); i++) j = clamp(j + choice[i * NX + j], 0, NX - 1);
-    this.aim = -LANE_HALF + j * DX;
+    // la strada scelta, passo per passo: la mano la segue, e non taglia la curva addosso a chi sta ancora passando
+    let j = clamp(Math.round(((this.inp.target ?? sim.x) + LANE_HALF) / DX), 0, NX - 1);
+    this.viaT = sim.t;
+    for (let i = 0; i < VIA; i++) {
+      this.via[i] = -LANE_HALF + j * DX;
+      if (i < steps) j = clamp(j + choice[i * NX + j], 0, NX - 1);
+    }
     this.noise = this.noise * 0.6 + this.rng.gauss() * k.noise * 0.8;
   }
 }

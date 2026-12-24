@@ -1,7 +1,7 @@
 /** Direttore d'orchestra: stati, tempo, eventi della simulazione, camera e schermate. */
 import * as THREE from 'three';
 import { generateCourse, usaPercorso, type Course } from './game/course';
-import { COURSE_LEN, GARMENTS, LEVELS, livello, PERCORSI, PERCORSO, percorsoDi, PUNTI, puntiPelo, TELEFONO, type PercorsoId } from './game/levels';
+import { COURSE_LEN, GARMENTS, LEVELS, livello, PERCORSI, PERCORSO, siSpiega, percorsoDi, PUNTI, puntiPelo, TELEFONO, type PercorsoId } from './game/levels';
 import { Sim, STEP, type Premio, type SimEvent, type SimOptions } from './game/sim';
 import { makeBot, type Bot, type BotKind } from './game/bots';
 import { GameView } from './render/view';
@@ -43,7 +43,7 @@ const FESTA = [
   { coriandoli: 46, fuochi: 3.6, dura: 4.6 },
 ] as const;
 /** quando capitano insieme, la scritta del premio che pesa di più vince */
-const PESO: Record<Premio, number> = { fiorino: 1, infilata: 4, calciante: 5, tris: 6, pieno: 7, pulito: 8, intatto: 9 };
+const PESO: Record<Premio, number> = { fiorino: 1, scarto: 3.5, infilata: 4, mimo: 5.5, bravo: 6.5, calciante: 5, tris: 6, pieno: 7, pulito: 8, intatto: 9 };
 
 export class App {
   readonly canvas = document.getElementById('gioco') as HTMLCanvasElement;
@@ -506,7 +506,7 @@ export class App {
           this.audio.hit(e.left);
           // o se la prende con chi l'ha urtato, o piange il vestito
           const d = e.tourist.def, giu = PERCORSO.id === 'inferno';
-          const cosa = d.cosa === 'tombino' && giu ? 'arca' : d.cosa ?? (d.botte ? 'botte' : d.cane ? (giu ? 'cerbero' : 'bassotto') : d.masso ? 'masso' : '');
+          const cosa = d.cosa === 'tombino' && giu ? 'arca' : d.cosa ?? (d.botte ? 'botte' : d.cane ? (giu ? 'cerbero' : 'bassotto') : d.masso ? 'masso' : d.bandiera ? (giu ? 'insegna' : 'alfiere') : d.mimo ? 'mimo' : d.vagone !== undefined ? 'trenino' : d.group === 6 && Math.random() < 0.4 ? 'trecarte' : '');
           const suo = cosa ? TESTI.colpa[cosa] : Math.random() < 0.5 ? TESTI.colpa[this.view.chi(d)] : undefined;
           this.say(d.fuoco && !cosa ? (sim.s > 400 ? TESTI.gelato : TESTI.bruciato) : suo ?? TESTI.urti[GARMENTS.length - e.left - 1], 1.8);
         }
@@ -517,17 +517,19 @@ export class App {
       }
       case 'near': {
         this.view.onNear(e.tourist);
-        const names = TESTI.peloSerie;
-        this.annuncia(names[Math.min(e.streak - 1, names.length - 1)], puntiPelo(e.streak), e.streak > 2 ? 3 : 2, e.side, e.streak > 2);
+        const names = TESTI.peloSerie, prima = e.clear < 0.03 ? TESTI.sfioratissimo : this.aCaso(TESTI.sfiorate);
+        this.annuncia(e.streak === 1 ? prima : names[Math.min(e.streak - 1, names.length - 1)], puntiPelo(e.streak), e.streak > 2 ? 3 : 2, e.side, e.streak > 2);
         this.audio.near(e.streak);
         if (e.streak >= 4) this.commenta(TESTI.bravate, 0.5);
         break;
       }
       case 'premio': {
-        this.view.onPremio(e.che, e.x, e.s);
-        this.annuncia(TESTI.premi[e.che], e.punti, PESO[e.che], e.lato, e.che !== 'infilata');
-        this.audio.premio(e.che);
-        if (e.che === 'calciante') this.commenta(TESTI.dribbling, 0.3);
+        this.view.onPremio(e.che, e.x, e.s, e.lato, e.grado);
+        const lode = e.che === 'bravo';
+        this.annuncia(lode ? TESTI.lodi[e.grado - 1] : e.che === 'scarto' ? this.aCaso(TESTI.scarti) : TESTI.premi[e.che], e.punti, PESO[e.che], e.lato, e.che !== 'infilata' && e.che !== 'scarto', lode ? e.grado : 0);
+        this.audio.premio(e.che, e.grado);
+        if (lode) { this.ui.gloria(e.grado); if (e.grado > 1) this.commenta(TESTI.bravate, 0.6); }
+        else if (e.che === 'calciante' || e.che === 'mimo') this.commenta(TESTI.dribbling, 0.3);
         else if (e.che === 'tris') this.commenta(TESTI.ricco, 0.8);
         break;
       }
@@ -546,15 +548,22 @@ export class App {
     }
   }
 
-  private annuncio = { quando: -9, punti: 0, peso: 0, testo: '', oro: false };
+  /** una parola a caso, ma mai la stessa due volte di fila */
+  private aCaso(parole: readonly string[]): string {
+    let t = '';
+    do t = parole[(Math.random() * parole.length) | 0]; while (t === this.ultimaParola);
+    return (this.ultimaParola = t);
+  }
+  private ultimaParola = '';
+  private annuncio = { quando: -9, punti: 0, peso: 0, testo: '', oro: false, lode: 0 };
   /** I punti volano sopra la testa. Più cose nello stesso momento fanno una scritta sola: vince la più bella e i punti si sommano. */
-  private annuncia(testo: string, punti: number, peso: number, lato: number, oro: boolean): void {
+  private annuncia(testo: string, punti: number, peso: number, lato: number, oro: boolean, lode = 0): void {
     const a = this.annuncio, insieme = this.time - a.quando < 0.42;
     if (insieme) punti += a.punti;
-    if (insieme && a.peso > peso) ({ testo, peso, oro } = a);
-    this.annuncio = { quando: this.time, punti, peso, testo, oro };
+    if (insieme && a.peso > peso) ({ testo, peso, oro, lode } = a);
+    this.annuncio = { quando: this.time, punti, peso, testo, oro, lode };
     this.v.copy(this.view.headTop).project(this.cam.cam);
-    this.ui.pop(testo, (this.v.x * 0.5 + 0.5) * innerWidth + lato * 40, (-this.v.y * 0.5 + 0.5) * innerHeight - 24, `+${punti}`, oro ? 'var(--ocra)' : '', insieme);
+    this.ui.pop(testo, (this.v.x * 0.5 + 0.5) * innerWidth + lato * 40, (-this.v.y * 0.5 + 0.5) * innerHeight - 24, `+${punti}`, oro ? 'var(--ocra)' : '', insieme, lode);
   }
 
   private lose(): void {
@@ -729,7 +738,7 @@ export class App {
     if (this.state === 'run' || this.state === 'lost') {
       this.ui.setMeters(COURSE_LEN - sim.s);
     }
-    this.ui.aiuto(this.state === 'run' ? sim.s - sim.startS : -1);
+    this.ui.aiuto(this.state === 'run' && siSpiega(sim.startS) ? sim.s : -1);
     this.ui.updateBubble(real);
     this.controls.scale = this.metersPerPixel();
 

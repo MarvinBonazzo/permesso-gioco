@@ -1,7 +1,8 @@
 import { afterAll, describe, expect, it } from 'vitest';
 import { makeBot } from '../../src/game/bots';
 import { generateCourse, usaPercorso } from '../../src/game/course';
-import { COURSE_LEN, LANE_HALF, PERCORSI, PUNTI } from '../../src/game/levels';
+import { COURSE_LEN, LANE_HALF, LODI, PERCORSI, PUNTI, SCARTO } from '../../src/game/levels';
+import { TESTI } from '../../src/text/testi';
 import { Sim, type Input, type Premio } from '../../src/game/sim';
 
 /** gioca una partita intera e raccoglie i premi */
@@ -11,7 +12,7 @@ function gioca(seme: number, guida: (sim: Sim) => Input, prima?: (sim: Sim) => v
   prima?.(sim);
   while (sim.state === 'run' && sim.t < 300) {
     sim.step(guida(sim));
-    for (const e of sim.events) if (e.type === 'premio') { premi.push(e.che); punti += e.punti; }
+    for (const e of sim.events) if (e.type === 'premio') { premi.push(e.che); punti += e.punti / e.grado; }
     sim.events.length = 0;
   }
   return { sim, premi, punti };
@@ -87,5 +88,47 @@ describe('modi di fare punti', () => {
       expect(sim.points - prima).toBeGreaterThanOrEqual(addosso === 6 ? PUNTI.pieno : PUNTI.panni);
     }
     expect(PUNTI.pieno).toBe(PUNTI.vestito);
+  });
+
+  it('le lodi: una dopo l’altra sempre più grosse, e un urto fa ripartire da capo', () => {
+    usaPercorso('duomo');
+    const c = generateCourse(4), sim = new Sim(c), bot = makeBot('perfetto', c, 4), gradi: number[] = [];
+    let colpito = false;
+    while (sim.state === 'run') {
+      // a metà strada ci si butta addosso a qualcuno
+      sim.step(sim.s > 300 && !colpito ? { target: (sim.tourists.find((q) => q.tau > 0)?.x ?? 0), dir: 0 } : bot.think(sim));
+      for (const e of sim.events) {
+        if (e.type === 'hit') { colpito = true; expect(sim.filotto).toBe(0); }
+        if (e.type === 'premio' && e.che === 'bravo') { gradi.push(e.grado); expect(e.punti).toBe(PUNTI.bravo * e.grado); }
+      }
+      sim.events.length = 0;
+    }
+    expect(colpito).toBe(true);
+    const daCapo = gradi.lastIndexOf(1);
+    expect(daCapo, 'dopo l’urto si ricomincia da Bravo!').toBeGreaterThan(0);
+    for (const l of [gradi.slice(0, daCapo), gradi.slice(daCapo)]) expect(l).toEqual(l.map((_, i) => Math.min(i + 1, LODI.length)));
+    expect(TESTI.lodi.length).toBe(LODI.length);
+  });
+
+  it('dribbling: solo se restando dov’eri ti prendeva, e mai due appiccicati', () => {
+    usaPercorso('duomo');
+    let quanti = 0;
+    for (let seme = 1; seme <= 6; seme++) {
+      const c = generateCourse(seme), sim = new Sim(c), bot = makeBot('perfetto', c, seme), dove: number[] = [];
+      let ultimo = -9;
+      while (sim.state === 'run') {
+        sim.step(bot.think(sim));
+        dove.push(sim.x);
+        for (const e of sim.events) if (e.type === 'premio' && e.che === 'scarto') {
+          quanti++;
+          expect(sim.t - ultimo).toBeGreaterThan(SCARTO.ogni);
+          ultimo = sim.t;
+          const poco = dove.slice(-110);
+          expect(Math.max(...poco) - Math.min(...poco), 'si è spostato davvero').toBeGreaterThan(0.12);
+        }
+        sim.events.length = 0;
+      }
+    }
+    expect(quanti / 6).toBeGreaterThan(4);
   });
 });

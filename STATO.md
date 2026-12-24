@@ -27,11 +27,12 @@ Tutto quello che è stato chiesto finora è fatto e pubblicato:
 19. [x] Corsie sottili per tutta la corsa, istruzioni nei primi 60 metri, musica nuova per l'Inferno, transenne degli Uffizi e lampo che restava acceso corretti.
 20. [x] Corsia più larga, urti che corrispondono a quello che si vede, difficoltà di tutti i livelli alzata di poco.
 21. [x] Turisti sempre in mezzo alla loro corsia (`buildWave` in `src/game/course.ts` lavora per corsie, non per metri), circa 400 battute (`src/text/testi.ts`), quattro ostacoli nuovi (`src/render/ostacoli.ts`: piccioni, tombino, bassotto, botte), difficoltà di ogni livello alzata di poco.
+22. [x] Da Ponte Vecchio in poi molto più difficile, con quattro mosse nuove (`mimo`, `bandiera`, `trenino`, `trecarte` in `buildWave`; prove in `tests/unit/mosse.test.ts`), istruzioni solo nel primo livello (`siSpiega`), lodi e dribbling (`LODI`, `SCARTO`, `PUNTI` in `src/game/levels.ts`). I livelli 1-9 sono rimasti identici.
 
 ## Come si aggiunge un percorso
 Luogo: `blender/<luogo>.py` (modello e cottura) -> `blender/<luogo>_esporta.py` -> `node scripts/impacchetta.mjs <luogo>` -> `public/citta/<luogo>/`.
 Gioco: `PERCORSI` in `src/game/levels.ts`, strada in `src/render/path.ts`, scena in `src/render/city<Luogo>.ts` e `city.ts`, comparse, transenne, arrivo, testi, musica.
-Difficoltà: `.cache/t3.ts` e `.cache/mosse3.ts` (giocatori finti per percorso). Prove: gli elenchi in `tests/` e `scripts/foto.mjs`.
+Difficoltà: `tests/unit/giocatori.test.ts` stampa quante volte vincono i giocatori finti, percorso per percorso. Prove: gli elenchi in `tests/` e `scripts/foto.mjs`.
 
 ## Finito
 - Percorso 1: via dei Servi (livelli 1-3) e Lungarno davanti agli Uffizi, verso est (4-5) e verso Ponte Vecchio (6).

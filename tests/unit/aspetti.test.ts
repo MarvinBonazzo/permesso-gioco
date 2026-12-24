@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { generateCourse, usaPercorso } from '../../src/game/course';
-import { ASPETTI, assegna, creaAspetto, DANNATI, numero } from '../../src/render/aspetti';
+import { ASPETTI, assegna, creaAspetto, DANNATI, DEL_MESTIERE, numero } from '../../src/render/aspetti';
 import { BoneStore, PAL } from '../../src/render/charMaterial';
 import { dressTourist } from '../../src/render/cast';
 
@@ -8,14 +8,18 @@ describe('personaggi speciali', () => {
   it.each(['duomo', 'signoria', 'ponte', 'inferno'] as const)('%s: dallo stesso seme sempre gli stessi, mai due uguali vicini', (p) => {
     usaPercorso(p);
     const visti = new Set<string>();
-    for (let seme = 1; seme <= 20; seme++) {
+    for (let seme = 1; seme <= 45; seme++) {
       const corso = generateCourse(seme), chi = assegna(corso);
       expect([...assegna(corso)]).toEqual([...chi]);
       const tutti = corso.waves.flatMap((w) => w.tourists), dove = new Map<string, number>();
+      let mosse = 0;
       for (const t of tutti) {
         const a = chi.get(t.id);
         if (!a) continue;
         visti.add(a);
+        // il mimo e lo sbandieratore vengono con la loro mossa, e all'Inferno l'insegna la porta un ignavo
+        if (t.mimo || t.bandiera) { expect(a).toBe(t.mimo ? 'mimo' : p === 'inferno' ? 'fantasma' : 'alfiere'); mosse++; dove.set(a, t.sc); continue; }
+        expect(DEL_MESTIERE, 'senza la mossa non si vedono').not.toContain(a);
         // la statua che salta è una mossa, non una comparsata: può capitare più spesso
         if (t.statua) { expect(a).toBe('statua'); dove.set(a, t.sc); continue; }
         expect(t.sc - (dove.get(a) ?? -1e9), `${a} al metro ${t.sc.toFixed(0)}`).toBeGreaterThan(DANNATI.includes(a) ? 6.9 : 60);
@@ -26,16 +30,18 @@ describe('personaggi speciali', () => {
         if (a === 'statua') expect(t.posa).toBe(true);
       }
       // un po' di pepe, non una parata
-      expect(chi.size / tutti.length).toBeGreaterThan(0.05);
-      expect(chi.size / tutti.length).toBeLessThan(p === 'inferno' ? 0.6 : 0.4);
+      expect((chi.size - mosse) / tutti.length).toBeGreaterThan(0.05);
+      expect((chi.size - mosse) / tutti.length).toBeLessThan(p === 'inferno' ? 0.6 : 0.4);
     }
     usaPercorso('duomo');
     // la nonna arriva solo dove passano i trolley
     if (p === 'inferno') expect(DANNATI.filter((a) => !visti.has(a)), 'laggiù ci sono tutti').toEqual([]);
-    else expect(ASPETTI.filter((a) => !visti.has(a) && a !== 'nonna' && !DANNATI.includes(a))).toEqual([]);
+    else expect(ASPETTI.filter((a) => !visti.has(a) && a !== 'nonna' && !DANNATI.includes(a) && !(p !== 'ponte' && DEL_MESTIERE.includes(a)))).toEqual([]);
+    // le mosse nuove cominciano da Ponte Vecchio
+    if (p === 'duomo' || p === 'signoria') expect(DEL_MESTIERE.filter((a) => visti.has(a))).toEqual([]);
     // diavoli e anime restano laggiù: a Firenze non se ne parla
     if (p !== 'inferno') expect(DANNATI.filter((a) => visti.has(a))).toEqual([]);
-  });
+  }, 30_000);
 
   it('ognuno ha un colore per ogni pezzo che ha addosso', () => {
     for (const a of ASPETTI) {

@@ -376,7 +376,7 @@ export class GameAudio {
   laundry(): void { this.fx('bucato', 0.75); }
   private monete = 0;
   /** ogni modo di fare punti ha il suo suonino */
-  premio(che: Premio): void {
+  premio(che: Premio, grado = 1): void {
     const nota = (semi: number, vol: number, fra = 0): void => this.fx('tin', vol, 2 ** (semi / 12), fra);
     if (che === 'fiorino') {
       const k = this.monete++ % 3;
@@ -384,6 +384,13 @@ export class GameAudio {
       nota(12 + k * 2, 0.34, 0.06);
     } else if (che === 'tris') [12, 16, 19, 24].forEach((n, i) => nota(n, 0.32, 0.12 + i * 0.06));
     else if (che === 'infilata') this.fx('su', 0.5, 0.85);
+    else if (che === 'scarto') { this.fx('su', 0.45, 1.05); nota(5, 0.3, 0.05); nota(9, 0.26, 0.11); }
+    else if (che === 'mimo') { this.fx('su', 0.5, 0.7); this.fx('trombone', 0.16, 1.1, 0.06); nota(12, 0.3, 0.2); nota(16, 0.3, 0.28); }
+    else if (che === 'bravo') {
+      // ogni lode parte un gradino più su della precedente, e gli applausi si fanno più fitti
+      [0, 4, 7, 12].forEach((n, i) => nota(n + grado * 2 - 2, 0.34, i * 0.06));
+      for (let i = 0; i < 2 + grado; i++) this.fx('mani', 0.42, 0.95 + Math.random() * 0.15, 0.1 + i * 0.11);
+    }
     else if (che === 'calciante') { this.fx('su', 0.5, 0.7); this.fx('mani', 0.6, 1, 0.08); this.fx('mani', 0.6, 1.05, 0.24); }
     else { this.monete = 0; [0, 4, 7, 12, 16].forEach((n, i) => nota(n, 0.36, i * 0.075)); }
   }
@@ -398,6 +405,9 @@ export class GameAudio {
     else if (o === 'bassotto') this.fx('bau', 0.4, 1 + Math.random() * 0.2, 0, lato);
     else if (o === 'cerbero') [0.62, 0.55, 0.7].forEach((r, i) => this.fx('bau', 0.34, r, i * 0.09, lato));
     else if (o === 'tombino') { this.fx('campana', 0.16, 2.6, 0, lato); this.fx('sproing', 0.3, 1.2, 0.02, lato); }
+    else if (o === 'bandiera' || o === 'insegna') { this.fx('stoffa', 0.7, 0.75, 0, lato); this.fx('stoffa', 0.5, 1.15, 0.14, -lato); }
+    else if (o === 'mimo') { this.fx('sproing', 0.3, 1.7, 0, lato); this.fx('tin', 0.14, 1.5, 0.03, lato); }
+    else if (o === 'trenino') for (const [r, t] of [[1.5, 0], [1.5, 0.16], [1.9, 0.3]]) this.fx('trombone', 0.16, r, t, lato);
     else if (o === 'arca') { this.fx('botta', 0.4, 0.6, 0, lato); this.fx('trombone', 0.16, 0.6, 0.03, lato); }
   }
   flash(): void { this.fx('scatto', 0.35, 0.9 + Math.random() * 0.3, 0, Math.random() * 1.4 - 0.7); }

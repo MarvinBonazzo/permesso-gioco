@@ -68,6 +68,7 @@ export class Ui {
   private card = el('div', 'cartello', '', this.root);
   private plate = el('div', 'targa', '', this.root);
   private flashEl = el('div', 'lampo', '', this.root);
+  private gloriaEl = el('div', 'gloria', '', this.root);
   private istruzioni = el('p', 'aiuto', '', this.root);
   private bubble = el('div', 'vignetta', `<i>${RITRATTO}</i><div><b>${TESTI.nome}</b><p></p></div>`, this.root);
   private waitEl = el('div', 'attesa', TESTI.attesa, this.root);
@@ -340,28 +341,42 @@ export class Ui {
     this.aiuto(-1);
     this.card.classList.remove('on');
     this.plate.classList.remove('on');
+    this.gloriaEl.classList.remove('on');
     this.bubble.classList.remove('on');
     this.bubbleT = 0;
     for (const f of this.root.querySelectorAll('.volante')) f.remove();
   }
 
   /** scritta che vola via da un punto dello schermo */
-  pop(text: string, x: number, y: number, extra = '', color = '', aggiorna = false): void {
+  pop(text: string, x: number, y: number, extra = '', color = '', aggiorna = false, lode = 0): void {
     const html = text + (extra ? `<em>${extra}</em>` : ''), gia = this.root.querySelector<HTMLElement>('.volante');
     if (aggiorna && gia) {
       // la scritta di un attimo fa: si aggiorna senza farla ripartire
       gia.innerHTML = html;
       gia.style.color = color;
+      gia.classList.toggle('lode', lode > 0);
+      this.dentro(gia, x);
       return;
     }
     // una scritta alla volta: quando i turisti sono tanti si coprirebbero fra loro
     for (const v of this.root.querySelectorAll('.volante')) v.remove();
-    const e = el('div', 'grido volante', html, this.root);
-    const w = innerWidth;
-    e.style.setProperty('--x', `${Math.max(w * 0.24, Math.min(w * 0.76, x))}px`);
+    const e = el('div', `grido volante${lode ? ' lode' : ''}`, html, this.root);
+    this.dentro(e, x);
     e.style.setProperty('--y', `${y}px`);
     if (color) e.style.color = color;
     e.addEventListener('animationend', () => e.remove());
+  }
+
+  /** le scritte lunghe non escono dallo schermo, nemmeno quando si corre rasente al muro */
+  private dentro(e: HTMLElement, x: number): void {
+    const w = innerWidth, m = Math.min(w / 2, Math.max(w * 0.24, e.offsetWidth * 0.58 + 10));
+    e.style.setProperty('--x', `${Math.max(m, Math.min(w - m, x))}px`);
+  }
+
+  /** una lode: i bordi dello schermo s'accendono d'oro, sempre di più */
+  gloria(grado: number): void {
+    this.gloriaEl.style.setProperty('--g', String(Math.min(1, 0.4 + grado * 0.12)));
+    retrigger(this.gloriaEl);
   }
 
   say(text: string, secs: number): void {

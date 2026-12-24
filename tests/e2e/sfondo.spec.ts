@@ -49,7 +49,7 @@ for (const [percorso, luoghi, metri] of [
   });
 }
 
-test('le corsie restano per tutta la corsa, le istruzioni solo nei primi 60 metri', async ({ page }) => {
+test('le corsie restano per tutta la corsa, le istruzioni solo nei primi 60 metri del primo livello', async ({ page }) => {
   await apri(page);
   const vede = (): Promise<boolean> => page.evaluate(() => window.permesso.view.corsie.mesh.visible);
   expect(await vede()).toBe(false);
@@ -78,6 +78,21 @@ test('le corsie restano per tutta la corsa, le istruzioni solo nei primi 60 metr
   expect(visto.presto).toBe(true);
   expect(visto.dopo).toBe(false);
   expect(visto.fine).toBe(60);
+  // chi parte da un altro livello, o da un altro percorso, vede le righe e basta
+  for (const [dove, livello] of [['', 3], ['tutto&percorso=ponte', 0]] as const) {
+    await apri(page, dove);
+    await page.evaluate((l) => window.permesso.start(l || undefined, 5), livello);
+    await page.waitForFunction(() => window.permesso.state === 'run', null, { timeout: 40_000 });
+    const altrove = await page.evaluate(() => {
+      const g = window.permesso;
+      g.bot = g.makeBot('perfetto', g.course, 5);
+      const da = g.sim.s;
+      let aiuto = false, righe = true;
+      while (g.sim.s < da + 45) { g.tick(1 / 60, false); aiuto ||= document.querySelector('.aiuto')!.classList.contains('on'); righe &&= g.view.corsie.mesh.visible; }
+      return { aiuto, righe, scia: g.view.corsie.mesh.material.uniforms.uFine.value > da };
+    });
+    expect(altrove, dove || `livello ${livello}`).toEqual({ aiuto: false, righe: true, scia: false });
+  }
   await page.evaluate(() => window.permesso.home());
   await page.waitForTimeout(200);
   expect(await vede()).toBe(false);

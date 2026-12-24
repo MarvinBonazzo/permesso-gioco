@@ -4,7 +4,7 @@
  */
 import * as THREE from 'three';
 import { CORSIA, GARMENTS, LANE_HALF, LEVELS, PLAYER, type Garment } from '../game/levels';
-import { CANE_AVANTI, KINDS, MASSO_AVANTI, caneAmount, giroAmount, sweepAmount, touristS, touristX, TROLLEY_BACK, VETRINA_X, TROLLEY_LAG, type Course, type Fuoco, type Kind, type TouristDef } from '../game/course';
+import { CANE_AVANTI, KINDS, MASSO_AVANTI, MIMO, bandieraAmount, caneAmount, giroAmount, sweepAmount, touristS, touristX, TROLLEY_BACK, VETRINA_X, TROLLEY_LAG, type Course, type Fuoco, type Kind, type TouristDef } from '../game/course';
 import { Rng, clamp, lerp } from '../game/rng';
 import type { Premio, Sim, Tourist } from '../game/sim';
 import { BoneStore, CharMaterials, CharMesh, MAX_ROWS, PAL, SLOT, type Finezza } from './charMaterial';
@@ -667,7 +667,7 @@ export class GameView {
       if (ds < -9 || ds > 82) continue;
       frameAt(qs, f);
       if (f.world !== world) continue;
-      const qx = touristX(d, tau);
+      const qx = d.mimo ? q.x : touristX(d, tau);
       // sul Lungarno andata e ritorno si sfiorano: chi aspetta dopo il dietrofront non si vede prima, chi è già passato se ne va appena esce dall'inquadratura
       if (world === 'lungarno') {
         if ((d.sc > 462 && s < 458.5) || this.passati.has(d.id)) continue;
@@ -702,18 +702,31 @@ export class GameView {
       let eyes = 0;
       let sh = 0;
       let ft = 0;
+      const lesto = d.scatto ?? 1;
       for (const m of d.moves) {
         const dir = clamp((m.x1 - m.x0) / 0.6, -1, 1);
         const until = m.from - tau;
         const after = m.to - tau;
         const off = 1 - ease((after + 0.05) / 0.35);
-        eyes += dir * ease((until + 0.8) / 0.16) * off;
-        sh += dir * ease((until + 0.5) / 0.18) * off;
-        ft += dir * ease((until + 0.28) / 0.18) * off;
+        eyes += dir * ease((until + 0.8 * lesto) / 0.16) * off;
+        sh += dir * ease((until + 0.5 * lesto) / 0.18) * off;
+        ft += dir * ease((until + 0.28 * lesto) / 0.18) * off;
       }
       const sw = d.sweep;
       const sa = sw ? sweepAmount(sw, tau) : 0;
-      if (sw && eyes === 0) eyes = sw.side * ease((sw.from + 0.7 - tau) / 0.2) * 0.8;
+      if (sw && eyes === 0) eyes = sw.side * ease((sw.from + 0.7 * lesto - tau) / 0.2) * 0.8;
+      // prima di sbandierare guarda di là e carica il colpo, un po' più giù
+      const bn = d.bandiera, ba = bn ? bandieraAmount(bn, tau) : 0;
+      let asta = 0;
+      if (bn) {
+        const carica = ease((bn.from + 0.42 * lesto - tau) / 0.2) * (tau > bn.from ? 1 : 0);
+        asta = bn.side * (ba - carica * 0.12);
+        eyes = bn.side * ease((bn.from + 0.6 * lesto - tau) / 0.16) * (1 - ease((bn.to - tau) / 0.3));
+      }
+      const piantato = d.mimo ? ease((d.mimo.fermo - tau) / 0.1) : undefined;
+      if ((d.vagone === 0 && ds < 26 && ds > 0) || (piantato ?? 0) > 0.5) {
+        if (!this.accesi.has(d.id)) { this.accesi.add(d.id); this.ostacoli.onSuono?.(d.mimo ? 'mimo' : 'trenino', qx / 2.5); }
+      }
 
       // chi ondeggia sul telefono si gira dove lo portano i piedi
       if (d.onda) ft = clamp(a.vx * 0.55, -1, 1);
@@ -733,16 +746,16 @@ export class GameView {
       if (!this.ferma) {
         touristPose(p, this.rests[d.kind].rest, {
           kind: d.kind, chi, ph: a.ph, t: a.t, still: a.still, gawk: d.posa || d.statua || bottega ? 0 : a.gawk, eyes: eyes * verso, shoulders: sh * verso, feet: ft * verso, vx: bottega ? 0 : a.vx * verso,
-          sweep: sa, sweepSide: sw?.side ?? 1, bump: a.bump, seed: d.seed, giro, catena: d.catena, mano: d.group === 1 ? (d.kind === 'innamorata' ? 1 : -1) : undefined, posa: d.posa, spinge: !!d.masso, tira: d.cane ? d.cane.side * (0.15 + 0.85 * caneAmount(d.cane, tau)) : undefined, vetrina: bottega ? ease((m0.from + 0.75 - tau) / 0.3) : undefined,
+          sweep: sa, sweepSide: sw?.side ?? 1, bump: a.bump, seed: d.seed, giro, bandiera: bn ? asta : undefined, mimo: piantato, vagone: d.vagone, catena: d.catena, mano: d.group === 1 ? (d.kind === 'innamorata' ? 1 : -1) : undefined, posa: d.posa, spinge: !!d.masso, tira: d.cane ? d.cane.side * (0.15 + 0.85 * caneAmount(d.cane, tau)) : undefined, vetrina: bottega ? ease((m0.from + 0.75 - tau) / 0.3) : undefined,
         });
         solve(p, this.rests[d.kind].rest, pt.x, su, pt.z, yaw, a.size * ease(a.cresce), this.store.data, this.store.rowOffset(a.row));
         a.fatto = true;
       }
       const sun = this.sunFor(a, world, pt.x, pt.z, dt || 1);
       this.gente(d.kind, chi, a.row, sun, Math.abs(ds), 0, bottega ? su : 0);
-      if (a.cresce > 0.6) this.drawHeld(d, a, tau, qs, qx, f, sun, sa);
+      if (a.cresce > 0.6) this.drawHeld(d, a, tau, qs, qx, f, sun, sa, asta);
       this.ferma = false;
-      this.drawMarks(d, tau, f);
+      this.drawMarks(d, tau, f, qx);
     }
     for (const [id, a] of this.actors) {
       if (a.seen !== this.stamp && this.stamp - a.seen > 30) {
@@ -775,8 +788,21 @@ export class GameView {
     this.ostacoli.tombino(d.id, d.seed, f, qx, trema > 0 ? 0.35 + 0.65 * trema : 0, fuori, f.world === 'inferno', f.world === 'inferno' && d.sc > 400, dt, ds, subito || !this.inVista(p.x, p.z));
   }
 
-  private drawHeld(d: TouristDef, a: Actor, tau: number, qs: number, qx: number, f: Frame, sun: number, sa: number): void {
+  private drawHeld(d: TouristDef, a: Actor, tau: number, qs: number, qx: number, f: Frame, sun: number, sa: number, asta = 0): void {
     this.propSlot = 0;
+    if (d.bandiera) {
+      // la impugna a due mani: l'asta passa in mezzo
+      let mano: { x: number; y: number; z: number } | null = null;
+      if (!this.ferma) {
+        lastBonePos(B.handL, p3);
+        const { x, y, z } = p3;
+        lastBonePos(B.handR, p3);
+        mano = { x: (x + p3.x) / 2, y: (y + p3.y) / 2, z: (z + p3.z) / 2 };
+      }
+      const b = d.bandiera, volo = clamp((b.from - tau) / (b.from - b.to), 0, 1);
+      this.ostacoli.bandiera(d.id, d.seed, mano, f.yaw, asta, b.side, volo, f.world === 'inferno', f.world === 'inferno' && d.sc > 400, this.passoT, qs - this.passoS, a.cresce >= 1);
+      return;
+    }
     if (d.cane) {
       const a1 = caneAmount(d.cane, tau), sinistra = d.cane.side > 0;
       let mano: { x: number; y: number; z: number } | null = null;
@@ -870,8 +896,8 @@ export class GameView {
   /** quanti massi e spuntoni in questo fotogramma */
   private infernali = 0;
 
-  private drawMarks(d: TouristDef, tau: number, f: Frame): void {
-    if (d.moves.length === 0 && d.stopWarn === undefined && !d.sweep && !d.difensore && !d.onda && !d.giro) return;
+  private drawMarks(d: TouristDef, tau: number, f: Frame, qx = d.x): void {
+    if (d.moves.length === 0 && d.stopWarn === undefined && !d.mimo && !d.bandiera && !d.sweep && !d.difensore && !d.onda && !d.giro) return;
     const at = (s: number, x: number): { x: number; z: number } => toWorld(frameAt(s, this.tmpF), x);
     // l'asse x locale dei segni = destra di chi corre
     const yaw = f.yaw, P = this.preavviso;
@@ -879,6 +905,18 @@ export class GameView {
       // il calciante ha il suo cerchio da lontano, in ogni livello: deve vedersi prima della fila che lo copre
       const c = at(touristS(d, tau), touristX(d, tau));
       this.marks.add(2, c.x, c.z, yaw, 1.5, 1.5, clamp(1 - tau / 3, 0, 1), Math.min(1, (7 - tau) / 0.6));
+    }
+    if (d.mimo && tau < MIMO.da && tau > -0.1) {
+      // il mimo ha il suo cerchio, che gli va dietro: si riempie, e quando è pieno lui si pianta
+      const c = at(touristS(d, tau), qx);
+      this.marks.add(2, c.x, c.z, yaw, 1.4, 1.4, clamp((MIMO.da - tau) / (MIMO.da - d.mimo.fermo), 0, 1), Math.min(1, (MIMO.da - tau) / 0.3));
+    }
+    const b = d.bandiera;
+    if (b && b.warn > 0 && tau < b.from + b.warn * P && tau > -0.1) {
+      const da = b.from + b.warn * P, k = clamp(1 - (tau - b.to) / (da - b.to), 0, 1), show = Math.min(1, (da - tau) / 0.09);
+      const c = at(d.sc, d.x + b.side * CORSIA), mid = at(d.sc, d.x);
+      this.marks.add(0, c.x, c.z, yaw, 1.0, 2.5, k, show);
+      this.marks.add(1, mid.x, mid.z, yaw + (b.side < 0 ? Math.PI : 0), 1.3, 0.86, k, show);
     }
     const o = d.onda, g = d.giro;
     if (o && o.warn > 0 && tau < 0.45 + o.warn * P && tau > -0.1) {
@@ -1075,7 +1113,23 @@ export class GameView {
     }
   }
   /** un premio appena preso */
-  onPremio(che: Premio, x: number, s: number): void {
+  onPremio(che: Premio, x: number, s: number, lato = 0, grado = 1): void {
+    if (che === 'scarto' || che === 'mimo' || che === 'calciante') {
+      // lo scatto di lato lascia una scia di polvere e qualche stella dalla parte di chi è rimasto lì
+      const w = toWorld(this.frame, x + lato * 0.5);
+      this.fx.burst(FX.puff, w.x, 0.12, w.z, 4, 1.3, [0xf2e8d5, 0xd9ccb4], { life: 0.45, s: 0.16, ds: 0.5 });
+      this.fx.burst(FX.star, w.x, 1.1, w.z, che === 'scarto' ? 5 : 11, 2.4, [0x7df0ff, 0xffffff, 0xffd23f], { life: 0.5, s: 0.1, g: 3 });
+      return;
+    }
+    if (che === 'bravo') {
+      // coriandoli dai due lati della strada, sempre di più
+      for (const l of [-1, 1]) {
+        const w = toWorld(frameAt(s + 3.2, this.tmpF), l * 2.5);
+        this.fx.burst(FX.confetti, w.x, 0.7, w.z, 5 + grado * 3, 3 + grado * 0.35, [0xffd23f, 0xe0202b, 0xffffff, 0x9b2bff, 0x3fbf6a], { life: 1.2, s: 0.09, g: 5 });
+      }
+      this.fx.burst(FX.star, this.hero.x, 1.3, this.hero.z, 6 + grado * 3, 2.6 + grado * 0.2, [0xffd23f, 0xffffff, 0xffb81c], { life: 0.6, s: 0.12, g: 3 });
+      return;
+    }
     if (che === 'fiorino' || che === 'tris') {
       const w = toWorld(frameAt(s), x);
       this.fx.burst(FX.star, w.x, 0.6, w.z, che === 'tris' ? 16 : 5, che === 'tris' ? 3.2 : 1.9, [0xffd23f, 0xffb81c, 0xfff3b0], { life: 0.5, s: che === 'tris' ? 0.13 : 0.09, g: 4 });

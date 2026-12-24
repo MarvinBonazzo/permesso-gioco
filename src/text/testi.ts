@@ -154,7 +154,12 @@ export const TESTI = {
     diavolo: ['Diavolo d’un diavolo!', 'Co’ i’ forcone no, eh!', 'In ferie anche te? E stacci!'],
     caronte: ['Caronte, codesto remo tienilo basso!', 'Un la pago mica, la corsa!'],
     fantasma: ['O un si passava attraverso?!', 'Bu a chi?!', 'Un lenzolo! M’ha preso un lenzolo!'],
+    mimo: ['O mimo, un mi rifare i’ verso!', 'Lo specchio l’ho di già a casa!', 'Di’ almeno «scusi»! …Ah, già.', 'M’ha copiato fino a i’ vestito!', 'Zitto zitto, m’ha preso!', 'Dove vo io, va lui. E poi: pum!'],
+    alfiere: ['Un drappo ni’ muso, grazie!', 'Sbandiera in piazza, un su di me!', 'La bandiera l’ha steso anche me!', 'Bella mossa! Ora rimettila giù!', 'E s’è portato via i’ vestito a sventolo!', 'Attento a i’ giglio, che punge!'],
     // e quello che persona un è
+    trenino: ['Peppeppeppeppè… ahi!', 'Codesto treno un ferma mai?!', 'Passaggio a livello! Passaggio a livello!', 'Un l’ho mica fatto, i’ biglietto!', 'Capotreno, freni! Freni!', 'Capodanno gl’è di là, ragazzi!'],
+    trecarte: ['Dove l’è? Qui l’è! Ahi!', 'M’han fatto i’ gioco delle tre carte!', 'I’ buco l’era costì, un attimo fa!', 'Bari! L’avete spostato!', 'O ’ndò l’è ito, i’ passaggio?!'],
+    insegna: ['O ignavo, guarda ’ndò tu corri!', 'Codesta ’nsegna un sta mai ferma!', 'Un ragioniam di lor… ahi!', 'Guarda e passa? Passa te!', 'Senza infamia, senza lode e senza freni!'],
     piccioni: ['Piccioni! Pure voi!', 'O pennuti, i’ vestito l’è mio!', 'M’ha derubato un piccione!', 'Un ho mica briciole, io!', 'E ora ’ndò la portan, codesta roba?'],
     tombino: ['O te che tu ci fai, lì sotto?!', 'Lavori in corso… addosso a me!', 'Bussa, prima di uscire!', 'Un tombino co’ i’ casco!', 'Finiranno mai, codesti lavori?'],
     bassotto: ['A cuccia, salsicciotto!', 'M’ha azzannato i’ vestito!', 'Bellino lui! …Molla!', 'Tienlo corto, codesto guinzaglio!', 'O chi porta a spasso chi?'],
@@ -263,9 +268,16 @@ export const TESTI = {
   ],
   /** i premi, oltre a sfiorare la gente */
   premi: {
-    infilata: 'Fra du’ fochi!', calciante: 'Dribblato!', fiorino: 'Fiorino!', tris: 'Tris di fiorini!',
+    scarto: 'Dribbling!', mimo: 'Fregato i’ mimo!', bravo: 'Bravo!', infilata: 'Fra du’ fochi!', calciante: 'Dribblato!', fiorino: 'Fiorino!', tris: 'Tris di fiorini!',
     pieno: 'Guardaroba pieno!', pulito: 'Senza un graffio!', intatto: 'Un m’han toccato!', panni: 'Rivestito!',
   },
+  /** le lodi per chi non si fa toccare, sempre più grosse: la fila di premi dopo l'ultima ripete questa */
+  lodi: ['Bravo!', 'Bravissimo!', 'Fenomeno!', 'Icché tu sei!', 'Un marziano!', 'Leggenda!'],
+  /** cambiare corsia proprio all'ultimo davanti a qualcuno */
+  scarti: ['Dribbling!', 'Che riflessi!', 'Olé!', 'Che scarto!', 'Ciaone!', 'Svelto!', 'Un’anguilla!', 'Finta e via!'],
+  /** la prima sfiorata di una serie */
+  sfiorate: ['Per un pelo!', 'Sfiorato!', 'Per un pelo!', 'A un dito!', 'Che brivido!', 'Pelo e contropelo!'],
+  sfioratissimo: 'A un millimetro!',
   pelo: 'Per un pelo!',
   peloSerie: ['Per un pelo!', 'Doppio pelo!', 'Che pelo!', 'Peloso!', 'Imprendibile!', 'Un gatto!'],
 

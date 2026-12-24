@@ -63,6 +63,17 @@ export const FUOCO_HD = 0.26, MASSO_AVANTI = 0.7;
 export type Cosa = 'piccioni' | 'tombino';
 /** Il cane al guinzaglio: trotterella davanti al padrone, poi fra `from` e `to` tira nella corsia accanto e la chiude. */
 export interface Cane { side: number; from: number; to: number; warn: number }
+/**
+ * Il mimo: sta nella corsia di chi corre e lo copia passo passo. Quando all'incontro mancano `fermo` secondi si pianta dov'è,
+ * e bisogna scartarlo. Si muove solo fra le corsie `da`..`a` (m), che per il resto sono libere: di fianco si passa sempre.
+ */
+export interface Mimo { fermo: number; da: number; a: number }
+/** da quanti secondi prima comincia a copiare, e a che velocità scivola di lato (m/s) */
+export const MIMO = { da: 2.6, lat: 6.5 } as const;
+/** Lo sbandieratore: la bandiera chiude la corsia dalla parte opposta a `side`, poi fra `from` e `to` gli passa sopra la testa e chiude quella di `side`. */
+export interface Bandiera { side: number; from: number; to: number; warn: number }
+/** mezza larghezza della corsia chiusa dalla bandiera (m) */
+export const BANDIERA_HALF = 0.4;
 /** mezza larghezza del cane, e quanto sta davanti al padrone prima di tirare (m) */
 export const CANE_HALF = 0.28, CANE_AVANTI = 0.85;
 
@@ -106,6 +117,12 @@ export interface TouristDef {
   masso?: number;
   /** quello che spinge è una botte */
   botte?: boolean;
+  mimo?: Mimo;
+  bandiera?: Bandiera;
+  /** quanto svelto si tradisce: moltiplica l'anticipo con cui occhi, spalle e piedi dicono dove andrà (se manca, 1) */
+  scatto?: number;
+  /** in fila a trenino, con le mani sulle spalle di chi ha davanti: 0 è il capotreno */
+  vagone?: number;
   /** a braccetto: 1 con chi ha a destra, -1 a sinistra, 0 da tutt'e due le parti (visto da chi corre) */
   catena?: -1 | 0 | 1;
   group?: number;
@@ -192,6 +209,13 @@ export function caneAmount(c: Cane, tau: number): number {
   return tau >= c.from ? 0 : tau <= c.to ? 1 : smooth((c.from - tau) / (c.from - c.to));
 }
 
+/** -1 = la bandiera chiude dalla parte opposta a `side`, 0 = è sopra la testa, 1 = chiude dalla parte di `side` */
+export function bandieraAmount(b: Bandiera, tau: number): number {
+  return tau >= b.from ? -1 : tau <= b.to ? 1 : 2 * smooth((b.from - tau) / (b.from - b.to)) - 1;
+}
+/** oltre questa inclinazione la bandiera è bassa abbastanza da sbatterci contro */
+export const BANDIERA_BASSA = 0.55;
+
 /** 0 = bastone puntato in avanti, 1 = tutto di lato */
 export function sweepAmount(sw: Sweep, tau: number): number {
   if (tau >= sw.from) return 0;
@@ -206,10 +230,10 @@ export interface Box {
   hd: number;
 }
 
-/** Ingombri di un turista all'istante tau. Riempie `out` e ritorna quanti sono. */
-export function touristBoxes(t: TouristDef, tau: number, out: Box[]): number {
+/** Ingombri di un turista all'istante tau. Riempie `out` e ritorna quanti sono. `qui`: dove sta davvero, per chi non segue un copione (il mimo). */
+export function touristBoxes(t: TouristDef, tau: number, out: Box[], qui?: number): number {
   const s = touristS(t, tau);
-  const x = touristX(t, tau);
+  const x = qui ?? touristX(t, tau);
   let n = 0;
   const put = (bs: number, bx: number, hw: number, hd: number): void => {
     const b = out[n] ?? (out[n] = { s: 0, x: 0, hw: 0, hd: 0 });
@@ -226,6 +250,10 @@ export function touristBoxes(t: TouristDef, tau: number, out: Box[]): number {
   if (t.cane) {
     const a = caneAmount(t.cane, tau);
     put(s - lerp(CANE_AVANTI, 0.1, a), x + t.cane.side * CORSIA * a, CANE_HALF, 0.26);
+  }
+  if (t.bandiera) {
+    const a = bandieraAmount(t.bandiera, tau);
+    if (Math.abs(a) > BANDIERA_BASSA) put(s, x + Math.sign(a) * t.bandiera.side * CORSIA, BANDIERA_HALF, 0.16);
   }
   if (t.trolley) {
     put(s + TROLLEY_BACK, touristX(t, tau + TROLLEY_LAG), TROLLEY_HALF, TROLLEY_HALF_DEPTH);
@@ -299,6 +327,11 @@ function markBlocked(waves: WaveDef[], k: number, half: number, out: Uint8Array,
     const tau = nominalTimeAt(w.sc) - t;
     if (tau > 3 || tau < -3) continue;
     for (const q of w.tourists) {
+      if (q.mimo) {
+        // il mimo si pianta davanti a chi corre: la strada garantita passa di lì proprio in quel momento, e poi scarta
+        const suo = ownTau(q, w, tau);
+        if (Math.abs(suo - q.mimo.fermo) < 0.06) for (let i = 0; i < CELLS; i++) if (Math.abs(cellX(i) - q.x) > CORSIA * 0.4) out[i] = 1;
+      }
       const n = touristBoxes(q, ownTau(q, w, tau), boxes);
       for (let b = 0; b < n; b++) {
         const bx = boxes[b];
@@ -343,6 +376,10 @@ export function passaggio(ts: readonly TouristDef[], sc: number, tau: number): n
     if (t.cane) {
       const l = x + t.cane.side * CORSIA * caneAmount(t.cane, tau);
       pieni.push([l - CANE_HALF, l + CANE_HALF]);
+    }
+    if (t.bandiera) {
+      const a = bandieraAmount(t.bandiera, tau), l = x + Math.sign(a) * t.bandiera.side * CORSIA;
+      if (Math.abs(a) > BANDIERA_BASSA) pieni.push([l - BANDIERA_HALF, l + BANDIERA_HALF]);
     }
     if (t.sweep) {
       const l = Math.sin((sweepAmount(t.sweep, tau) * Math.PI) / 2) * (t.sweep.len + STICK_HALF) * t.sweep.side;
@@ -458,7 +495,7 @@ function addMove(c: Ctx, t: TouristDef, da: number, endTau?: number, dur?: numbe
 /** Sceglie la corsia libera della prossima fila: raggiungibile, ma di solito diversa dalla precedente. */
 function pickGolden(c: Ctx): number {
   // per passare basta arrivare al bordo buono della corsia, non per forza al centro
-  const reach = COMFORT * 0.8 * Math.max(0.25, c.dt - 0.18) + 0.45;
+  const reach = (c.lv.lesto ?? COMFORT) * 0.8 * Math.max(0.25, c.dt - 0.18) + 0.45;
   const posti = TUTTE.filter((i) => Math.abs(i - c.prev) * CORSIA <= reach), altrove = posti.filter((i) => i !== c.prev);
   // dove le file sono fittissime cambiare corsia ogni volta sarebbe disumano: ogni tanto si resta dov'è
   if (altrove.length && !c.rng.chance(reach < 2 ? 0.2 : 0.06)) return c.rng.pick(altrove);
@@ -608,7 +645,7 @@ function buildWave(c: Ctx, pattern: Pattern, g: number): TouristDef[] {
     case 'slalom': {
       // due file ravvicinate con i varchi sfalsati di una corsia
       const s0 = rng.sign(), g2 = dentro(g + s0) ? g + s0 : g - s0;
-      const back = c.v * Math.max(STRETTOIA.dietro + 0.06, 0.4 + CORSIA / COMFORT);
+      const back = c.v * Math.max((lv.dietro ?? STRETTOIA.dietro) + 0.06, (lv.dietro ? 0.25 : 0.4) + CORSIA / (lv.lesto ?? COMFORT));
       for (const i of riempi(c, g, lv.fill)) add(mk(c, walker(), i, { w }));
       for (const i of riempi({ ...c, prev: g }, g2, lv.fill)) add(mk(c, walker(), i, { w, sc: c.sc + back }));
       break;
@@ -758,6 +795,50 @@ function buildWave(c: Ctx, pattern: Pattern, g: number): TouristDef[] {
       altri(lv.fill * 0.75, [g + side, g + side * 2], -0.3, 0.3);
       break;
     }
+    case 'mimo': {
+      // copia chi corre, corsia per corsia, e all'ultimo si pianta: lo si scarta di fianco, dalla parte che ha lasciato libera
+      const m = dentro(blocco) && Math.abs(blocco - g) === 1 ? blocco : g + lato(), terza = 2 * g - m;
+      const libere = [m, g, ...(dentro(terza) && rng.chance(0.3) ? [terza] : [])].sort((a, b) => a - b);
+      add(mk(c, 'calzini', m, { w: 0.5, mimo: { fermo: rng.range(0.62, 0.74), da: CORSIE[libere[0]], a: CORSIE[libere[libere.length - 1]] } }));
+      for (const i of TUTTE) if (!libere.includes(i)) add(mk(c, walker(), i, { w, sc: c.sc + rng.range(-0.25, 0.3) }));
+      break;
+    }
+    case 'bandiera': {
+      // lo sbandieratore: la bandiera chiude una parte, poi gli passa sopra la testa e chiude l'altra
+      const side = lato(2), i = g + side, to = rng.range(0.34, 0.46);
+      add(mk(c, 'guida', i, { w: 0.6, bandiera: { side, from: to + rng.range(0.3, 0.42), to, warn: warnFor(c) } }));
+      altri(lv.fill, [i, i + side], -0.25, 0.35);
+      break;
+    }
+    case 'trenino': {
+      // un trenino da capodanno, mani sulle spalle: viene avanti dritto e poi taglia la strada come una biscia
+      const side = lato(2), posti = side > 0 ? ULTIMA - g : g, n = 5, to = rng.range(0.34, 0.46), d = rng.range(0.55, 0.7), warn = warnFor(c);
+      const testa = rng.chance(0.65) ? 1 : posti, coda = testa === 1 ? posti : 1, da = g + side * (rng.chance(0.6) ? 0 : posti);
+      for (let k = 0; k < n; k++) {
+        const i = g + side * Math.round(lerp(testa, coda, k / (n - 1)));
+        const t = mk(c, rng.pick(['calzini', 'cappellone', 'gelato', 'bastoncini', 'telefono'] as Kind[]), i, { w: 1.2, sc: c.sc + k * 0.72, group: 5, vagone: k });
+        if (i !== da) t.moves.push({ from: to + d, to, x0: CORSIE[da], x1: t.x, warn: k % 2 ? 0 : warn });
+        ts.push(t);
+      }
+      for (const i of riempi(c, g, 1, TUTTE.filter((q) => Math.sign(q - g) === side))) add(mk(c, walker(), i, { w: 1.2, sc: c.sc + rng.range(0, 0.4) }));
+      break;
+    }
+    case 'trecarte': {
+      // le tre carte: una fila intera con un varco solo, e il varco cambia posto due volte. Dove l'è? Dove un l'è?
+      const s1 = lato(), g1 = g + s1, g0 = dentro(g1 + s1) && rng.chance(0.5) ? g1 + s1 : g;
+      const to = rng.range(0.34, 0.46), d = rng.range(0.32, 0.4), pausa = rng.range(0.06, 0.16), warn = warnFor(c);
+      const via = [g0, g1, g];
+      // ogni volta chi sta dove si apre il varco va a tappare quello di prima
+      const posti = TUTTE.filter((i) => i !== g0).map((i) => [i]);
+      for (let k = 1; k < 3; k++) for (const p of posti) { const ora = p[p.length - 1]; p.push(ora === via[k] ? via[k - 1] : ora); }
+      for (const p of posti) {
+        const t = mk(c, walker(), p[2], { w: 1.0, group: 6 });
+        if (p[0] !== p[1]) t.moves.push({ from: to + d * 2 + pausa, to: to + d + pausa, x0: CORSIE[p[0]], x1: CORSIE[p[1]], warn: 0 });
+        if (p[1] !== p[2]) t.moves.push({ from: to + d, to, x0: CORSIE[p[1]], x1: CORSIE[p[2]], warn });
+        ts.push(t);
+      }
+      break;
+    }
     case 'trappola': {
       // due porte, e dietro un calciante che all'ultimo corre a tapparne una: di solito la più comoda
       const altre = TUTTE.filter((i) => Math.abs(i - g) > 1);
@@ -772,6 +853,22 @@ function buildWave(c: Ctx, pattern: Pattern, g: number): TouristDef[] {
   return ts;
 }
 
+/** Quando ci si incontra chi s'è spostato dev'essere già in mezzo alla sua corsia, da almeno questi secondi. */
+const FERMO_DA = 0.12;
+/** Tutte le mosse di una fila più tarde e più secche: lo stesso copione, con i tempi moltiplicati per `k`. */
+function ritarda(ts: TouristDef[], k: number): void {
+  for (const t of ts) {
+    t.scatto = k;
+    const ultima = t.moves[t.moves.length - 1], spinta = ultima ? Math.max(0, FERMO_DA - ultima.to * k) : 0;
+    for (const m of t.moves) { m.from = m.from * k + spinta; m.to = m.to * k + spinta; }
+    for (const o of [t.sweep, t.cane, t.bandiera]) if (o) { o.from *= k; o.to *= k; }
+    if (t.giro) t.giro.from *= k;
+    if (t.fuoco) t.fuoco.from *= k;
+    if (t.onda) t.onda.fine *= k;
+    if (t.mimo) t.mimo.fermo *= (1 + k) / 2; // qui conta il riflesso: sotto il mezzo secondo scarso non ce la farebbe nessuno
+  }
+}
+
 /** ultimo punto (m) occupato da un'ondata */
 function waveEnd(w: WaveDef): number {
   let e = w.sc;
@@ -780,7 +877,8 @@ function waveEnd(w: WaveDef): number {
 }
 function waveStart(w: WaveDef): number {
   let e = w.sc;
-  for (const t of w.tourists) e = Math.min(e, t.sc - (t.sweep ? 0.9 : 0));
+  // il mimo conta da quando si pianta: lì la strada garantita dev'essere davanti a lui
+  for (const t of w.tourists) e = Math.min(e, t.sc - (t.sweep ? 0.9 : t.mimo ? w.v * (t.mimo.fermo + 0.15) : 0));
   return e;
 }
 
@@ -801,7 +899,8 @@ export function generateCourse(seed: number): Course {
   }
   const boxes: Box[] = [];
   const halfFor = (s: number): number => levelAt(clamp(s, 0, COURSE_LEN - 0.01)).minGap / 2;
-  const reach = Math.floor((COMFORT * PATH_DT) / CELL + 1e-6);
+  const reachDi = LEVELS.map((l) => Math.floor(((l.lesto ?? COMFORT) * PATH_DT) / CELL + 1e-6));
+  const reach = (k: number): number => reachDi[LEVELS.indexOf(levelAt(clamp(NOMINAL_S[k], 0, COURSE_LEN - 0.01)))];
 
   /** Propaga gli insiemi raggiungibili dal passo k0 al passo k1. */
   const propagate = (k0: number, k1: number): boolean => {
@@ -812,7 +911,7 @@ export function generateCourse(seed: number): Course {
         for (let i = 0; i < CELLS; i++) sets[0][i] = blockedAt[0][i] ? 0 : 1;
         continue;
       }
-      if (!spread(sets[k - 1], blockedAt[k], reach, sets[k])) return false;
+      if (!spread(sets[k - 1], blockedAt[k], reach(k), sets[k])) return false;
     }
     return true;
   };
@@ -844,17 +943,20 @@ export function generateCourse(seed: number): Course {
           rng: sub, lv, sc, v, prev, dt: t - prevT, prog, nextId: () => ids++, wave: waveId, final,
         };
         const g = pickGolden(c);
-        let pattern: Pattern = final ? 'muro' : sub.weighted(lv.weights);
+        // in fondo si trova sempre un muro; dove si fa sul serio, spesso è quello delle tre carte
+        const inFondo = final ? (lv.tardi && sub.chance(0.6) ? 'trecarte' : 'muro') : undefined;
+        let pattern: Pattern = inFondo ?? sub.weighted(lv.weights);
         if (pattern === last && sub.chance(0.6)) pattern = sub.weighted(lv.weights);
         if (attempt > 24) pattern = 'singolo';
         const tourists = buildWave(c, pattern, g);
+        if (lv.tardi) ritarda(tourists, lv.tardi);
         if (!tourists.length || !sempreAperta(tourists)) continue;
         const wave: WaveDef = {
           id: waveId, level: lv.id, pattern, sc, sAct: sAtNominalTime(t - HORIZON), T: HORIZON, v, golden: CORSIE[g], tourists,
         };
         if (lv.chiuso && waveEnd(wave) > lv.chiuso) continue;
-        const nuovi = strettoie(wave), prima = waves.slice(-2);
-        if (varchi.some((q) => liberoDietro(q, [wave]) < STRETTOIA.dietro) || nuovi.some((q) => liberoDietro(q, [...prima, wave]) < STRETTOIA.dietro)) continue;
+        const nuovi = strettoie(wave), prima = waves.slice(-2), dietro = lv.dietro ?? STRETTOIA.dietro;
+        if (varchi.some((q) => liberoDietro(q, [wave], dietro) < dietro) || nuovi.some((q) => liberoDietro(q, [...prima, wave], dietro) < dietro)) continue;
         const d = nuovi[nuovi.length - 1];
         // solo dietro all'ultima fila dell'ondata: in mezzo a due file sarebbe un tappo, non un difensore
         if (lv.difesa && d && attempt < 24 && d.t > nominalTimeAt(waveEnd(wave)) - 0.14 && sAtNominalTime(d.t + DIFESA[1]) < (lv.chiuso ?? COURSE_LEN - 2) && sub.chance(lv.difesa)) {
@@ -896,7 +998,7 @@ export function generateCourse(seed: number): Course {
       t = Math.max(t, end) + beat;
       // dopo una strettoia la fila seguente lascia il tempo di vederla
       const v0 = varchi[varchi.length - 1];
-      if (v0) t = Math.max(t, v0.t + STRETTOIA.dietro + 0.1);
+      if (v0) t = Math.max(t, v0.t + (lv.dietro ?? STRETTOIA.dietro) + 0.1);
     }
   }
   if (done < steps - 1) propagate(done + 1, steps - 1);
@@ -908,7 +1010,8 @@ export function generateCourse(seed: number): Course {
   for (let k = steps - 2; k >= 0; k--) {
     let best = -1;
     let bestScore = Infinity;
-    for (let j = Math.max(0, i - reach); j <= Math.min(CELLS - 1, i + reach); j++) {
+    const r = reach(k + 1);
+    for (let j = Math.max(0, i - r); j <= Math.min(CELLS - 1, i + r); j++) {
       if (!sets[k][j]) continue;
       // preferisce stare fermo e lontano dai bordi
       const score = Math.abs(j - i) + edgeCost(sets[k], j) * 0.6;

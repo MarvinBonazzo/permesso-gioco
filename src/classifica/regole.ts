@@ -1,5 +1,5 @@
 /** Le regole della classifica: chi ci può stare e in che ordine. Niente rete e niente schermo, così si provano da sole. */
-import { PERCORSI, PUNTI, puntiPelo, type PercorsoId } from '../game/levels';
+import { LODI, PERCORSI, PUNTI, puntiPelo, type PercorsoId } from '../game/levels';
 
 /** una partita finita, bene o male */
 export interface Impresa {
@@ -61,8 +61,8 @@ export function credibile(v: Impresa, percorso: PercorsoId): boolean {
   if (!intero(v.punti, 1e6) || !intero(v.metri, lungo) || !intero(v.vestiti, 6) || typeof v.tempo !== 'number') return false;
   const arrivato = v.vestiti > 0; // all'ultimo vestito si è perso: chi arriva ne ha sempre almeno uno
   if (v.punti < 1 || (arrivato && v.metri !== lungo) || !(v.tempo >= v.metri / Math.max(11, ...p.livelli.map((l) => l.speedEnd)) && v.tempo < 600)) return false;
-  // al massimo una sfiorata e un'infilata ogni quattro metri, un calciante ogni dodici, tre fiorini ogni venticinque
-  const strada = Math.ceil(v.metri / 4) * (puntiPelo(PUNTI.serie) + PUNTI.infilata) + v.metri * PUNTI.metro + Math.ceil(v.metri / 12) * PUNTI.calciante + Math.ceil(v.metri / 25) * (3 * PUNTI.fiorino + PUNTI.tris);
+  // al massimo una sfiorata, un'infilata e uno scarto ogni quattro metri, un mimo ogni dodici, una lode piena ogni venti, un calciante ogni dodici, tre fiorini ogni venticinque
+  const strada = Math.ceil(v.metri / 4) * (puntiPelo(PUNTI.serie) + PUNTI.infilata + PUNTI.scarto) + v.metri * PUNTI.metro + Math.ceil(v.metri / 12) * (PUNTI.calciante + PUNTI.mimo) + Math.ceil(v.metri / 20) * PUNTI.bravo * LODI.length + Math.ceil(v.metri / 25) * (3 * PUNTI.fiorino + PUNTI.tris);
   const livelli = p.livelli.filter((l) => l.from < v.metri).length * (PUNTI.pieno + PUNTI.pulito);
   return v.punti <= strada + livelli + (arrivato ? PUNTI.arrivo + PUNTI.intatto + v.vestiti * PUNTI.vestito : 0);
 }

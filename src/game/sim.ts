@@ -3,10 +3,10 @@
  * muove protagonista e turisti, e segnala cosa è successo in `events`.
  */
 import {
-  COURSE_LEN, GARMENTS, LANE_HALF, LEVELS, PLAYER, PUNTI, levelAt, livello, puntiPelo, speedAt, type Garment, type LevelDef,
+  CORSIA, COURSE_LEN, GARMENTS, LANE_HALF, LEVELS, LODI, PLAYER, PUNTI, SCARTO, levelAt, livello, puntiPelo, speedAt, type Garment, type LevelDef,
 } from './levels';
 import {
-  HORIZON, ownTau, touristBoxes, touristS, touristX, type Box, type Course, type LaundryDef, type TouristDef, type WaveDef,
+  HORIZON, MIMO, ownTau, touristBoxes, touristS, touristX, type Box, type Course, type LaundryDef, type Mimo, type TouristDef, type WaveDef,
 } from './course';
 import { clamp } from './rng';
 
@@ -31,19 +31,23 @@ export interface Tourist {
   tau: number;
   s: number;
   x: number;
+  /** solo il mimo: la corsia dove sta andando (m) */
+  meta?: number;
   hit: boolean;
   passed: boolean;
   minClear: number;
+  /** quanto l'avrebbe preso in pieno restando dov'era un attimo prima (negativo = sì) */
+  scansato: number;
   /** da che parte l'ha sfiorato */
   lato: number;
   garment: Garment | null;
 }
 
 /** I modi di fare punti, oltre a sfiorare la gente. */
-export type Premio = 'infilata' | 'calciante' | 'fiorino' | 'tris' | 'pieno' | 'pulito' | 'intatto';
+export type Premio = 'scarto' | 'mimo' | 'bravo' | 'infilata' | 'calciante' | 'fiorino' | 'tris' | 'pieno' | 'pulito' | 'intatto';
 
 export type SimEvent =
-  | { type: 'premio'; che: Premio; punti: number; lato: number; x: number; s: number }
+  | { type: 'premio'; che: Premio; punti: number; lato: number; x: number; s: number; grado: number }
   | { type: 'level'; level: LevelDef }
   | { type: 'hit'; garment: Garment; tourist: Tourist; left: number; side: number }
   | { type: 'near'; tourist: Tourist; streak: number; side: number; clear: number }
@@ -88,7 +92,7 @@ export class Sim {
   points = 0;
   hits = 0;
   /** quante volte ogni premio */
-  premi: Record<Premio, number> = { infilata: 0, calciante: 0, fiorino: 0, tris: 0, pieno: 0, pulito: 0, intatto: 0 };
+  premi: Record<Premio, number> = { scarto: 0, mimo: 0, bravo: 0, infilata: 0, calciante: 0, fiorino: 0, tris: 0, pieno: 0, pulito: 0, intatto: 0 };
   /** fiorini già raccolti, per posizione in `course.fiorini` */
   readonly presi = new Set<number>();
   state: 'run' | 'lost' | 'won' = 'run';
@@ -107,6 +111,14 @@ export class Sim {
   /** urti contati all'inizio del livello */
   private urtiPrima = 0;
   private fiorino = 0;
+  /** dov'era un attimo fa: un giro di posizioni, una per passo */
+  private scia = new Float32Array(Math.round(SCARTO.prima / STEP));
+  private passo = 0;
+  private ultimoScarto = -9;
+  /** file superate di seguito senza un graffio */
+  filotto = 0;
+  private grado = 0;
+  private fila = 0;
 
   constructor(readonly course: Course, readonly opts: SimOptions = {}) {
     const first = opts.startLevel ? livello(opts.startLevel) : LEVELS[0];
@@ -119,6 +131,7 @@ export class Sim {
     this.laundry = course.laundry.map((def) => ({ def, taken: false, missed: false }));
     // in allenamento salta le ondate già superate
     while (this.next < course.waves.length && course.waves[this.next].sc < this.startS + 1) this.next++;
+    this.fila = this.next;
     this.events.push({ type: 'level', level: first });
     this.activate();
   }
@@ -145,7 +158,7 @@ export class Sim {
         const tau = ownTau(td, def, HORIZON - (this.t - t0));
         this.tourists.push({
           def: td, wave: def, t0, tau, s: touristS(td, tau), x: touristX(td, tau),
-          hit: false, passed: false, minClear: Infinity, lato: 0, garment: null,
+          hit: false, passed: false, minClear: Infinity, scansato: Infinity, lato: 0, garment: null,
         });
       }
     }
@@ -181,6 +194,8 @@ export class Sim {
     if (this.x > lim) { this.x = lim; this.vx = Math.min(0, this.vx); }
     if (this.x < -lim) { this.x = -lim; this.vx = Math.max(0, this.vx); }
 
+    this.scia[this.passo++ % this.scia.length] = this.x;
+
     // --- livelli
     const lv = levelAt(this.s);
     if (lv.id !== this.level.id && this.s < this.endS) {
@@ -194,6 +209,7 @@ export class Sim {
     if ((this.state as string) === 'lost') return;
     this.updateLaundry();
     this.updateFiorini();
+    this.contaFile();
 
     this.streakT = Math.max(0, this.streakT - dt);
     if (this.streakT === 0) this.streak = 0;
@@ -210,12 +226,13 @@ export class Sim {
     const hw = PLAYER.halfFront;
     const hd = PLAYER.halfDepth;
     const grazia = this.opts.grazia ?? PLAYER.grazia;
+    const prima = this.scia[this.passo % this.scia.length];
     let w = 0;
     for (let i = 0; i < this.tourists.length; i++) {
       const q = this.tourists[i];
       q.tau = ownTau(q.def, q.wave, HORIZON - (this.t - q.t0));
       q.s = touristS(q.def, q.tau);
-      q.x = touristX(q.def, q.tau);
+      q.x = q.def.mimo ? this.copia(q, q.def.mimo) : touristX(q.def, q.tau);
       const ds = q.s - this.s;
       if (ds < -14) continue; // esce di scena
       this.tourists[w++] = q;
@@ -223,13 +240,14 @@ export class Sim {
         if (ds < -1.4 && !q.passed) this.pass(q);
         continue;
       }
-      const n = touristBoxes(q.def, q.tau, this.boxes);
+      const n = touristBoxes(q.def, q.tau, this.boxes, q.x);
       for (let b = 0; b < n; b++) {
         const bx = this.boxes[b];
         // davanti conta tutto l'ingombro; di chi è ormai alle spalle quasi niente: a occhio lo si è già schivato
         const avanti = bx.s - this.s;
         if (avanti >= bx.hd + hd || avanti <= -Math.max(PLAYER.dietro, bx.hd - hd)) continue;
         const clear = Math.abs(bx.x - this.x) - bx.hw - hw;
+        q.scansato = Math.min(q.scansato, Math.abs(bx.x - prima) - bx.hw - hw);
         if (clear < q.minClear) {
           q.minClear = clear;
           q.lato = Math.sign(bx.x - this.x) || 1;
@@ -248,10 +266,27 @@ export class Sim {
     while (this.waves.length && this.tauOf(this.waves[0]) < -8) this.waves.shift();
   }
 
-  private premio(che: Premio, lato = 0, x = this.x, s = this.s): void {
+  /** Il mimo va nella corsia di chi corre finché non si pianta: da lì in poi finisce il passo e sta fermo. */
+  private copia(q: Tourist, m: Mimo): number {
+    if (q.tau > MIMO.da) return q.x;
+    if (q.tau > m.fermo || q.meta === undefined) q.meta = clamp(Math.round(this.x / CORSIA) * CORSIA, m.da, m.a);
+    return q.x + clamp(q.meta - q.x, -MIMO.lat * STEP, MIMO.lat * STEP);
+  }
+
+  private premio(che: Premio, lato = 0, x = this.x, s = this.s, grado = 1): void {
+    const punti = PUNTI[che] * grado;
     this.premi[che]++;
-    this.points += PUNTI[che];
-    this.events.push({ type: 'premio', che, punti: PUNTI[che], lato, x, s });
+    this.points += punti;
+    this.events.push({ type: 'premio', che, punti, lato, x, s, grado });
+  }
+  /** Una fila dopo l'altra senza farsi toccare: le lodi arrivano sempre più grosse, e un urto fa ripartire da capo. */
+  private contaFile(): void {
+    const tutte = this.course.waves;
+    while (this.fila < tutte.length && tutte[this.fila].sc < this.s - 0.8) { this.fila++; this.filotto++; }
+    const dopo = LODI[this.grado] ?? LODI[LODI.length - 1] + (this.grado - LODI.length + 1) * 14;
+    if (this.filotto < dopo) return;
+    this.grado++;
+    this.premio('bravo', 0, this.x, this.s, Math.min(this.grado, LODI.length));
   }
   private livelloFinito(): void {
     if (this.hits === this.urtiPrima) this.premio('pulito');
@@ -273,6 +308,11 @@ export class Sim {
     q.passed = true;
     if (q.hit) return;
     if (q.def.kind === 'calciante' && q.minClear < 0.5) this.premio('calciante', q.lato);
+    else if (q.def.mimo && q.minClear < 0.7) this.premio('mimo', q.lato);
+    else if (q.scansato < -0.12 && q.minClear < 0.7 && this.t - this.ultimoScarto > SCARTO.ogni) {
+      this.ultimoScarto = this.t;
+      this.premio('scarto', q.lato);
+    }
     // uno di qua e uno di là nello stesso momento: ci si è infilati in mezzo
     if (q.minClear < PLAYER.infilata) {
       if (this.t - this.accanto.t < 0.16 && this.accanto.lato === -q.lato) {
@@ -297,6 +337,8 @@ export class Sim {
     this.worn--;
     this.hits++;
     this.streak = 0;
+    this.filotto = 0;
+    this.grado = 0;
     this.protect = PLAYER.protect;
     this.stumble = 0.35;
     this.events.push({ type: 'hit', garment, tourist: q, left: this.worn, side });
