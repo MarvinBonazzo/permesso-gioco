@@ -364,10 +364,10 @@ export class App {
     }
   }
 
-  /** il primo percorso si prepara mentre si guarda il titolo: su un telefono lento ci vuole mezzo secondo */
+  /** la prossima partita si prepara mentre si guarda il titolo o si è appena perso: su un telefono lento ci vuole mezzo secondo */
   private pronto: Course | null = null;
   private prepara(): void {
-    if (this.state === 'title' && !this.pronto) this.pronto = generateCourse(((Math.random() * 0x7fffffff) | 0) + 1);
+    if ((this.state === 'title' || (this.state === 'lost' && !this.training)) && !this.pronto) this.pronto = generateCourse(((Math.random() * 0x7fffffff) | 0) + 1);
   }
 
   start(level?: number, seed?: number): void {
@@ -820,6 +820,8 @@ export class App {
 
   private lostScene(real: number): void {
     const t = (this.endT += real);
+    // mentre tutto è fermo e zitto si prepara la prossima partita: così "Riprova" parte subito anche su un telefono lento
+    if (t > 0.1 && t < 0.45) this.prepara();
     // mezzo secondo di silenzio, poi la camera gli gira davanti
     this.cam.front = ease((t - 0.32) / 0.62);
     this.cam.frontSpin = Math.sin((t - 1) * 0.5) * 0.2 * ease((t - 1.2) / 1.5);

@@ -34,7 +34,7 @@ for z in np.arange(108, -521, -4.):
         for x in (-2., -1, 0, 1, 2.):
             b = np.linalg.solve(A, np.array([x, z]) - a[0, [0, 2]])
             if b.min() > -1e-6 and b.sum() < 1 + 1e-6: c = u[q[0]] + b[0] * (u[q[1]] - u[q[0]]) + b[1] * (u[q[2]] - u[q[0]]); v.append(s[min(H - 1, int(c[1] * H)), min(W - 1, int(c[0] * W))])
-    luci.append([round(float(t), 3) for t in np.mean(v, 0)])
+    luci.append([round(float(t), 3) for t in np.mean(v, 0)] if v else luci[-1])
 # ---- modelli
 mm = {}
 RN = normali(M['rocce_p'], M['rocce_t']); RL = morbida(netta(spiana(M['rocce_p'], M['rocce_t'], LV['rocce']), .34, .7)); col = np.sqrt(np.clip(RL / SC, 0, 1))

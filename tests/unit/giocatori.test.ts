@@ -75,7 +75,7 @@ describe('giocatori finti', () => {
     expect(p[0].hitsPerLevel.length).toBe(3);
   }, 240000);
 
-  it.each([['ponte', 12, [0.03, 0.2], [0.12, 0.45]], ['inferno', 15, [0, 0.04], [0.005, 0.15]]] as const)('percorso %s: si può sempre finire senza urti, ma anche il bravo ci lascia i vestiti', async (percorso, ultimo, pc, tel) => {
+  it.each([['ponte', 12, [0.005, 0.1], [0.03, 0.25]], ['inferno', 15, [0, 0.03], [0, 0.08]]] as const)('percorso %s: si può sempre finire senza urti, ma anche il bravo ci lascia i vestiti', async (percorso, ultimo, pc, tel) => {
     const p = await torneo('perfetto', 300, false, percorso);
     expect(p.length).toBe(300);
     expect(p.filter((x) => !x.won || x.hits)).toEqual([]);
@@ -85,6 +85,6 @@ describe('giocatori finti', () => {
     process.stdout.write(`${percorso}: bravo ${(vince(b) * 100).toFixed(1)}%, sul telefono ${(vince(t) * 100).toFixed(1)}%, vede l'ultimo livello ${(infondo * 100).toFixed(0)}%, durata ${(p.reduce((a, x) => a + x.time, 0) / p.length).toFixed(0)} s\n`);
     for (const [w, [min, max]] of [[vince(b), pc], [vince(t), tel]] as const) { expect(w).toBeGreaterThanOrEqual(min); expect(w).toBeLessThan(max); }
     // non dev'essere un muro: l'ultimo livello si deve vedere spesso
-    expect(infondo).toBeGreaterThan(0.25);
+    expect(infondo).toBeGreaterThan(percorso === 'inferno' ? 0.12 : 0.4);
   }, 240000);
 });

@@ -28,6 +28,7 @@ Tutto quello che è stato chiesto finora è fatto e pubblicato:
 20. [x] Corsia più larga, urti che corrispondono a quello che si vede, difficoltà di tutti i livelli alzata di poco.
 21. [x] Turisti sempre in mezzo alla loro corsia (`buildWave` in `src/game/course.ts` lavora per corsie, non per metri), circa 400 battute (`src/text/testi.ts`), quattro ostacoli nuovi (`src/render/ostacoli.ts`: piccioni, tombino, bassotto, botte), difficoltà di ogni livello alzata di poco.
 22. [x] Da Ponte Vecchio in poi molto più difficile, con quattro mosse nuove (`mimo`, `bandiera`, `trenino`, `trecarte` in `buildWave`; prove in `tests/unit/mosse.test.ts`), istruzioni solo nel primo livello (`siSpiega`), lodi e dribbling (`LODI`, `SCARTO`, `PUNTI` in `src/game/levels.ts`). I livelli 1-9 sono rimasti identici.
+23. [x] Molta più gente nei livelli 10-15 (`calca` in `src/game/levels.ts`) e, all'Inferno, solo lava accanto alla strada (`blender/inferno.py`). Salvato sul PC; per metterlo online serve il `git push`.
 
 ## Come si aggiunge un percorso
 Luogo: `blender/<luogo>.py` (modello e cottura) -> `blender/<luogo>_esporta.py` -> `node scripts/impacchetta.mjs <luogo>` -> `public/citta/<luogo>/`.
@@ -38,7 +39,7 @@ Difficoltà: `tests/unit/giocatori.test.ts` stampa quante volte vincono i giocat
 - Percorso 1: via dei Servi (livelli 1-3) e Lungarno davanti agli Uffizi, verso est (4-5) e verso Ponte Vecchio (6).
 - Percorso 2: piazzale degli Uffizi (7-8) e piazza della Signoria (9).
 - Percorso 3: Ponte Vecchio al tramonto (10-11) e Oltrarno (12). Scena: `blender/ponte.py` (`bozza a…k` per guardare, `prova` veloce, `cuoci` definitiva, circa 4 minuti) -> `blender/ponte_esporta.py` -> `impacchetta.mjs ponte`; atlanti in `blender/foto/{botteghe,muri,riva2,cielo_sera}.py`.
-- Percorso segreto: Porta e gola di lava (13), Città di Dite, cioè via dei Servi che brucia (14), ghiaccio di Cocito con Lucifero (15). Scena: `blender/inferno.py` -> `blender/inferno_esporta.py` -> `impacchetta.mjs inferno` (`inferno modelli` rifà solo i modelli, in un secondo); atlanti in `blender/foto/{inferno_tex,cielo_inferno}.py`; fuochi e fiammate in `src/render/fuoco.ts`; diavoli, fantasmi e Caronte sono i `DANNATI` di `src/render/aspetti.ts`.
+- Percorso segreto: Porta e gola di lava (13), Città di Dite, cioè via dei Servi che brucia (14), ghiaccio di Cocito con Lucifero (15); l'unico terreno è la strada, il resto è lava. Scena: `blender/inferno.py` -> `blender/inferno_esporta.py` -> `impacchetta.mjs inferno` (`inferno modelli` rifà solo i modelli, in un secondo); atlanti in `blender/foto/{inferno_tex,cielo_inferno}.py`; fuochi e fiammate in `src/render/fuoco.ts`; diavoli, fantasmi e Caronte sono i `DANNATI` di `src/render/aspetti.ts`.
 - Classifica: provata nel browser con un archivio finto e una volta con quelli veri (nome finto, scadenza un giorno).
 - Sconfitta con censura, vittoria al banchino, allenamento, pausa, crediti, immagine da condividere, audio sintetizzato.
 - `GIOCA.bat` con codice QR, pubblicazione automatica in `.github/workflows/pubblica.yml`.

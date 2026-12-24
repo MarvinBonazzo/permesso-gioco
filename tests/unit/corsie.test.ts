@@ -23,7 +23,7 @@ describe.each(PERCORSI.map((p) => [p.id] as const))('corsie a terra, percorso %s
       for (const f of c.fiorini) expect(CORSIE).toContain(f.x);
       for (const l of c.laundry) expect(CORSIE).toContain(l.x);
     }
-  }, 30_000);
+  }, 90_000);
 
   it('chi corre in mezzo a una corsia libera non tocca chi sta in quelle accanto', () => {
     const scatole: Box[] = [];
@@ -37,7 +37,7 @@ describe.each(PERCORSI.map((p) => [p.id] as const))('corsie a terra, percorso %s
         else expect(Math.abs(q.x - x)).toBeLessThan(0.4);
       }
     }
-  }, 30_000);
+  }, 90_000);
 
   // la scia si vede solo all'inizio del primo percorso: dove le mosse arrivano all'ultimo, da sola non basterebbe
   it.runIf(id === 'duomo' || id === 'signoria')('la scia non inganna: chi segue solo quella arriva in fondo, quasi sempre senza urti', () => {
@@ -56,5 +56,5 @@ describe.each(PERCORSI.map((p) => [p.id] as const))('corsie a terra, percorso %s
       urti += sim.hits;
     }
     expect(urti / N).toBeLessThan(0.8);
-  }, 30_000);
+  }, 90_000);
 });

@@ -40,7 +40,7 @@ E non ci sono solo persone. Lo stormo di piccioni che si alza e va a posarsi nel
 
 ![Piccioni, tombino, bassotto e botte](docs/ostacoli.jpg)
 
-Da Ponte Vecchio in poi si fa sul serio, e arrivano altri quattro impicci:
+Da Ponte Vecchio in poi si fa sul serio: la strada è molto più affollata che nel primo percorso, e arrivano altri quattro impicci:
 
 - **il mimo** ti copia corsia per corsia, poi si pianta: va scartato all'ultimo;
 - **lo sbandieratore** chiude una corsia con la bandiera, se la passa sopra la testa e chiude quella dall'altra parte;

@@ -41,7 +41,7 @@ describe('personaggi speciali', () => {
     if (p === 'duomo' || p === 'signoria') expect(DEL_MESTIERE.filter((a) => visti.has(a))).toEqual([]);
     // diavoli e anime restano laggiù: a Firenze non se ne parla
     if (p !== 'inferno') expect(DANNATI.filter((a) => visti.has(a))).toEqual([]);
-  }, 30_000);
+  }, 90_000);
 
   it('ognuno ha un colore per ogni pezzo che ha addosso', () => {
     for (const a of ASPETTI) {

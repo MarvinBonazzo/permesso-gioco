@@ -121,6 +121,8 @@ export interface TouristDef {
   bandiera?: Bandiera;
   /** quanto svelto si tradisce: moltiplica l'anticipo con cui occhi, spalle e piedi dicono dove andrà (se manca, 1) */
   scatto?: number;
+  /** uno della calca: riempie la strada fra una fila e l'altra, e tira dritto */
+  calca?: boolean;
   /** in fila a trenino, con le mani sulle spalle di chi ha davanti: 0 è il capotreno */
   vagone?: number;
   /** a braccetto: 1 con chi ha a destra, -1 a sinistra, 0 da tutt'e due le parti (visto da chi corre) */
@@ -408,28 +410,31 @@ export function sempreAperta(ts: readonly TouristDef[]): boolean {
 export interface Strettoia { t: number; x: number; largo: number }
 
 const scatole: Box[] = [];
-/** Vero se il protagonista, all'istante `t` della corsa nominale e nel punto x, toccherebbe qualcuno di quell'ondata. */
-function tocca(w: WaveDef, t: number, x: number, senzaDifesa = false): boolean {
-  const s = sAtNominalTime(t), tau = nominalTimeAt(w.sc) - t;
+/** I tratti di strada (da, a) dove il protagonista, all'istante `t` della corsa nominale, toccherebbe qualcuno di quell'ondata. */
+function pieno(w: WaveDef, t: number, senzaDifesa = false): number[] {
+  const s = sAtNominalTime(t), tau = nominalTimeAt(w.sc) - t, out: number[] = [];
   for (const q of w.tourists) {
-    if (Math.abs(q.sc - s) > 5 || (senzaDifesa && q.difensore)) continue;
+    if (Math.abs(q.sc - s) > 2.4 || (senzaDifesa && q.difensore)) continue;
     const n = touristBoxes(q, ownTau(q, w, tau), scatole);
     for (let i = 0; i < n; i++) {
       const b = scatole[i];
-      if (Math.abs(b.s - s) < b.hd + PLAYER.halfDepth && Math.abs(b.x - x) < b.hw + PLAYER.halfFront) return true;
+      if (Math.abs(b.s - s) < b.hd + PLAYER.halfDepth) out.push(b.x - b.hw - PLAYER.halfFront, b.x + b.hw + PLAYER.halfFront);
     }
   }
-  return false;
+  return out;
 }
-/** Le file di un'ondata che lasciano un varco solo. */
-export function strettoie(w: WaveDef): Strettoia[] {
+const dentroA = (p: readonly number[], x: number): boolean => { for (let i = 0; i < p.length; i += 2) if (x > p[i] && x < p[i + 1]) return true; return false; };
+/** Le file di un'ondata che lasciano un varco solo; con `attorno`, solo quelle vicine a quel punto (m). */
+export function strettoie(w: WaveDef, attorno?: number): Strettoia[] {
   const out: Strettoia[] = [], file: number[] = [], D = 0.05, H = PLAYER.halfFront;
   for (const sc of w.tourists.filter((q) => !q.difensore).map((q) => q.sc).sort((a, b) => a - b)) if (!file.length || sc - file[file.length - 1] > 0.45) file.push(sc);
   for (const sc of file) {
+    if (attorno !== undefined && Math.abs(sc - attorno) > 1.6) continue;
     const t = nominalTimeAt(sc + 0.15);
+    const p = [...pieno(w, t), ...pieno(w, t - 0.04), ...pieno(w, t + 0.04)];
     let da = 0, a = 0, gruppi = 0, prima = false;
     for (let x = -LANE_HALF + H; x <= LANE_HALF - H + 1e-6; x += D) {
-      const libero = !tocca(w, t, x) && !tocca(w, t - 0.04, x) && !tocca(w, t + 0.04, x);
+      const libero = !dentroA(p, x);
       if (libero && !prima) { gruppi++; da = x; }
       if (libero) a = x;
       prima = libero;
@@ -441,12 +446,34 @@ export function strettoie(w: WaveDef): Strettoia[] {
 }
 /** Secondi di strada libera per chi passa in mezzo al varco e tira dritto. I calcianti non contano: loro si vedono apposta. */
 export function liberoDietro(v: Strettoia, ondate: readonly WaveDef[], fino: number = STRETTOIA.dietro): number {
-  for (let t = v.t + 0.06; t < v.t + fino; t += 1 / 60) for (const w of ondate) if (tocca(w, t, v.x, true)) return t - v.t;
+  for (let t = v.t + 0.06; t < v.t + fino; t += 1 / 60) for (const w of ondate) if (dentroA(pieno(w, t, true), v.x)) return t - v.t;
   return fino;
 }
 
 /** velocità laterale "comoda" usata per garantire la strada libera (m/s) */
 export const COMFORT = 2.8 * CORSIA;
+
+/**
+ * La calca: quante volte si prova ad aggiungere qualcuno, quanto stanno distanti due che camminano nella stessa corsia (m),
+ * quanto spesso ci si mette dove passerebbe chi corre, e quanto spesso si cambia corsia all'ultimo.
+ */
+const CALCA = { prove: 60, passo: 1.15, noia: 0.8, muove: 0.35 } as const;
+/** Vero se `t`, che tira dritto, finirebbe addosso a `q` da quando si vedono bene in poi. */
+function addosso(t: TouristDef, w: WaveDef, q: TouristDef, o: WaveDef): boolean {
+  const passo = q.masso ? 2.1 : q.trolley || q.cane ? 1.6 : CALCA.passo;
+  if (Math.abs(q.sc - t.sc) > passo + 0.7) return false;
+  const largo = t.hw + q.hw + 0.12, scarto = (t.sc - w.sc) / w.v, suo = nominalTimeAt(o.sc) - nominalTimeAt(w.sc);
+  for (let tau = 1.6; tau > -0.3; tau -= 0.05) {
+    const tq = ownTau(q, o, tau - scarto + suo);
+    if (Math.abs(touristS(q, tq) - touristS(t, tau)) > passo) continue;
+    const x = touristX(t, tau);
+    if (q.mimo ? x > q.mimo.da - largo && x < q.mimo.a + largo : Math.abs(touristX(q, tq) - x) < largo + (q.giro?.largo ?? 0)) return true;
+    // chi allunga qualcosa nella corsia accanto (bandiera, cane, bastone) la vuole libera
+    const lato = q.bandiera || q.sweep || q.cane ? CORSIA + 0.6 : 0;
+    if (lato && Math.abs(touristS(q, tq) - touristS(t, tau)) < 0.9 && Math.abs(q.x - x) < lato) return true;
+  }
+  return false;
+}
 
 // ---------------------------------------------------------------- ondate
 
@@ -922,6 +949,72 @@ export function generateCourse(seed: number): Course {
   let prevT = 0;
   /** gli ultimi varchi unici: chi arriva dopo non ci si può piazzare dietro */
   let varchi: Strettoia[] = [];
+  /** persone che mancano (o avanzano) rispetto alla calca voluta */
+  let mancano = 0;
+
+  const solo = new Uint8Array(CELLS);
+  /** Ci si passa ancora, con `t` in strada? Si rifanno solo i passi in cui lo si incontra e quelli dopo; se non ci si passa, tutto torna com'era. */
+  const cePosto = (t: TouristDef, w: WaveDef, k1: number): boolean => {
+    const quando = nominalTimeAt(t.sc) / PATH_DT, ka = Math.max(1, Math.floor(quando) - 5), kb = Math.ceil(quando) + 5, da = [{ ...w, tourists: [t] }];
+    const era: [Uint8Array, Uint8Array][] = [];
+    for (let k = ka; k <= k1; k++) {
+      era.push([sets[k].slice(), blockedAt[k].slice()]);
+      if (k <= kb) {
+        markBlocked(da, k, halfFor(NOMINAL_S[k]), solo, boxes);
+        for (let i = 0; i < CELLS; i++) if (solo[i]) blockedAt[k][i] = 1;
+      }
+      if (!spread(sets[k - 1], blockedAt[k], reach(k), sets[k])) {
+        era.forEach(([s, b], i) => { sets[ka + i].set(s); blockedAt[ka + i].set(b); });
+        return false;
+      }
+      if (k > kb && sets[k].every((v, i) => v === era[k - ka][0][i])) break;
+    }
+    return true;
+  };
+
+  /**
+   * La calca: attorno alla fila appena messa si aggiungono persone che tirano dritto, ognuna in mezzo alla sua corsia,
+   * finché ce ne sono quante ne vuole il livello. Chi chiuderebbe il passaggio, starebbe addosso a qualcuno o spunterebbe
+   * dietro a un varco unico, non entra.
+   */
+  const infittisci = (lv: LevelDef, dietro: number, k1: number, prime: readonly Strettoia[]): void => {
+    const w = waves[waves.length - 1], prima = waves[waves.length - 2], g = new Rng((seed ^ (w.id * 15485863 + 77)) >>> 0);
+    const fine = waveEnd(w), da = Math.max(lv.from + lv.free, prima ? waveEnd(prima) - 1.5 : 0), a = fine + 0.3;
+    mancano = Math.min(12, mancano + (lv.calca! * (fine - (prima ? waveEnd(prima) : da))) / 10 - w.tourists.length);
+    const libero = (q: Strettoia): boolean => liberoDietro(q, vicine, dietro) >= dietro, messi: TouristDef[] = [];
+    const vicine = waves.slice(-3), altri = vicine.flatMap((o) => o.tourists.map((t) => [t, o] as const)).filter(([t]) => t.sc > da - 4);
+    for (let prova = 0; prova < CALCA.prove && mancano >= 0.5; prova++) {
+      const sc = g.range(da, a), kind = g.pick(WALKERS), qui = sets[Math.min(k1, Math.round(nominalTimeAt(sc) / PATH_DT))];
+      // quasi sempre si mette dove chi corre potrebbe passare: gente ferma negli angoli non darebbe noia a nessuno
+      const utili = TUTTE.filter((i) => qui[Math.round((CORSIE[i] + LANE_HALF) / CELL)]), corsia = utili.length && g.chance(CALCA.noia) ? g.pick(utili) : g.int(0, ULTIMA);
+      const t: TouristDef = { id: ids++, wave: w.id, kind, sc, w: g.range(1.05, 1.25), x: CORSIE[corsia], hw: KIND_HALF[kind], moves: [], seed: Math.floor(g.next() * 1e9), calca: true };
+      if (g.chance(CALCA.muove)) {
+        // qualcuno cambia corsia anche lì in mezzo, come tutti gli altri
+        const via = [corsia - 1, corsia + 1].filter(dentro), arriva = g.range(0.32, 0.55);
+        t.moves.push({ from: arriva + 0.45, to: arriva, x0: CORSIE[g.pick(via)], x1: t.x, warn: 0 });
+        if (lv.tardi) ritarda([t], lv.tardi);
+      }
+      if (altri.some(([q, o]) => addosso(t, w, q, o))) continue;
+      w.tourists.push(t);
+      const quando = nominalTimeAt(sc), fila = w.tourists.filter((q) => Math.abs(q.sc - sc) < 1);
+      if (sempreAperta(fila) && varchi.every((q) => Math.abs(q.t - quando) > 1 || libero(q)) && strettoie(w, sc).every(libero) && cePosto(t, w, k1)) {
+        altri.push([t, w]);
+        messi.push(t);
+        mancano--;
+      } else w.tourists.pop();
+    }
+    // chi arriva dopo può spostare i varchi di prima: se dietro a uno è rimasto qualcuno, quel qualcuno se ne va
+    let miei = strettoie(w);
+    for (let male = miei.find((q) => !libero(q)); male && messi.length; male = miei.find((q) => !libero(q))) {
+      const t0 = male.t, colpevoli = messi.filter((q) => Math.abs(nominalTimeAt(q.sc) - t0 - dietro / 2) < dietro / 2 + 0.12), via = colpevoli.pop() ?? messi[messi.length - 1];
+      messi.splice(messi.indexOf(via), 1);
+      w.tourists.splice(w.tourists.indexOf(via), 1);
+      mancano++;
+      miei = strettoie(w);
+    }
+    const ora = nominalTimeAt(waveEnd(w));
+    varchi = [...prime, ...miei].filter((q) => q.t > ora - 1.6).sort((p, q) => p.t - q.t);
+  };
 
   for (const lv of LEVELS) {
     let t = nominalTimeAt(lv.from + lv.free);
@@ -971,7 +1064,9 @@ export function generateCourse(seed: number): Course {
         if (propagate(k0, k1)) {
           done = k1;
           placed = true;
-          varchi = [...varchi, ...nuovi].slice(-3);
+          const prime = varchi;
+          varchi = [...varchi, ...nuovi].slice(lv.calca ? 0 : -3);
+          if (lv.calca) infittisci(lv, dietro, k1, prime);
           last = pattern;
           // dopo uno slalom si esce dalla corsia della seconda fila
           prev = pattern === 'slalom' ? TUTTE.find((i) => !tourists.some((q) => q.sc > sc + 0.5 && q.x === CORSIE[i])) ?? g : g;
@@ -1034,12 +1129,14 @@ function semina(seed: number, sets: Uint8Array[], safe: Float32Array, laundry: L
   for (const lv of LEVELS) {
     const da = lv.from + Math.min(lv.free, 12), a = (lv.chiuso ?? lv.to - lv.tail) - 5, quanti = Math.max(2, Math.round((a - da) / 34));
     for (let g = 0; g < quanti; g++) {
-      for (let prova = 0; prova < 40; prova++) {
-        const PASSI = prova < 20 ? 4 : 3; // dove la gente è fitta si mettono un po' più vicini
+      const prove = lv.calca ? 400 : 40;
+      for (let prova = 0; prova < prove; prova++) {
+        const PASSI = prova < 20 ? 4 : prova < 160 ? 3 : 2; // dove la gente è fitta si mettono un po' più vicini
         const s = lerp(da, a, (g + rng.range(0.15, 0.85)) / quanti), k = Math.round(nominalTimeAt(s) / PATH_DT);
         if (k + PASSI * 2 + 15 >= safe.length || laundry.some((l) => Math.abs(l.s - s) < 7)) continue;
         const x = CORSIE[corsiaVicina(safe[k] + rng.sign() * rng.range(0.65, 1.7))], j = Math.round((x + LANE_HALF) / CELL);
-        if (Math.abs(x - safe[k]) < 0.5 || Math.abs(x - safe[k + PASSI * 2 + 15]) > 1.5 * CORSIA) continue;
+        // se non c'è verso di metterli un po' fuori mano, stanno sulla via buona
+        if ((Math.abs(x - safe[k]) < 0.5 && prova < 250) || Math.abs(x - safe[k + PASSI * 2 + 15]) > 1.5 * CORSIA) continue;
         if (![0, 1, 2].every((i) => sets[k + i * PASSI][j]) || !tornabile(sets, safe, k + PASSI * 2, j)) continue;
         for (let i = 0; i < 3; i++) out.push({ s: NOMINAL_S[k + i * PASSI], x, gruppo });
         gruppo++;

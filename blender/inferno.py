@@ -8,8 +8,8 @@ import random, time
 T0 = time.time(); ARG = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else ['bozza']; MODO = ARG[0]
 vec = lambda *a: np.array(a, float); Y = vec(0, 1, 0); rnd = random.Random(13)
 ZI, ZP, ZD, ZU, ZF, ZL = 117., 86., -100., -300., -500., -556.      # fondo, Porta, entrata e uscita di Dite, traguardo, Lucifero
-XA, XB, XC = 4.35, 5.3, 6.4                                          # mezza larghezza: strada nella gola, via di Dite, pista di ghiaccio
-YV = -.85                                                             # livello della lava
+XA, XB, XC = 3.05, 5.3, 3.05                                         # mezza larghezza: strada, muri di Dite, pista di ghiaccio. Fuori dalla strada c'è solo lava
+YV, ZA, YF = -.85, -496., -1.5                                        # livello della lava, dove comincia l'isola del traguardo, fin dove scendono le fondamenta
 IT = json.load(open(TEX + '/inferno.json')); FAC = json.load(open(TEX + '/facciate.json'))
 
 # ---- rocce scansionate, sfoltite una volta sola -------------------------------------------------------------------------------------------
@@ -48,11 +48,6 @@ for lato in (-1, 1):
     z = ZP - 6; i = 0
     while z > ZD + 8:
         s = rnd.uniform(.62, .95); L = 17 * s; roccia('namaqualand_cliff_02', 0 if i % 2 else 1, (lato * (9.9 + rnd.uniform(0, .5)), YV - 1.6 - rnd.random(), z - L / 2), (s, s * rnd.uniform(.7, 1.), s), -lato * (PIG + rnd.uniform(-.12, .12)), False, i % 2 == 0, 0, 0 if z > 5 else 1); z -= L + rnd.uniform(2, 9); i += 1
-    # sassi lungo l'orlo della strada e isole nella lava
-    z = ZP - 3.5
-    while z > ZD + 3:
-        s = rnd.uniform(3.4, 6.4); roccia('rock_07', 0, (lato * (XA + rnd.uniform(.0, .28)), YV - .35 + rnd.uniform(-.1, .1), z), (s, s * rnd.uniform(.75, 1.05), s), rnd.uniform(0, 6.28), rnd.random() < .5, rnd.random() < .5, 0, 0 if z > 5 else 1); z -= rnd.uniform(1.0, 2.5)
-    for _ in range(26): s = rnd.uniform(3, 9); z = rnd.uniform(ZD + 5, ZP - 5); roccia('rock_07', 1, (lato * rnd.uniform(5.6, 9.2), YV - .5, z), (s, s * .8, s), rnd.uniform(0, 6.28), tratto=0 if z > 5 else 1)
 roccia('mountainside', 0, (-6, -2.5, ZI + 3), (1.7, 1.6, 1.7), math.pi, False, False, .1); roccia('mountainside', 0, (6.5, -2.5, ZI + 3.4), (1.7, 1.7, 1.7), math.pi, True, True, -.05); roccia('mountainside', 1, (0, 11, ZI + 7), (2.8, 2.2, 2.6), math.pi, True)
 # il fondo di Cocito: pareti enormi, lontane
 for lato in (-1, 1):
@@ -139,13 +134,9 @@ def torre(x, z, r, H, n=14, su=True):
         while y < H - .05: h = min(3.4, H - y); K.quad(P(a, y), P(b, y), P(b, y + h), P(a, y + h), 'muro', ritaglio('muro', 2 * math.pi * r / n, h, 4.2), n=nn); y += h
         K.quad(P(a, H), P(b, H), P(b, H + .5, r + .5), P(a, H + .5, r + .5), 'conci', ritaglio('conci', 1.4, .7, 3.4), n=(nn - Y) / 1.41); K.quad(P(a, H + .5, r + .5), P(b, H + .5, r + .5), P(b, H + 1.1, r + .5), P(a, H + 1.1, r + .5), 'conci', ritaglio('conci', 1.5, .6, 3.4), n=nn); K.quad(P(a, H + 1.1, r + .5), P(b, H + 1.1, r + .5), P(b, H + 1.1, 0), P(a, H + 1.1, 0), 'conci', ritaglio('conci', 1.4, 1.4, 3.4), n=Y)
         if i % 2 == 0: p, q = P(a, H + 1.1, r + .5), P(b, H + 1.1, r + .5); U = (q - p) / np.linalg.norm(q - p); w = np.linalg.norm(q - p); merlo(p + U * .1, U, nn, w - .2, 1.6, .5)
-def braciere(x, z, y=0., s=1.):
-    c = vec(x, y, z)
-    for i in range(3): t = i * 2.094 + .4; K.tubo([c + vec(math.cos(t) * .42, 0, math.sin(t) * .42) * s, c + vec(math.cos(t) * .16, .62, math.sin(t) * .16) * s, c + vec(math.cos(t) * .34, 1.12, math.sin(t) * .34) * s], .032 * s, 'ferro', 4)
-    pr = [(.12, .86), (.34, 1.0), (.44, 1.2), (.40, 1.2), (.0, 1.1)]; an = np.linspace(0, 2 * math.pi, 11)
-    for (r0, y0), (r1, y1) in zip(pr, pr[1:]):
-        for a, b in zip(an, an[1:]): f = lambda t, r_, y_: c + vec(math.cos(t) * r_, y_, math.sin(t) * r_) * s; dentro = r1 < r0; nn = vec(math.cos((a + b) / 2), -.4, math.sin((a + b) / 2)) if not dentro else Y; K.quad(f(a, r0, y0), f(b, r0, y0), f(b, r1, y1), f(a, r1, y1), 'ferro' if not dentro else 'brace', n=nn / np.linalg.norm(nn))
-    FI.append([x, y + 1.08 * s, z, .95 * s, 1.75 * s]); ACC.append((c + vec(-.3, 1.3, 0) * s, vec(.6, 0, 0) * s, vec(0, .9, 0) * s, 26.)); ACC.append((c + vec(0, 1.3, -.3) * s, vec(0, 0, .6) * s, vec(0, .9, 0) * s, 26.))
+def fiammata(x, z, s=1.):
+    """una lingua di fuoco che esce dalla lava"""
+    c = vec(x, YV, z); FI.append([x, YV - .05, z, 1.25 * s, 2.5 * s]); ACC.append((c + vec(-.4, .5, 0) * s, vec(.8, 0, 0) * s, vec(0, 1.5, 0) * s, 20.)); ACC.append((c + vec(0, .5, -.4) * s, vec(0, 0, .8) * s, vec(0, 1.5, 0) * s, 20.))
 # la statua incappucciata, ai lati delle porte
 if 'gs_p' not in SC:
     pulisci(); bpy.ops.import_scene.gltf(filepath=RAD + '/.cache/inferno/modelli/gothic_statue/gothic_statue.gltf'); ob = [q for q in bpy.context.scene.objects if q.type == 'MESH']
@@ -163,35 +154,33 @@ def statua(x, y, z, h, yaw=0., specchio=False):
 
 porta(ZP, 4.3, 3.5, 12.25, 15., 2.6, scritta=True)
 for l in (-1, 1):
-    K.scatola(vec(l * 7.6 - 1.25, 0, ZP + .5), vec(2.5, 0, 0), vec(0, 1.1, 0), vec(0, 0, 2.5), 'conci', 'frlu', ritaglio('conci', 2.5, 1.1, 3.4)); statua(l * 7.6, 1.1, ZP + 1.75, 5.6, l * -.25, l > 0); braciere(l * 5.0, ZP + 4.2, 0, 1.25)
-porta(ZD, 4.5, 3.6, 12.4, 14., 3.0); [torre(l * 9.3, ZD + .4, 3.1, 17.5) for l in (-1, 1)]; [braciere(l * 4.0, ZD + 6.5, 0, 1.) for l in (-1, 1)]
+    K.scatola(vec(l * 7.6 - 1.25, YF, ZP + .5), vec(2.5, 0, 0), vec(0, 1.1 - YF, 0), vec(0, 0, 2.5), 'conci', 'frlu', ritaglio('conci', 2.5, 2.6, 3.4)); statua(l * 7.6, 1.1, ZP + 1.75, 5.6, l * -.25, l > 0); fiammata(l * 4.7, ZP + 4.4, 1.25)
+porta(ZD, 4.5, 3.6, 12.4, 14., 3.0); [torre(l * 9.3, ZD + .4, 3.1, 17.5) for l in (-1, 1)]; [fiammata(l * 4.4, ZD + 6.5) for l in (-1, 1)]
 porta(ZU, 4.5, 3.6, 12.4, 16., 3.0); [torre(l * 9.6, ZU - 2.6, 3.1, 16.5) for l in (-1, 1)]
 for z in (ZD, ZU):          # saracinesca alzata: restano fuori le punte
     for x in np.arange(-3.9, 3.95, .65): yt = 3.6 + math.sqrt(max(.05, 4.5 ** 2 - x * x)); K.tubo([vec(x, yt + .3, z - 1.4), vec(x, max(6.35, yt - 1.6), z - 1.4), vec(x, max(6.35, yt - 1.6) - .34, z - 1.4)], [.07, .07, .005], 'ferro', 4)
     K.scatola(vec(-2.6, 6.95, z - 1.45), vec(5.2, 0, 0), vec(0, .1, 0), vec(0, 0, .1), 'ferro', 'fbud')
-for i, z in enumerate(np.arange(ZP - 17, ZD + 14, -19)): braciere((XA - .55) * (1 if i % 2 else -1), z, 0, .95)
-# le arche infuocate di Dite, coi coperchi levati
-TOMBE = []
+for i, z in enumerate(np.arange(ZP - 17, ZD + 14, -19)): fiammata((XA + 1.5 + rnd.random()) * (1 if i % 2 else -1), z, rnd.uniform(.9, 1.2))
+# le porte affondano nella lava
+for z, r, xm, sp in ((ZP, 4.3, 15., 2.6), (ZD, 4.5, 14., 3.), (ZU, 4.5, 16., 3.)):
+    for l in (-1, 1):
+        xs = np.linspace(r, xm, 5)
+        for a, b in zip(xs, xs[1:]): K.scatola(vec(a if l > 0 else -b, YF, z - sp), vec(b - a, 0, 0), vec(0, -YF, 0), vec(0, 0, sp), 'conci', 'fb' + ('l' if l > 0 else 'r'), ritaglio('conci', b - a, -YF, 3.4))
+# a Dite la lava corre fra la strada e le case, che ci stanno dentro coi piedi
 for l in (-1, 1):
+    z = ZD - 3
+    while z > ZU: zb = max(ZU, z - 2.6); K.quad(vec(l * XB, YF, z), vec(l * XB, YF, zb), vec(l * XB, 0, zb), vec(l * XB, 0, z), 'conci', ritaglio('conci', 2.6, 1.5, 3.4), n=(-l, 0, 0)); z = zb
     z = ZD - 8.5 - (4.6 if l > 0 else 0)
-    while z > ZU + 7:
-        x = l * 4.42; w, L, h = .9, 2.1, .74; o = vec(x - w / 2, 0, z - L / 2); TOMBE.append([round(x, 2), round(z, 2)])
-        for a, ez, n in ((o + vec(0, 0, L), vec(w, 0, 0), 'f'), (o, vec(w, 0, 0), 'b')): K.scatola(a - (vec(0, 0, .13) if n == 'f' else 0), ez, vec(0, h, 0), vec(0, 0, .13), 'tomba', 'fbu', ritaglio('tomba', w, h, 2.2))
-        for a in (o, o + vec(w - .13, 0, 0)): K.scatola(a, vec(.13, 0, 0), vec(0, h, 0), vec(0, 0, L), 'tomba', 'rlu', ritaglio('tomba', L, h, 2.2))
-        K.quad(o + vec(.1, .5, .1), o + vec(w - .1, .5, .1), o + vec(w - .1, .5, L - .1), o + vec(.1, .5, L - .1), 'brace', n=Y); a = rnd.uniform(.9, 1.15); q = vec(l * (4.42 + .5), 0, z - L / 2 + rnd.uniform(-.2, .3)); K.scatola(q, vec(l * .13, .0, 0), vec(l * .26, 1.0, 0), vec(0, 0, L), 'tomba', 'frblu', ritaglio('tomba', L, 1.0, 2.2))
-        for dz in (-.5, .5): FI.append([x, .45, z + dz, .85, 1.5 + rnd.random() * .5])
-        ACC.append((vec(x - .3, .8, z), vec(.6, 0, 0), vec(0, .8, 0), 14.)); ACC.append((vec(x, .8, z - .8), vec(0, 0, 1.6), vec(0, .8, 0), 14.)); z -= rnd.uniform(8.4, 10.6)
+    while z > ZU + 5: fiammata(l * rnd.uniform(3.9, 4.6), z, rnd.uniform(.7, 1.)); z -= rnd.uniform(8.4, 10.6)
 # cristalli di ghiaccio attorno alla pista, più grandi più in là
 def cristallo(c, d, r, h):
     d = d / np.linalg.norm(d); a = np.cross(d, vec(1, 0, .3)); a /= np.linalg.norm(a); b = np.cross(d, a); t0 = rnd.uniform(0, 1); ang = [t0 + i * math.pi / 3 for i in range(6)]; P = lambda t, k, y: c + (a * math.cos(t) + b * math.sin(t)) * r * k + d * y; punta = c + d * h + a * r * rnd.uniform(-.4, .4)
     for i in range(6):
         t, u = ang[i], ang[(i + 1) % 6]; g = ritaglio('cristallo', r * 1.1, h, max(2.4, h * 1.1)); k = rnd.uniform(.66, .8); n = a * math.cos(t + .52) + b * math.sin(t + .52); K.quad(P(t, 1, -.3), P(u, 1, -.3), P(u, .9, h * k), P(t, .9, h * k), 'cristallo', g, n=n); K.quad(P(t, .9, h * k), P(u, .9, h * k), punta, punta, 'cristallo', g, n=(n + d) / 1.41)
-def gruppo(x, z, s, n=5):
-    for i in range(n): t = rnd.uniform(0, 6.28); e = rnd.uniform(.1, .5) * (i > 0); cristallo(vec(x + math.cos(t) * e * s, -.1, z + math.sin(t) * e * s), vec(math.cos(t) * e * 1.2, 1, math.sin(t) * e * 1.2), s * rnd.uniform(.1, .2), s * rnd.uniform(.55, 1.25) * (1.3 if i == 0 else .8))
+def gruppo(x, z, s, n=5):          # iceberg nella lava, lontani dalla strada
+    for i in range(n): t = rnd.uniform(0, 6.28); e = rnd.uniform(.1, .5) * (i > 0); cristallo(vec(x + math.cos(t) * e * s, YV - .1, z + math.sin(t) * e * s), vec(math.cos(t) * e * 1.2, 1, math.sin(t) * e * 1.2), s * rnd.uniform(.1, .2), s * rnd.uniform(.55, 1.25) * (1.3 if i == 0 else .8))
 for l in (-1, 1):
-    z = ZU - 8 - 3 * l
-    while z > ZF + 3: gruppo(l * rnd.uniform(4.7, 6.6), z, rnd.uniform(1.1, 2.0)); z -= rnd.uniform(6.5, 11)
-    for _ in range(15): gruppo(l * rnd.uniform(11, 34), rnd.uniform(-560, ZU - 14), rnd.uniform(3, 7.5), 5)
+    for _ in range(15): gruppo(l * rnd.uniform(17, 40), rnd.uniform(-560, ZU - 14), rnd.uniform(3, 7.5), 5)
 # attorno a Lucifero il ghiaccio è scoppiato: lastroni alzati e, sotto, il fuoco
 for i in range(26):
     t = i / 26 * 6.283 + rnd.uniform(-.08, .08); r = rnd.uniform(8.6, 11.5); d = vec(math.cos(t), 0, math.sin(t)); w = rnd.uniform(1.4, 2.6); h = rnd.uniform(1.6, 3.6) * (1 if math.sin(t) < .5 else .62); u = vec(-d[2], 0, d[0]); o = vec(0, -.3, ZL) + d * r - u * w / 2; K.scatola(o, u * w, (Y * .82 + d * .57) * h, (d * .82 - Y * .57) * .5, 'cristallo', 'frblu', ritaglio('cristallo', w, h, 4.))
@@ -235,24 +224,32 @@ GW, GH = 1024, 1024; PG = 9.4; TR = 107.; g_p, g_u, g_l, g_t, g_m = [], [], [], 
 def pezzo(q, uv, lm, m): k = len(g_p); g_p.extend(q); g_u.extend(uv); g_l.extend(lm); g_t.extend([(k, k + 1, k + 2), (k, k + 2, k + 3)]); g_m.extend([m] * 2)
 RIGHE = 5; tag = sorted({ZI, ZU - 1.5, ZD - 1.5, *[ZI - i * TR for i in range(1, RIGHE)]}, reverse=True); tag = [t for t in tag if t >= ZU - 1.5]
 for za, zb in zip(tag, tag[1:]):
-    r = int((ZI - za + .01) // TR); z0 = ZI - r * TR; X = XA if za > ZD - 1.4 else XB + .15
+    r = int((ZI - za + .01) // TR); z0 = ZI - r * TR; X = XA
     for x0, x1 in ((-X, 0), (0, X)): q = [(x0, 0, za), (x1, 0, za), (x1, 0, zb), (x0, 0, zb)]; pezzo(q, [(c[0] / PASSO + (.37 if za <= ZD - 1.4 else 0), -c[2] / PASSO) for c in q], [((4 + (z0 - c[2]) * PG) / GW, (r * 106 + 4 + (c[0] + 5.46) * PG * .96) / GH) for c in q], 0)
 YR = RIGHE * 106; PH = 8.2; TH = 122.; z0 = ZU - 1.5; i = 0; PASSOG = 7.5
-while z0 - i * TH > -640:
-    za, zb = z0 - i * TH, max(-640, z0 - (i + 1) * TH); q = [(-XC, 0, za), (XC, 0, za), (XC, 0, zb), (-XC, 0, zb)]; pezzo(q, [(c[0] / PASSOG, -c[2] / PASSOG) for c in q], [((4 + (za - c[2]) * PH) / GW, (YR + i * 112 + 4 + (c[0] + XC) * PH) / GH) for c in q], 1); i += 1
-YR += i * 112; PL = 2.6
-for l, x0, x1 in ((-1, -62, -XC), (1, XC, 62)): q = [(x0, 0, z0), (x1, 0, z0), (x1, 0, -640), (x0, 0, -640)]; pezzo(q, [(c[0] / PASSOG, -c[2] / PASSOG) for c in q], [((4 + (z0 - c[2]) * PL + (0 if l < 0 else 0)) / GW, (YR + (0 if l < 0 else 78) + 4 + (abs(c[0]) - XC) * 1.3) / GH) for c in q], 1)
-print('terreno: luce fino a', YR + 78 + 76, 'di', GH); assert YR + 154 <= GH
+while z0 - i * TH > ZA:
+    za, zb = z0 - i * TH, max(ZA, z0 - (i + 1) * TH); q = [(-XC, 0, za), (XC, 0, za), (XC, 0, zb), (-XC, 0, zb)]; pezzo(q, [(c[0] / PASSOG, -c[2] / PASSOG) for c in q], [((4 + (za - c[2]) * PH) / GW, (YR + i * 112 + 4 + (c[0] + XC) * PH) / GH) for c in q], 1); i += 1
+YR += i * 112; PL = 3.4; ISOLE = []
+def isola(cx, cz, rx, rz, n, riga, caso):
+    """uno zatterone di ghiaccio dal bordo spezzato"""
+    a = [(k + rnd.uniform(-caso, caso)) / n * 2 * math.pi for k in range(n)]; q = [(cx + math.cos(t) * rx * rnd.uniform(.93, 1.05), 0, cz + math.sin(t) * rz * rnd.uniform(.93, 1.05)) for t in a]; k = len(g_p); q = [(cx, 0, cz)] + q; ISOLE.append(q[1:])
+    g_p.extend(q); g_u.extend([(c[0] / PASSOG, -c[2] / PASSOG) for c in q]); g_l.extend([((riga * 160 + 60 + (c[0] - cx) * PL) / GW, (YR + 52 + (c[2] - cz) * PL) / GH) for c in q]); g_t.extend([(k, k + 1 + j, k + 1 + (j + 1) % n) for j in range(n)]); g_m.extend([1] * n)
+isola(0, -505., 8.6, 9.6, 22, 0, .3); isola(0, ZL, 13., 13., 26, 1, .3)
+print('terreno: luce fino a', YR + 104, 'di', GH); assert YR + 104 <= GH
 g_p, g_u, g_l, g_t, g_m = (np.array(v) for v in (g_p, g_u, g_l, g_t, g_m)); p = g_p[g_t].astype(float); giu = np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0])[:, 1] < 0; g_t[giu] = g_t[giu][:, ::-1]
 # il fianco della strada, a picco sulla lava
 for l in (-1, 1):
     z = ZI
-    while z > ZD: zb = max(ZD, z - 2.6); K.quad(vec(l * XA, YV - .4, z), vec(l * XA, YV - .4, zb), vec(l * XA, 0, zb), vec(l * XA, 0, z), 'conci', ritaglio('conci', 2.6, 1.2, 3.4), n=(l, 0, 0)); z = zb
+    while z > ZA:
+        zb = max(ZA, z - 2.6); zb = ZU - 1.5 if z > ZU - 1.5 > zb else zb; gelo = z <= ZU - 1.4; q = 'cristallo' if gelo else 'conci'
+        K.quad(vec(l * XA, YV - .4, z), vec(l * XA, YV - .4, zb), vec(l * XA, 0, zb), vec(l * XA, 0, z), q, ritaglio(q, 2.6, 1.2, 3.4), n=(l, 0, 0)); z = zb
+for q in ISOLE:
+    for a, b in zip(q, q[1:] + q[:1]): a, b = vec(*a), vec(*b); e = b - a; nn = np.cross(Y, e); nn = nn / np.linalg.norm(nn); c = sum(vec(*w) for w in q) / len(q); nn = nn if nn @ (a - c) > 0 else -nn; K.quad(a + Y * (YV - .4), b + Y * (YV - .4), b, a, 'cristallo', ritaglio('cristallo', 2., 1.2, 3.4), n=nn)
 
 # ---- lava: il fiume ai due lati e le cascate sulle pareti; col = (quanto è trasparente il bordo) -------------------------------------------------
 LP, LU, LC, LT = [], [], [], []
 def lava(q, uv, c): k = len(LP); LP.extend(q); LU.extend(uv); LC.extend(c); LT.extend([(k, k + 1, k + 2), (k, k + 2, k + 3)])
-for l in (-1, 1): q = [(l * (XA - .1), YV, ZI), (l * 13.5, YV, ZI), (l * 13.5, YV, ZD - 1), (l * (XA - .1), YV, ZD - 1)]; lava(q, [(c[0] / 5.2, -c[2] / 5.2) for c in q], [1.] * 4)
+for x0, x1, za, zb in [(l * (XA - .1), l * xx, za, zb) for l in (-1, 1) for xx, za, zb in ((13.5, ZI, ZD - 1), (XB + .1, ZD - 1, ZU - 1), (62, ZU - 1, -640))] + [(-XA, XA, ZA, -640)]: q = [(x0, YV, za), (x1, YV, za), (x1, YV, zb), (x0, YV, zb)]; lava(q, [(c[0] / 5.2, -c[2] / 5.2) for c in q], [1.] * 4)
 CAS = [(-1, 62, 2.6, 14), (1, 41, 2.2, 13), (-1, 14, 3.0, 15), (1, -14, 2.8, 14), (-1, -47, 2.4, 14), (1, -72, 3.0, 15)]
 for l, z, w, h in CAS:
     ys = np.linspace(YV - .1, h, 9); xx = lambda y: l * (9.3 + .16 * y + .25 * math.sin(y * 1.3 + z))
@@ -301,7 +298,7 @@ if MODO == 'bozza':
     V = dict(a=((0, 4.6, 108.6), (0, 4.2, 80), 66, 720, 1280), b=((0, 4.6, 70), (0, 3.6, 40), 62, 1280, 720), c=((0, 4.6, 70), (0, 3.6, 40), 68, 720, 1280), d=((0, 4.4, -80), (0, 5.4, -110), 66, 720, 1280), e=((0, 4.4, -150), (0, 3.8, -180), 62, 1280, 720), f=((0, 4.4, -150), (0, 4.6, -180), 68, 720, 1280), g=((0, 4.4, -330), (0, 4., -360), 62, 1280, 720), h=((0, 2.6, -480), (0, 6, -510), 60, 1280, 720), m=((0, 4.4, -400), (0, 6, -440), 62, 720, 1280), i=((0, 2, 60), (0, 3, 90), 62, 1280, 720), l=((0, 2, -330), (0, 5, -300), 66, 1280, 720))
     for k in (ARG[1] if len(ARG) > 1 else 'abcdefgh'): render(f'inf/r_{k}.jpg', *V[k], 40)
 else:
-    json.dump(dict(LW=LW, LH=LH, GW=GW, GH=GH, fiamme=[[round(float(v), 2) for v in f] for f in FI], tombe=TOMBE, facciate=[dict(k=p['k'], O=np.round(p['O'], 4).tolist(), U=p['U'].tolist(), N=p['N'].tolist(), sx=p['sx'], sy=p['sy'], lm=list(p['lm']), tinta=p['tinta']) for p in P]), open(COTTO + '/inferno.json', 'w'))
+    json.dump(dict(LW=LW, LH=LH, GW=GW, GH=GH, fiamme=[[round(float(v), 2) for v in f] for f in FI], facciate=[dict(k=p['k'], O=np.round(p['O'], 4).tolist(), U=p['U'].tolist(), N=p['N'].tolist(), sx=p['sx'], sy=p['sy'], lm=list(p['lm']), tinta=p['tinta']) for p in P]), open(COTTO + '/inferno.json', 'w'))
     q = lambda o, mesh=None: None
     np.savez(COTTO + '/inferno_mesh.npz', rocce_p=RP.astype(np.float32), rocce_u=RU.astype(np.float32), rocce_t=RT, rocce_c=RC, statue_p=np.concatenate(SP).astype(np.float32), statue_u=np.concatenate(SU).astype(np.float32), statue_t=np.concatenate(ST), luc_p=lp.astype(np.float32), luc_t=lt, luc_c=lc, luc_w=lw, terra_p=g_p.astype(np.float32), terra_u=g_u.astype(np.float32), terra_l=g_l.astype(np.float32), terra_t=g_t, terra_m=g_m, lava_p=np.array(LP, np.float32), lava_u=np.array(LU, np.float32), lava_c=np.array(LC, np.float32), lava_t=np.array(LT), **{f'{n}_{c}': np.asarray(v, np.int32 if c == 't' else np.float32) for n, k in dict(kit=K, banco=KB).items() for c, v in zip('pnut', (k.p, k.n, k.t, k.f))})
     q = 1 if MODO == 'cuoci' else 8

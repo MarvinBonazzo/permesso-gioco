@@ -1,4 +1,5 @@
-/** Il percorso segreto: la Porta e la gola di lava, la Città di Dite (via dei Servi che brucia) e il ghiaccio di Cocito, con Lucifero in fondo. */
+/** Il percorso segreto: la Porta e la gola di lava, la Città di Dite (via dei Servi che brucia) e il ghiaccio di Cocito, con Lucifero in fondo.
+ * L'unico terreno è la striscia dove si corre: ai lati, dappertutto, c'è solo lava. */
 import * as THREE from 'three';
 import { COMUNI, matKit, matPieno } from './cityMat';
 import type { Magazzino } from './cityLoad';
@@ -30,7 +31,7 @@ const C = (r: number, g: number, b: number): THREE.Color => new THREE.Color(r, g
 const TRATTI = [
   { fog: C(0.20, 0.042, 0.014), k: 0.0034, sun: C(2.15, 1.12, 0.60), sky: C(0.44, 0.20, 0.15), ground: C(1.05, 0.30, 0.09), esp: 1.1 },
   { fog: C(0.25, 0.066, 0.022), k: 0.0050, sun: C(2.2, 1.20, 0.66), sky: C(0.46, 0.23, 0.18), ground: C(0.9, 0.32, 0.13), esp: 1.08 },
-  { fog: C(0.11, 0.21, 0.34), k: 0.0026, sun: C(1.75, 1.95, 2.25), sky: C(0.50, 0.70, 0.98), ground: C(0.42, 0.62, 0.84), esp: 1.02 },
+  { fog: C(0.17, 0.12, 0.15), k: 0.0026, sun: C(1.85, 1.85, 2.0), sky: C(0.50, 0.66, 0.92), ground: C(0.86, 0.42, 0.24), esp: 1.02 },
 ];
 
 export async function creaInferno(m: Magazzino, luce: LightRig): Promise<Inferno> {
@@ -50,7 +51,7 @@ export async function creaInferno(m: Magazzino, luce: LightRig): Promise<Inferno
   const cocito = [pezzo('r_cocito', roccia), pezzo('k_cocito', pietra)];
   pezzo('strada', matBrace(lastre, luceS, scala, nuvole));
   pezzo('ghiaccio', matGhiaccio(ghiaccio, luceS, scala, nuvole));
-  const fiume = pezzo('lava', matLava(lava, nuvole));
+  pezzo('lava', matLava(lava, nuvole));
   pezzo('banco', matKit(banchino, d.scala * 1.5));
   const lucifero = pezzo('lucifero', matLucifero(d.scala * 2.3));
   lucifero.frustumCulled = false;
@@ -77,9 +78,9 @@ export async function creaInferno(m: Magazzino, luce: LightRig): Promise<Inferno
   };
   const d0 = d.scala;
   fondale([[-16.4, 122, -16.4, -101, -4, 12, -1, 0], [16.4, 122, 16.4, -101, -4, 12, 1, 0], [-18, 122, 18, 122, -4, 16, 0, 1], [-17, -101.2, -5.2, -101.2, -4, 15, 0, 0], [5.2, -101.2, 17, -101.2, -4, 15, 0, 0], [-5.4, -101.1, -4.2, -101.1, -4, -0.04, 0, 0], [4.2, -101.1, 5.4, -101.1, -4, -0.04, 0, 0]], C(0.42, 0.17, 0.075));
-  fondale([[-61, -296, -61, -644, -6, 26, -1, 0], [61, -296, 61, -644, -6, 26, 1, 0], [-64, -644, 64, -644, -6, 26, 0, -1], [-62, -306, -10.5, -306, -6, 20, 0, 1], [10.5, -306, 62, -306, -6, 20, 0, 1]], C(0.13, 0.19, 0.27));
-  // sotto al ghiaccio e alla strada
-  const fondo = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([-18, -1.4, 122, 18, -1.4, 122, 18, -1.4, -102, -18, -1.4, 122, 18, -1.4, -102, -18, -1.4, -102, -9, -0.05, -98, 9, -0.05, -98, 9, -0.05, -302, -9, -0.05, -98, 9, -0.05, -302, -9, -0.05, -302], 3)), matPieno(C(0.03, 0.012, 0.008)));
+  fondale([[-61, -296, -61, -644, -6, 26, -1, 0], [61, -296, 61, -644, -6, 26, 1, 0], [-64, -644, 64, -644, -6, 26, 0, -1], [-62, -306, -10.5, -306, -6, 20, 0, 1], [10.5, -306, 62, -306, -6, 20, 0, 1]], C(0.30, 0.15, 0.10));
+  // sotto alla lava
+  const fondo = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([-18, -1.6, 122, 18, -1.6, 122, 18, -1.6, -302, -18, -1.6, 122, 18, -1.6, -302, -18, -1.6, -302, -64, -1.7, -288, 64, -1.7, -288, 64, -1.7, -314, -64, -1.7, -288, 64, -1.7, -314, -64, -1.7, -314], 3)), matPieno(C(0.03, 0.012, 0.008)));
   fondo.renderOrder = 1;
   fisso(g, fondo);
 
@@ -100,7 +101,7 @@ export async function creaInferno(m: Magazzino, luce: LightRig): Promise<Inferno
     group: g, S, fiamme, stelle: cielo.stelle,
     // fuoco vicino = più luce addosso: segue quella cotta a terra
     sole: (_x, z) => Math.min(1, Math.max(0.55, 0.42 + 0.9 * base[Math.max(0, Math.min(base.length - 1, Math.round((108 - z) / 4)))])),
-    libero: (x, z) => !(z < DITE && z > COCITO && Math.abs(x) > 3.8),
+    libero: () => true,
     get esposizione() { return esposizione; },
     update(_dt, time, _s, cam) {
       const z = cam.position.z, e = (a: number, b: number): number => THREE.MathUtils.smoothstep(z, a, b);
@@ -116,8 +117,7 @@ export async function creaInferno(m: Magazzino, luce: LightRig): Promise<Inferno
       cielo.gelo.value = k2;
       faville.gelo.value = k2;
       for (const o of gola) o.visible = z > -92;
-      fiume.visible = z > DITE - 4;
-      for (const o of fette) o.visible = fiume.visible; // quelle alle spalle le scarta già il motore
+      for (const o of fette) o.visible = z > DITE - 4; // quelle alle spalle le scarta già il motore
       // Cocito si vede già da lontano, attraverso le due porte
       for (const o of cocito) o.visible = z < 60;
     },

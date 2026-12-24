@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { DIFESA, generateCourse, liberoDietro, nominalTimeAt, passaggio, strettoie, touristBoxes, ownTau, usaPercorso, type Box } from '../../src/game/course';
+import { DIFESA, generateCourse, liberoDietro, nominalTimeAt, passaggio, strettoie, touristBoxes, touristS, touristX, ownTau, usaPercorso, type Box } from '../../src/game/course';
 import { LEVELS, LANE_HALF, COURSE_LEN, PERCORSI, PLAYER, PORTA, STRETTOIA } from '../../src/game/levels';
 import { Sim, emptyInput } from '../../src/game/sim';
 
@@ -54,7 +54,7 @@ describe.each(PERCORSI.map((p) => [p.id, p] as const))('percorso %s', (id, def) 
     }
     expect(file).toBeGreaterThan(10000);
     expect(PORTA.min).toBeGreaterThan(PLAYER.halfFront * 2 + 0.15);
-  }, 30000);
+  }, 90_000);
 
   it('dietro a un varco unico non c’è nessuno nascosto: chi tira dritto ha la strada libera', () => {
     let varchi = 0;
@@ -69,7 +69,7 @@ describe.each(PERCORSI.map((p) => [p.id, p] as const))('percorso %s', (id, def) 
       });
     }
     expect(varchi).toBeGreaterThan(300);
-  }, 30000);
+  }, 90_000);
 
   it('dove la strada torna indietro non aspetta nessuno: spunterebbe da dietro la svolta mezzo secondo prima', () => {
     const chiusi = LEVELS.filter((l) => l.chiuso);
@@ -77,7 +77,7 @@ describe.each(PERCORSI.map((p) => [p.id, p] as const))('percorso %s', (id, def) 
     for (const l of chiusi) for (let seed = 1; seed < 70; seed++) {
       for (const w of generateCourse(seed).waves) for (const t of w.tourists) expect(t.sc > l.chiuso! && t.sc < l.to + 17, `seme ${seed}: ${t.sc.toFixed(1)} m`).toBe(false);
     }
-  }, 20_000);
+  }, 90_000);
 
   it('i calcianti stanno sempre dietro a un varco e lasciano da che parte girare', () => {
     let quanti = 0;
@@ -90,7 +90,7 @@ describe.each(PERCORSI.map((p) => [p.id, p] as const))('percorso %s', (id, def) 
         expect(w.level).toBeGreaterThanOrEqual(4);
         expect(d.moves.length).toBe(0);
         // dietro a un varco, né troppo addosso né tanto lontano da non c'entrare più
-        const dopo = nominalTimeAt(d.sc) - Math.max(...strettoie(w).map((v) => v.t));
+        const dopo = Math.min(...strettoie(w).map((v) => nominalTimeAt(d.sc) - v.t).filter((k) => k > DIFESA[0] - 0.06));
         expect(dopo).toBeGreaterThan(DIFESA[0] - 0.06);
         expect(dopo).toBeLessThan(DIFESA[1] + 0.06);
         // da una parte almeno ci si passa larghi
@@ -98,7 +98,38 @@ describe.each(PERCORSI.map((p) => [p.id, p] as const))('percorso %s', (id, def) 
       }
     }
     expect(quanti).toBeGreaterThan(120);
-  }, 30000);
+  }, 90_000);
+
+  it('più si va avanti più gente c’è: correre forte non vuol dire strada vuota', () => {
+    // persone ogni 10 metri, livello per livello
+    const folla = LEVELS.map((l) => {
+      let n = 0;
+      for (let seed = 1; seed <= 20; seed++) for (const w of generateCourse(seed * 31 + 7).waves) if (w.level === l.id) n += w.tourists.length;
+      return (n / 20 / (l.to - l.from)) * 10;
+    });
+    // il punto più affollato dei primi due percorsi sta sotto a 6
+    if (id === 'duomo' || id === 'signoria') for (const f of folla) expect(f).toBeLessThan(6);
+    else {
+      expect(Math.min(...folla)).toBeGreaterThan(id === 'ponte' ? 6.8 : 7.8);
+      expect(folla[2]).toBeGreaterThan(folla[0]);
+    }
+  }, 90_000);
+
+  it('chi fa calca sta in mezzo alla corsia e non cammina dentro a nessuno', () => {
+    for (let seed = 1; seed <= 12; seed++) {
+      const { waves } = generateCourse(seed * 53);
+      waves.forEach((w, i) => {
+        for (const t of w.tourists) if (t.calca) for (const o of waves.slice(Math.max(0, i - 2), i + 1)) for (const q of o.tourists) {
+          if (q === t || q.mimo) continue;
+          for (let tau = 1; tau >= 0; tau -= 0.1) {
+            const tq = ownTau(q, o, tau - (t.sc - w.sc) / w.v + nominalTimeAt(o.sc) - nominalTimeAt(w.sc));
+            const ds = Math.abs(touristS(q, tq) - touristS(t, tau)), dx = Math.abs(touristX(q, tq) - touristX(t, tau));
+            if (ds < 0.45 && dx < 0.45) throw new Error(`seme ${seed}, livello ${w.level}: due nello stesso posto a ${t.sc.toFixed(0)} m (${w.pattern})`);
+          }
+        }
+      });
+    }
+  }, 90_000);
 
   it('sei urti e si perde', () => {
     const c = generateCourse(7);

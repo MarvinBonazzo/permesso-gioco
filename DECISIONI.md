@@ -169,3 +169,11 @@ Scelte fatte senza chiedere, con il motivo in una riga.
 - **Scia verde e istruzioni solo nel primo livello**, e solo partendo dall'inizio. Le righe sottili restano dappertutto.
 - **Scritte nuove**: Bravo, Bravissimo, Fenomeno, Icché tu sei, Un marziano, Leggenda ogni tot file senza urti, con coriandoli, bordo dorato, applausi e note sempre più alte; Dribbling, Che riflessi, Olé per gli scarti all'ultimo; Sfiorato, A un dito, A un millimetro per chi passa rasente. Sempre una scritta alla volta, su tutti i percorsi.
 - **I punteggi si alzano un po'** per i premi nuovi. La classifica resta quella: azzerarla avrebbe cancellato i punti di chi ha già giocato.
+
+## Più gente da Ponte Vecchio in poi, e all'Inferno solo lava (24 dicembre 2026)
+- **Perché il primo percorso sembrava più difficile**: aveva più gente. Le file erano distanziate a tempo, quindi più si correva e più si allargavano: 5 persone ogni 10 metri in via dei Servi, meno di 4 in fondo all'Inferno.
+- **La calca** (`calca` in `src/game/levels.ts`, `infittisci` in `src/game/course.ts`): fra una fila e l'altra si aggiungono persone finché ce ne sono quante ne vuole il livello. Ora sono 7,5-9 ogni 10 metri su Ponte Vecchio e 8,5-9,5 all'Inferno, contro le 5,5 del punto più pieno del primo percorso. I livelli 1-9 sono rimasti identici.
+- **Danno noia davvero**: stanno quasi sempre dove passerebbe chi corre, e una su tre cambia corsia all'ultimo. Sempre in mezzo alla corsia, mai una dentro all'altra, e mai subito dietro a un varco unico.
+- **Nuove misure**: il giocatore finto bravo vince Ponte Vecchio 6 volte su 100 col PC (erano 11) e 18 col telefono (erano 28); all'Inferno non vince quasi mai. Uno coi riflessi da campione l'Inferno lo finisce circa una volta su due, e quello perfetto sempre e senza urti: si può fare.
+- **All'Inferno l'unico terreno è la striscia dove si corre**, come chiesto: ai lati c'è lava dappertutto, anche fra la strada e le case di Dite e tutt'intorno al ghiaccio di Cocito. Via chi stava ai bordi, le arche, i bracieri e i sassi; dalla lava escono lingue di fuoco. Al traguardo c'è un'isola di ghiaccio per il banchino e la gente. Luci ricalcolate con Blender.
+- **La partita dopo si prepara nel mezzo secondo di silenzio della sconfitta**: con più gente ci vuole più calcolo, e "Riprova" deve partire subito anche su un telefono lento.

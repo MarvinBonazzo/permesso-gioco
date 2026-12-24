@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { CURVA, CURVA_GLSL } from './curva';
 import { NB } from './rig';
 
-export const MAX_ROWS = 160;
+export const MAX_ROWS = 208;
 export const PAL = 22;
 
 /** Caselle della tavolozza di ogni personaggio. */

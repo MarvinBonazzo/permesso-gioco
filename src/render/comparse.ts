@@ -160,11 +160,6 @@ export function creaComparse(): Comparsa[] {
   fa('uffizi', 'tamburino', -30, -348.5, 0, 0.7);
   fa('uffizi', 'fisarmonica', -40, -344.6, 0, 3.0);
   fa('uffizi', 'bagnante', -13, -361, 0, -0.3);
-  // all'Inferno: Caronte aspetta clienti, i diavoli controllano i biglietti, Dante e Virgilio prendono appunti
-  for (const [z, chi, l] of [[84, 'caronte', 1], [66, 'diavolo', -1], [41, 'virgilio', 1], [40, 'dante', 1], [22, 'fantasma', -1], [3, 'diavolo', 1], [-18, 'fantasma', 1], [-39, 'diavolo', -1], [-61, 'fisarmonica', 1], [-79, 'diavolo', 1]] as const)
-    fa('inferno', chi, l * (chi === 'dante' ? 3.35 : 3.72), z, 0, l * (chi === 'dante' ? 1.2 : -0.7), chi === 'virgilio' || chi === 'dante' ? 'guida' : 'zaino');
-  for (let i = 0; i < 9; i++) fa('inferno', i % 2 ? 'diavolo' : 'fantasma', (i % 2 ? 1 : -1) * 3.5, -113.5 - i * 19.3, 0, (i % 2 ? -1 : 1) * 0.6);
-  for (let i = 0; i < 8; i++) fa('inferno', i % 3 === 2 ? 'beatrice' : i % 2 ? 'caronte' : 'fantasma', (i % 2 ? -1 : 1) * 3.95, -322 - i * 22, i % 3 === 2 ? 0 : -0.95, (i % 2 ? 1 : -1) * 0.5);
   fa('ponte', 'fisarmonica', 5.3, -112.2, ALT, -0.9);
   fa('ponte', 'sposa', 9.7, -103, ALT, -2.0, 'innamorata');
   fa('ponte', 'sposo', 9.9, -102.35, ALT, -2.1, 'innamorato');
@@ -178,26 +173,10 @@ export function creaComparse(): Comparsa[] {
   fa('ponte', 'cameriere', -3.75, -379.5, ALT, 0.7);
   fa('ponte', 'tamburino', 8.2, -407, 0, -0.9);
   fa('ponte', 'monopattino', -3.6, -355.6, 0, 0.8);
-  // Inferno: in gola ci si fa i selfie con la lava, a Dite si sta nelle arche dalla cintola in su, a Cocito dal collo in giù c'è il ghiaccio
-  for (let z = 78; z > -92; z -= r.range(4.6, 9)) {
-    lato = r.chance(0.7) ? -lato : lato;
-    const c = r.next(), muro = lato > 0 ? PI / 2 : -PI / 2;
-    if (c < 0.5) metti('inferno', lato * 3.72, z, 0, muro + r.range(-0.4, 0.4), r.chance(0.5) ? 'telefono' : 'fotografo', 'foto');
-    else if (c < 0.72) metti('inferno', lato * 3.7, z, 0, -muro + r.range(-0.3, 0.3), 'selfie', 'foto');
-    else { metti('inferno', lato * 3.62, z, 0, 0.1, r.pick(gente), 'chiacchiera'); metti('inferno', lato * 3.66, z + 0.92, 0, PI - 0.1, r.pick(gente), 'chiacchiera'); }
-  }
-  for (const [x, z] of ARCHE) if (r.chance(0.72)) metti('inferno', x, z + r.range(-0.4, 0.4), -0.42, (x > 0 ? -PI / 2 : PI / 2) + r.range(-0.7, 0.7), r.pick(gente), r.chance(0.5) ? 'foto' : 'chiacchiera');
-  for (let z = -312; z > -492; z -= r.range(2.3, 4.6)) {
-    lato = r.chance(0.7) ? -lato : lato;
-    metti('inferno', lato * r.range(3.35, 4.5), z, r.range(-1.12, -0.86), r.range(-0.9, 0.9) + (r.chance(0.7) ? PI : 0), r.pick(gente), 'chiacchiera');
-  }
   for (const [x, z] of [[-23, -325], [-38.5, -331], [-22.4, -344], [-34, -355.4], [-54.5, -377]] as const) metti('uffizi', x, z, 0, verso(x, z, 2, -328), r.pick(gente), 'cupola');
   // nessuno sta dentro a un altro
   return [...speciali, ...out.filter((c) => !speciali.some((s) => s.luogo === c.luogo && Math.hypot(s.x - c.x, s.z - c.z) < 0.95))];
 }
-
-/** le arche infuocate della Città di Dite (blender/inferno.py): x, z */
-const ARCHE = [[-4.42, -108.5], [-4.42, -118.35], [-4.42, -127.21], [-4.42, -136.32], [-4.42, -145.54], [-4.42, -155.0], [-4.42, -164.79], [-4.42, -174.17], [-4.42, -183.16], [-4.42, -191.58], [-4.42, -200.05], [-4.42, -210.4], [-4.42, -219.06], [-4.42, -228.19], [-4.42, -237.69], [-4.42, -248.28], [-4.42, -257.37], [-4.42, -265.83], [-4.42, -275.82], [-4.42, -284.61], [4.42, -113.1], [4.42, -122.96], [4.42, -132.26], [4.42, -142.17], [4.42, -150.65], [4.42, -161.08], [4.42, -171.66], [4.42, -180.6], [4.42, -189.65], [4.42, -198.7], [4.42, -209.1], [4.42, -217.94], [4.42, -226.52], [4.42, -236.29], [4.42, -245.67], [4.42, -255.92], [4.42, -264.74], [4.42, -274.56], [4.42, -285.11]] as const;
 
 /** Quant'è alto il terreno in quel punto: sul marciapiede si sta uno scalino più su, se no le scarpe ci affondano dentro. */
 export function scalino(luogo: WorldId, x: number, z: number): number {
@@ -219,7 +198,8 @@ export function calpestabile(luogo: WorldId, s: number, x: number, z: number): b
     const q = dalBanchino(arrivo(), x, z);
     return !(q.x > 24.9 && q.x < 31 && q.z > 9.2);
   }
-  if (luogo === 'inferno') return Math.abs(x) < (z > -96 ? 3.95 : z > -300 ? 3.7 : 4.4) && !(z < -499.5 && x < -2.2);
+  // fuori dalla strada c'è la lava; al traguardo c'è un'isola
+  if (luogo === 'inferno') return Math.abs(x) < 2.8 || (Math.hypot(x / 7.4, (z + 505) / 8.4) < 1 && !(z < -499.5 && x < -2.2));
   if (luogo === 'ponte') {
     if (z < -146 || z > -90) {
       // lo slargo dell'arrivo si apre a destra, col banchino in mezzo
