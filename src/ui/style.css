@@ -379,3 +379,34 @@ button:focus-visible { outline: 3px solid var(--ocra); outline-offset: 3px; }
 @media (prefers-reduced-motion: reduce) {
   .metri.vicino b { animation: none; }
 }
+
+/* il percorso segreto: un bottone che brucia, largo quanto la fila; e la botola che si apre */
+.percorsi button.segreto { flex: 1 1 100%; order: 9; text-align: center; color: #fff3da; border-color: #1c1310; background: linear-gradient(#2a0f0a 8%, #7c1a08 58%, #e4520c 88%, #ffb22e); text-shadow: 0 1px 3px #1c1310, 0 0 2px #1c1310; }
+.percorsi button.segreto b { display: inline-block; color: #ffc23a; margin: 0 .5em 0 0; vertical-align: middle; }
+.percorsi button.segreto i { margin: 0 .5em 0 0; }
+.percorsi button.segreto[aria-pressed=true] { background: linear-gradient(#3a130b 4%, #a32408 52%, #f0640f 84%, #ffc23a); }
+.classifica .percorsi button.segreto { flex: 0 1 auto; order: 0; }
+.botola > h1 { color: #ff7a1c; font-size: min(calc(var(--u) * 4), 11vw) !important; animation: schianto .5s cubic-bezier(.2,1.3,.4,1) both; }
+.botola > p { font-weight: 700; font-size: calc(var(--u) * 1.4); }
+.botola .buco { position: relative; overflow: hidden; width: min(440px, 100%); margin: 6px auto 24px; background: #120605; color: #ffe9c4; border: 4px solid var(--inchiostro); box-shadow: 0 0 44px #ff5a10a8, 0 6px 0 var(--inchiostro); }
+.botola .buco img { display: block; width: 100%; aspect-ratio: 3 / 2; object-fit: cover; }
+.botola .buco s { position: absolute; top: 0; bottom: 0; width: 50%; background: repeating-linear-gradient(90deg, #6d6257 0 46px, #574d44 46px 49px), #6d6257; border: 3px solid #2c2420; animation: apre-sx 1.1s .7s cubic-bezier(.6,0,.9,.5) both; left: 0; z-index: 1; }
+.botola .buco s + s { left: 50%; animation-name: apre-dx; }
+.botola .buco div { padding: .5em .75em .65em; font-weight: 700; line-height: 1.12; text-align: center; }
+.botola .buco b { display: block; font: 400 calc(var(--u) * 1.9)/1.02 'Permesso Grido', sans-serif; color: #ff9a2e; margin-bottom: .18em; }
+@keyframes apre-sx { to { transform: translateX(-102%); } }
+@keyframes apre-dx { to { transform: translateX(102%); } }
+@media (max-height: 480px) { .botola .buco { width: min(300px, 100%); margin-bottom: 12px; } .botola .buco img { aspect-ratio: 21 / 9; } .botola > h1 { font-size: calc(var(--u) * 2.6) !important; margin-bottom: .2em; } .botola > p { margin-bottom: .4em; } }
+@media (orientation: portrait) { .titolo .percorsi:has(.segreto:not([hidden])) { flex-wrap: wrap; } .titolo .percorsi:has(.segreto:not([hidden])) button:not(.segreto) { flex: 1 1 26%; } .percorsi button.segreto i { display: inline-flex; } }
+@media (min-aspect-ratio: 1/1) {
+  /* largo quanto i tre sopra, non quanto lo schermo: a destra c'è lui */
+  .titolo .percorsi:has(.segreto:not([hidden])) { display: grid; grid-template-columns: repeat(3, auto); width: max-content; }
+  .titolo .percorsi button.segreto { grid-column: 1 / -1; }
+}
+@media (orientation: landscape) and (max-height: 480px) {
+  /* di traverso non ci stanno tutte le righe: con quattro percorsi il sottotitolo lascia il posto */
+  .titolo:has(.segreto:not([hidden])) h2 { display: none; }
+  .titolo .percorsi button.segreto { min-height: 36px; padding: .3em .75em .4em; }
+  .titolo:has(.segreto:not([hidden])) .giu { gap: 11px; }
+  .titolo:has(.segreto:not([hidden])) h1 { font-size: calc(var(--u) * 5); }
+}

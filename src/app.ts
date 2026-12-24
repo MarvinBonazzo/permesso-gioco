@@ -17,7 +17,7 @@ import type { Esito } from './ui/soprannome';
 import { credibile, type Impresa } from './classifica/regole';
 import { GameAudio } from './audio/audio';
 import { TESTI } from './text/testi';
-import { load, primato, sbloccati, store, type Primato, type Save } from './save';
+import { apertoSegreto, load, primato, sbloccati, store, type Primato, type Save } from './save';
 import { ease } from './render/anim';
 
 export type AppState = 'load' | 'title' | 'run' | 'paused' | 'lost' | 'won' | 'menu';
@@ -145,6 +145,7 @@ export class App {
     this.view.prime(this.renderer, this.cam.cam);
     if (this.dito) this.view.preavviso = TELEFONO.preavviso;
     this.view.onFlash = () => this.audio.flash();
+    this.view.onFuoco = (ghiaccio, lato) => this.audio.fiammata(ghiaccio, lato);
     this.view.onStep = (f, bare) => this.audio.step(f, bare);
     this.ui.prova(false);
     this.home();
@@ -229,7 +230,7 @@ export class App {
       this.ui.soprannome.vuoto();
       this.classifica();
     };
-    u.opened = () => this.scheda();
+    u.opened = () => (this.state === 'won' ? this.scheda() : this.home());
     u.share = () => void this.share();
     this.controls.onAnyPress = () => this.audio.unlock();
     this.controls.onKey = (code) => {
@@ -244,7 +245,7 @@ export class App {
         if (focused && code === 'Space') return;
         if (this.state === 'title') this.start();
         else if (this.state === 'lost' && this.lostShown) this.start(this.training || undefined);
-        else if (this.state === 'won' && this.ui.isOpen('aperti')) this.scheda();
+        else if (this.state === 'won' && (this.ui.isOpen('aperti') || this.ui.isOpen('botola'))) this.scheda();
         // finché c'è da scrivere il nome, Invio porta al campo: non deve far ripartire la corsa e buttare via i punti
         else if (this.state === 'won' && this.wonShown && this.partita) this.ui.soprannome.box.querySelector('input')?.focus();
         else if (this.state === 'won' && this.wonShown) this.start(this.training || undefined);
@@ -284,7 +285,7 @@ export class App {
   /** Chi non è mai arrivato in fondo ha solo il primo percorso; poi si aprono anche gli altri. */
   private get percorsi(): PercorsoId[] {
     const tutti = params.has('tutto') || sbloccati(this.save);
-    return PERCORSI.filter((p, i) => tutti || i === 0 || p.id === CHIESTO).map((p) => p.id);
+    return PERCORSI.filter((p, i) => p.id === CHIESTO || (p.segreto ? params.has('tutto') || apertoSegreto(this.save, p.id) : tutti || i === 0)).map((p) => p.id);
   }
   /** i livelli da provare in allenamento: quelli già raggiunti, e il primo di ogni percorso */
   private aperto = (id: PercorsoId, n: number): boolean =>
@@ -354,6 +355,11 @@ export class App {
     const r = this.primato;
     this.ui.setRecord(r.games ? (r.wins ? `${TESTI.record}: ${r.bestPoints} punti, ${r.bestWorn} vestiti su 6` : `${TESTI.record}: ${Math.floor(r.bestMeters)} metri su ${COURSE_LEN}`) : '');
     setTimeout(() => this.prepara(), 500);
+    // chi aveva già battuto l'ultimo percorso prima che ci fosse quello segreto
+    if (!this.bot && !this.botKind && !this.save.botola && !CHIESTO && !params.has('tutto') && PERCORSI.some((p) => p.segreto && apertoSegreto(this.save, p.id))) {
+      this.state = 'menu';
+      this.botola();
+    }
   }
 
   /** il primo percorso si prepara mentre si guarda il titolo: su un telefono lento ci vuole mezzo secondo */
@@ -479,7 +485,7 @@ export class App {
         if (e.left > 0) {
           this.slow = 0.15;
           this.audio.hit(e.left);
-          const lines = TESTI.urti[GARMENTS.length - e.left - 1];
+          const lines = e.tourist.def.fuoco ? (sim.s > 400 ? TESTI.gelato : TESTI.bruciato) : TESTI.urti[GARMENTS.length - e.left - 1];
           this.lineAt = (Math.random() * lines.length) | 0;
           this.say(lines, 1.8);
         }
@@ -677,8 +683,9 @@ export class App {
       }
       this.chatT -= dt;
       if (this.chatT <= 0 && !this.ui.talking) {
-        this.lineAt = (Math.random() * TESTI.corsa.length) | 0;
-        this.say(TESTI.corsa, 1.4);
+        const l = PERCORSO.id !== 'inferno' ? TESTI.corsa : sim.s > 410 ? TESTI.corsaGhiaccio : TESTI.corsaInferno;
+        this.lineAt = (Math.random() * l.length) | 0;
+        this.say(l, 1.4);
       }
     } else if (this.state === 'lost') this.lostScene(real);
     else if (this.state === 'won') this.wonScene(real);
@@ -718,10 +725,11 @@ export class App {
       c.updateProjectionMatrix();
     }
     // l'occhio si abitua: dal vicolo in ombra al lungarno, o alla piazza, pieni di sole
-    this.renderer.toneMappingExposure = PERCORSO.id === 'ponte'
+    this.renderer.toneMappingExposure = this.city.esposizione(this.view.mondo) ?? (PERCORSO.id === 'ponte'
       // sul ponte la strada è in ombra: l'occhio si stringe dove si apre sul tramonto e si allarga di nuovo in Oltrarno
       ? 1.24 - 0.2 * Math.min(ease((s - 182) / 16), 1 - ease((s - 238) / 16)) + 0.12 * ease((s - 352) / 24)
-      : THREE.MathUtils.lerp(1.08, 0.86, ease(duomo ? (s - 281) / 17 : (s - 402) / 22));
+      : THREE.MathUtils.lerp(1.08, 0.86, ease(duomo ? (s - 281) / 17 : (s - 402) / 22)));
+    this.city.stelle(this.state === 'won' ? ease((this.endT - 0.6) / 2.2) : 0);
     this.city.riflessi(this.quality.step.reflect);
     this.city.update(dt, this.time, s, this.cam.cam);
     this.renderer.render(view.scene, this.cam.cam);
@@ -734,7 +742,7 @@ export class App {
       // titolo: lui sta fra la scritta e i bottoni, poi l'immagine torna al centro mentre parte la corsa
       const k = c.intro;
       c.spostaX = alto ? 0 : 0.2 * k;
-      c.spostaY = alto ? 0.175 * k : 0;
+      c.spostaY = alto ? (this.percorsi.length > 3 ? 0.215 : 0.175) * k : 0; // con quattro percorsi i bottoni cominciano più in alto
       return;
     }
     let x = 0, y = 0;
@@ -763,6 +771,7 @@ export class App {
   /** quanto si sente l'Arno: dal Lungarno bene, sul ponte solo dove le botteghe si aprono */
   private fiume(s: number): number {
     if (PERCORSO.id === 'duomo') return s > 278 && this.state !== 'title' ? 0.22 : 0;
+    if (PERCORSO.id === 'inferno') return this.state === 'title' ? 0.1 : 0.3 * (1 - ease((s - 396) / 16)); // qui è il fuoco che brontola
     if (PERCORSO.id !== 'ponte') return 0;
     return s > 352 ? 0 : 0.06 + 0.26 * Math.min(ease((s - 178) / 14), 1 - ease((s - 244) / 14));
   }
@@ -794,7 +803,7 @@ export class App {
     // poi, impietrito com'è, trova anche il coraggio di commentare
     if (t > this.battutaA) {
       this.battutaA = t + 5.5;
-      this.say(TESTI.sconfittaBattute, 4.6);
+      this.say(PERCORSO.id === 'inferno' ? TESTI.sconfittaInferno : TESTI.sconfittaBattute, 4.6);
     }
   }
 
@@ -811,22 +820,26 @@ export class App {
     }
     if (!this.festeggiato && t > 0.55) {
       this.festeggiato = true;
-      this.ui.festa(addosso, !sim.hits && !this.training);
+      this.ui.festa(addosso, !sim.hits && !this.training, PERCORSO.id === 'inferno' ? TESTI.festaInferno : '');
       this.view.botta(addosso);
       if (addosso >= 5) for (let i = 0; i < addosso - 3; i++) this.audio.botto(this.view.fuoco(this.cam.cam, addosso));
     }
     if (!this.brindato && t > 0.75) {
       this.brindato = true;
-      this.lineAt = (Math.random() * TESTI.vittoria.length) | 0;
-      this.say(TESTI.vittoria, 1.5);
+      const l = PERCORSO.id === 'inferno' ? TESTI.vittoriaInferno : TESTI.vittoria;
+      this.lineAt = (Math.random() * l.length) | 0;
+      this.say(l, 1.5);
     }
     if (!this.contato && (t > f.dura || (this.salta && t > 1.5))) {
       this.contato = true;
       if (this.cam.portrait) this.ui.hideCards(); // la scheda finale prende il suo posto
       if (this.novita) {
         this.ui.hideCards();
-        this.ui.show('aperti');
-        this.audio.aperti();
+        if (this.novita === 'botola') this.botola();
+        else {
+          this.ui.show('aperti');
+          this.audio.aperti();
+        }
       } else this.scheda();
     }
   }
@@ -835,10 +848,17 @@ export class App {
   private contato = false;
   private record = false;
   /** con questo arrivo si sono aperti gli altri percorsi: dopo la festa si fa vedere */
-  private novita = false;
+  private novita: 'aperti' | 'botola' | null = null;
+  /** sotto Firenze c'è dell'altro: la prima volta si fa vedere */
+  private botola(): void {
+    this.save.botola = true;
+    store(this.save);
+    this.ui.show('botola');
+    this.audio.botola();
+  }
   /** I primati si salvano appena si arriva: chi chiude il gioco durante la festa non perde né punti né percorsi. */
   private conta(): void {
-    const sim = this.sim, points = this.score(), r = this.primato, chiusi = this.percorsi.length < PERCORSI.length;
+    const sim = this.sim, points = this.score(), r = this.primato, prima = this.percorsi;
     this.record = !this.training && points > r.bestPoints;
     if (!this.training) {
       r.games++;
@@ -848,7 +868,8 @@ export class App {
       r.bestWorn = Math.max(sim.worn, r.bestWorn);
       store(this.save);
     }
-    this.novita = chiusi && this.percorsi.length === PERCORSI.length;
+    const nuovi = PERCORSI.filter((p) => this.percorsi.includes(p.id) && !prima.includes(p.id));
+    this.novita = nuovi.some((p) => p.segreto) ? 'botola' : nuovi.length ? 'aperti' : null;
   }
   /** la scheda dell'arrivo: punti, nome da scrivere e poi i bottoni */
   private scheda(): void {

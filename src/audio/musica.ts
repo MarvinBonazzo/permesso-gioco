@@ -80,6 +80,14 @@ const S1 = '"C"G2 G3 c | "G7"cB B4 | "F"F2 F3 A | "C"AG G4 | "A7"E2 A2 G2 | "Dm"
 const S2 = (coda: string): string => `"C"e2 d2 c2 | "G7"BA d4 | "F"d2 c2 A2 | "C"^FG c4 | "C"ec cG GE | "Dm"Fd d4 | ${coda} |`;
 export const SANTA_LUCIA = leggi(`${S1} ${S1} ${S2('"G7"d2 A3 B | "G7"d2 "C"c4')} ${S2('"G7"d2 e3 d | "G7"d2 "C"c4')} "C"z6`);
 
+// ------------------------------------------------------------------ Tarantella dell'Inferno: il «Dies irae» gregoriano (sec. XIII, attribuito a Tommaso da Celano) che piglia il ritmo della tarantella
+
+const D1: [string, string] = ['"Am"c3 "E7"B3 | "Am"c3 A3 | "E7"B3 ^G3 | "Am"A6 | "Am"c2c "Dm"d2c | "E7"B2A ^G2B | "Am"c2B A2B | "Am"A2z @', 'e2e'];
+const D2: [string, string] = ['"Am"cec "E7"BeB | "Am"cec AcA | "E7"BeB ^GB^G | "Am"Ace a2z | "Am"c2c "Dm"dcd | "E7"B2A ^GAB | "Am"cBA "E7"^GAB | "Am"A2z @', 'ABc'];
+const D3: [string, string] = ['"Dm"dfd "A7"^cg^c | "Dm"dfd ada | "Am"cec AcA | "E7"BeB ^GB^G | "Dm"fef dfd | "Am"ede cec | "E7"BcB ^GAB | "Am"A2z @', 'a2^g'];
+const D4: [string, string] = ['"Am"a2e a2e | "F"a2f c2f | "Dm"d2f a2f | "E7"^g2e B2e | "Am"aba ^gag | "Dm"fgf ede | "E7"dcB ^GAB | "Am"A2z @', 'A2B'];
+export const DIES_IRAE = leggi(cuci([D1, D2, D2, D3, D4, T1, D1, D2, D3, D4, T2, T2]));
+
 // ------------------------------------------------------------------ chi suona cosa
 
 /** Un percorso, un'aria: parte tranquilla e accelera di continuo fino al traguardo; a ogni livello sale di tono. */
@@ -95,6 +103,7 @@ export const CORSE: { livelli: [number, number]; corsa: Corsa }[] = [
   { livelli: [1, 6], corsa: { brano: TARANTELLA, da: 94, a: 178, toni: [-7, -6, -5, -4, -3, -2] } },
   { livelli: [7, 9], corsa: { brano: FUNICULI, da: 106, a: 186, toni: [-6, -4, -2] } },
   { livelli: [10, 12], corsa: { brano: QUADRIGLIA, da: 116, a: 196, toni: [-3, -1, 1] } },
+  { livelli: [13, 15], corsa: { brano: DIES_IRAE, da: 128, a: 216, toni: [-7, -5, -3] } },
 ];
 /** l'aria e il tono di un livello */
 export function aria(livello: number): { corsa: Corsa; tono: number } {

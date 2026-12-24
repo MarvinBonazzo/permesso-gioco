@@ -2,6 +2,7 @@
 import type * as THREE from 'three';
 import type { WorldId } from './path';
 import type { LightRig } from './charMaterial';
+import type { Fiamme } from './fuoco';
 
 export interface City {
   group: THREE.Group;
@@ -20,6 +21,12 @@ export interface City {
   libero(w: WorldId, x: number, z: number): boolean;
   /** quanto restano nitidi muri e lastricato visti di taglio (1..16) */
   filtro(n: number): void;
+  /** usciti dall'Inferno: quanto si vedono le stelle, 0..1 */
+  stelle(k: number): void;
+  /** le fiamme del luogo, per accenderne altre fotogramma per fotogramma */
+  fiamme(w: WorldId): Fiamme | undefined;
+  /** quanto si stringe l'occhio, se il luogo lo decide da sé */
+  esposizione(w: WorldId): number | undefined;
   /** accende o spegne i riflessi veri sull'acqua */
   riflessi(si: boolean): void;
 }

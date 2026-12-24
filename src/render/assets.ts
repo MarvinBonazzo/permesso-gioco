@@ -9,7 +9,7 @@ import { greyOste, greyTourist, sagomaComune, type CharAsset } from './greybox';
 import { PrimBuilder } from './prim';
 import { defaultRest } from './rig';
 
-export type PropId = 'trolley' | 'carrello' | 'stick' | 'phone' | 'ombrello' | 'piccione' | 'panino' | 'banchino' | 'filo';
+export type PropId = 'trolley' | 'carrello' | 'stick' | 'phone' | 'ombrello' | 'piccione' | 'panino' | 'banchino' | 'filo' | 'masso' | 'punte';
 
 export interface CastAssets {
   /** i tipi di turista e i personaggi speciali */
@@ -57,6 +57,25 @@ function filo(): THREE.BufferGeometry {
 export function greyProps(): Partial<Record<PropId, THREE.BufferGeometry>> {
   return {
     filo: filo(),
+    // il masso di avari e prodighi: una pietra irregolare, più scura nelle rientranze
+    masso: prim((p) => {
+      const g = new THREE.SphereGeometry(1, 22, 14), q = g.getAttribute('position') as THREE.BufferAttribute, v = new THREE.Vector3();
+      for (let i = 0; i < q.count; i++) {
+        v.fromBufferAttribute(q, i).normalize();
+        const n = Math.sin(v.x * 3.1 + 1.3) * Math.sin(v.y * 3.7 + 0.4) * Math.sin(v.z * 3.3 + 2.1) + 0.5 * Math.sin(v.x * 7.3 + v.y * 5.1) * Math.sin(v.z * 6.7 + 0.8);
+        v.multiplyScalar(0.95 + 0.15 * n);
+        q.setXYZ(i, v.x, v.y, v.z);
+      }
+      g.computeVertexNormals();
+      p.add(g, new THREE.Matrix4(), 0, S.accC);
+    }),
+    // spuntoni di ghiaccio di Cocito: escono tutti insieme
+    punte: prim((p) => {
+      for (const [x, z, h, r, a, b] of [[0, 0, 1.45, 0.17, 0.04, 0.05], [0.22, 0.05, 1.0, 0.13, 0.02, -0.28], [-0.23, 0.03, 1.12, 0.13, 0.05, 0.26], [0.07, 0.2, 0.72, 0.11, 0.3, -0.08], [-0.09, -0.19, 0.8, 0.11, -0.28, 0.1], [0.3, -0.12, 0.55, 0.09, -0.2, -0.4], [-0.31, -0.1, 0.6, 0.09, -0.18, 0.42]]) {
+        const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(a, 0, b)), su = new THREE.Vector3(0, h, 0).applyQuaternion(q);
+        p.tube(0, S.metal, [x, -0.05, z], [x + su.x * 0.72, su.y * 0.72, z + su.z * 0.72], r, r * 0.52, 6).tube(0, S.white, [x + su.x * 0.7, su.y * 0.7, z + su.z * 0.7], [x + su.x, su.y, z + su.z], r * 0.54, 0.004, 6);
+      }
+    }),
     trolley: prim((p) => {
       p.box(0, S.accA, [0, 0.42, 0], [0.38, 0.6, 0.25]).box(0, S.accB, [0, 0.42, 0.13], [0.3, 0.5, 0.02]);
       p.tube(0, S.metal, [-0.12, 0.7, -0.1], [-0.12, 1.02, -0.2], 0.012).tube(0, S.metal, [0.12, 0.7, -0.1], [0.12, 1.02, -0.2], 0.012).tube(0, S.black, [-0.12, 1.02, -0.2], [0.12, 1.02, -0.2], 0.018);

@@ -2,11 +2,12 @@
 import './style.css';
 import { COURSE_LEN, GARMENTS, PERCORSI, type Garment, type PercorsoId } from '../game/levels';
 import { TESTI } from '../text/testi';
-import { ICONS, LUCCHETTO, PAUSE, PEPERONE, RITRATTO, SOUND_OFF, SOUND_ON } from './icons';
+import { ICONS, LUCCHETTO, PAUSE, FIAMMA, PEPERONE, RITRATTO, SOUND_OFF, SOUND_ON } from './icons';
 import { Soprannome, type Esito } from './soprannome';
 import CREDITS from '../../CREDITS.md?raw';
 import FOTO_SIGNORIA from '../assets/percorsi/signoria.webp';
 import FOTO_PONTE from '../assets/percorsi/ponte.webp';
+import FOTO_INFERNO from '../assets/percorsi/inferno.webp';
 
 const FOTO: Partial<Record<PercorsoId, string>> = { signoria: FOTO_SIGNORIA, ponte: FOTO_PONTE };
 
@@ -131,7 +132,8 @@ export class Ui {
     for (const p of PERCORSI) {
       const q = TESTI.percorsi[p.id];
       const b = this.btn(this.rotte, `<b>${q.nome}</b><i></i><span>${p.lungo} m · ${q.nota}</span>`, '', () => this.on.route?.(p.id), `percorso-${p.id}`);
-      b.querySelector('i')!.innerHTML = PEPERONE.repeat(PERCORSI.indexOf(p) + 1);
+      b.querySelector('i')!.innerHTML = p.segreto ? FIAMMA.repeat(3) : PEPERONE.repeat(PERCORSI.indexOf(p) + 1);
+      if (p.segreto) b.classList.add('segreto');
     }
     this.chiusi = el('p', 'chiusi', LUCCHETTO + TESTI.chiusi, g);
     this.btn(g, TESTI.gioca, 'bottone', () => this.on.play?.(), 'gioca');
@@ -185,6 +187,10 @@ export class Ui {
     }
     this.btn(ap, TESTI.apertura.continua, 'bottone', () => this.on.opened?.(), 'continua');
 
+    // battuto l'ultimo: sotto Firenze c'è dell'altro
+    const bo = mk('botola', 'pannello botola', `<h1 class="grido">${TESTI.botola.titolo}</h1><p>${TESTI.botola.sotto}</p><div class="buco"><img src="${FOTO_INFERNO}" alt="" decoding="async"><s></s><s></s><div><b>${TESTI.percorsi.inferno.nome}</b><span>${TESTI.percorsi.inferno.nota}</span></div></div>`);
+    this.btn(bo, TESTI.botola.continua, 'bottone', () => this.on.opened?.(), 'continua');
+
     const p = mk('pause', 'pannello', `<h1 class="grido">${TESTI.pausa}</h1><div class="fila"></div>`);
     const pf = p.querySelector('.fila')!;
     this.btn(pf, TESTI.riprendi, 'bottone', () => this.on.resume?.(), 'riprendi');
@@ -236,13 +242,13 @@ export class Ui {
     this.show('board');
   }
   /** la scritta della festa: `addosso` vestiti rimasti, `intatto` se nessuno l'ha mai toccato */
-  festa(addosso: number, intatto: boolean): void {
+  festa(addosso: number, intatto: boolean, verso = ''): void {
     const s = this.screens.get('festa')!, [grido, riga] = intatto ? TESTI.festaIntatto : TESTI.festa[addosso];
     s.className = `schermo festa f${addosso}`;
     s.querySelector('h1')!.textContent = grido;
     s.style.setProperty('--n', String(Math.max(...grido.split(' ').map((p) => p.length)))); // la parola più lunga deve starci anche sul telefono
     s.querySelector('.addosso')!.innerHTML = vestiti(addosso);
-    s.querySelector('p')!.textContent = riga;
+    s.querySelector('p')!.textContent = verso ? `«${verso}»` : riga;
     this.show('festa');
   }
   /** a che altezza comincia la scritta di una schermata (0 = in cima, 1 = in fondo) */

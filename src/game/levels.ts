@@ -74,9 +74,11 @@ export type Pattern =
   | 'giravolta'
   | 'trappola'
   | 'vetrine'
-  | 'statua';
+  | 'statua'
+  | 'fiammata'
+  | 'masso';
 
-export type PlaceId = 'servi' | 'lungarno-est' | 'lungarno-ovest' | 'uffizi' | 'signoria' | 'ponte';
+export type PlaceId = 'servi' | 'lungarno-est' | 'lungarno-ovest' | 'uffizi' | 'signoria' | 'ponte' | 'gola' | 'dite' | 'cocito';
 
 export interface LevelDef {
   id: number;
@@ -191,13 +193,36 @@ const PONTE: LevelDef[] = [
   },
 ];
 
-/** I percorsi: ognuno è una partita a sé, dal primo metro al suo banchino. */
-export type PercorsoId = 'duomo' | 'signoria' | 'ponte';
-export interface PercorsoDef { id: PercorsoId; lungo: number; livelli: LevelDef[] }
+/** Il percorso segreto, l'Inferno: quasi impossibile, ma un passaggio c'è sempre. */
+const INFERNO: LevelDef[] = [
+  {
+    id: 13, place: 'gola', from: 0, to: 200, speed: 10.6, speedEnd: 11.2,
+    warn: 0.36, warnChance: 0.5, minGap: 0.8, gap: [0.84, 0.98], beat: [0.84, 0.7], free: 20, tail: 1.2,
+    fill: 1, move: 0.92,
+    weights: { fiammata: 1.5, masso: 1.0, muro: 1.0, comitiva: 0.5, selfie: 0.6, slalom: 0.6, zigzag: 0.5, catena: 0.6, giravolta: 0.6, coppia: 0.6, finta: 0.4 }, laundry: true, difesa: 0.55,
+  },
+  {
+    id: 14, place: 'dite', from: 200, to: 400, speed: 11.4, speedEnd: 12.0,
+    warn: 0, warnChance: 0, minGap: 0.8, gap: [0.83, 0.96], beat: [0.78, 0.66], free: 16, tail: 1.2,
+    fill: 1, move: 0.94,
+    weights: { fiammata: 1.8, masso: 0.6, statua: 1.0, attraversa: 0.6, finta: 0.8, trappola: 0.9, muro: 1.1, slalom: 0.6, indietro: 0.6, zigzag: 0.5, giravolta: 0.5, coppia: 0.5 }, laundry: true, difesa: 0.6,
+  },
+  {
+    id: 15, place: 'cocito', from: 400, to: 600, speed: 12.2, speedEnd: 13.0,
+    warn: 0.32, warnChance: 0.3, minGap: 0.8, gap: [0.82, 0.92], beat: [0.72, 0.58], free: 16, tail: 1.2,
+    fill: 1, move: 0.92,
+    weights: { fiammata: 1.5, masso: 0.9, muro: 1.6, comitiva: 0.6, slalom: 0.9, trappola: 0.9, statua: 0.7, catena: 0.6, giravolta: 0.5, attraversa: 0.4, zigzag: 0.5, coppia: 0.5 }, laundry: true, difesa: 0.65,
+  },
+];
+
+/** I percorsi: ognuno è una partita a sé, dal primo metro al suo banchino. `segreto`: non se ne parla finché non si batte quello prima. */
+export type PercorsoId = 'duomo' | 'signoria' | 'ponte' | 'inferno';
+export interface PercorsoDef { id: PercorsoId; lungo: number; livelli: LevelDef[]; segreto?: true }
 export const PERCORSI: readonly PercorsoDef[] = [
   { id: 'duomo', lungo: 600, livelli: DUOMO },
   { id: 'signoria', lungo: 500, livelli: SIGNORIA },
   { id: 'ponte', lungo: 500, livelli: PONTE },
+  { id: 'inferno', lungo: 600, livelli: INFERNO, segreto: true },
 ];
 export let PERCORSO: PercorsoDef = PERCORSI[0];
 /** I livelli del percorso scelto. */

@@ -199,6 +199,7 @@ export class GameAudio {
     if (n > 1) this.fx('cassa', 0.7);
     if (n === 1) this.campane(3, 1.9);
     if (n === 4) this.campane(2, 1.6, 0.5);
+    if (n >= 13) for (let i = 0; i < 2; i++) this.da('campana', this.fondo, 0.4, 0.5, this.c.currentTime + 0.1 + i * 1.3);
   }
   start(level: number, avanti = 0): void {
     this.livello = level;
@@ -350,6 +351,11 @@ export class GameAudio {
     else if (che === 'calciante') { this.fx('su', 0.5, 0.7); this.fx('mani', 0.6, 1, 0.08); this.fx('mani', 0.6, 1.05, 0.24); }
     else { this.monete = 0; [0, 4, 7, 12, 16].forEach((n, i) => nota(n, 0.36, i * 0.075)); }
   }
+  /** la terra si apre: una vampata, o il ghiaccio che schizza su */
+  fiammata(ghiaccio: boolean, lato: number): void {
+    if (ghiaccio) { this.fx('tin', 0.3, 0.42 + Math.random() * 0.1, 0, lato); this.fx('tin', 0.2, 0.63, 0.04, lato); this.fx('botta', 0.35, 1.5, 0, lato); }
+    else { this.fx('stoffa', 0.8, 0.4 + Math.random() * 0.08, 0, lato); this.fx('botto', 0.22, 0.55 + Math.random() * 0.1, 0, lato); }
+  }
   flash(): void { this.fx('scatto', 0.35, 0.9 + Math.random() * 0.3, 0, Math.random() * 1.4 - 0.7); }
 
   // ---------------------------------------------------------------- finali
@@ -397,6 +403,14 @@ export class GameAudio {
       [0, 4, 7, 12].forEach((n, k) => this.fx('tin', 0.34, 2 ** ((n + i * 5) / 12), fra + 0.08 + k * 0.07));
     }
     this.fx('mani', 0.5, 1, 1.5);
+  }
+  /** la botola: due colpi di pietra, il fuoco che soffia e tre note da brivido */
+  botola(): void {
+    this.fx('botta', 0.8, 0.5, 0.1);
+    this.fx('stoffa', 0.9, 0.3, 0.75);
+    this.fx('botto', 0.4, 0.4, 0.85);
+    [0, -1, 0, -3].forEach((n, i) => this.fx('trombone', 0.32, 2 ** ((n - 5) / 12), 1.2 + i * 0.34));
+    this.fx('campana', 0.3, 0.5, 1.2);
   }
   /** L'arrivo: fanfara per tutti, ma applausi, campane e grida secondo i vestiti rimasti. */
   win(addosso: number): void {
@@ -494,7 +508,7 @@ export class GameAudio {
     this.rintocco -= dt;
     if (this.rintocco <= 0) {
       this.rintocco = 26 + Math.random() * 14;
-      this.campane(2, 1.7, this.livello > 3 ? 0.45 : 0.8);
+      if (this.livello < 13) this.campane(2, 1.7, this.livello > 3 ? 0.45 : 0.8);
     }
   }
 }

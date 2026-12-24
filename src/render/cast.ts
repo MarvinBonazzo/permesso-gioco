@@ -46,6 +46,9 @@ const SPECIALI: Record<Aspetto, { taglia: [number, number]; tinte: (r: Rng) => T
   nonna: { taglia: [0.87, 0.92], tinte: (r) => ({ vivo2: r.pick([0x9a4fd0, 0x1d7fd8, 0xe0406a]), top: r.pick([0x7b355c, 0x2f6a4a]), bottom: 0xa8241c, accC: 0xc98a3a, accA: 0x3a2014, accB: 0xc8993a, accD: 0xb98a68, vivo: 0x3f9a2c, hair: 0xe4e1da, shoes: CUOIO }), fantasia: { bottom: 2 } },
   fisarmonica: { taglia: [0.98, 1.05], tinte: () => ({ top: LANA, top2: 0x23408e, accB: 0x3a2a20, bottom: 0x5a4632, panno: 0xd0141c, accA: 0x5a4c40, vivo2: 0xd81836, accC: 0x7a1420, shoes: CUOIO }), fantasia: { top: 5 } },
   statua: { taglia: [1.0, 1.03], tinte: () => ({ skin: 0xcfcabd, blush: 0xc6c0b2, top: 0xcfcabd, hair: 0xbdb7a9, mouth: 0x8f897c, accC: 0x8f8a80, accA: 0x2a2a30 }) },
+  diavolo: { taglia: [1.0, 1.1], tinte: (r) => ({ skin: 0xc21a14, blush: 0x8e0f0d, hair: 0x120a0c, top: r.pick([0x0aa39a, 0xf2b31a, 0x5a2fb0]), top2: 0xfff1c9, bottom: r.pick([0xe8dcc0, 0x24406a]), fluo: r.pick([0xffd400, 0xff2f8d]), metal: 0x3a3536 }), fantasia: { top: 4 } },
+  caronte: { taglia: [1.06, 1.12], tinte: () => ({ skin: 0xc9b8a2, blush: 0xb09a86, hair: 0xf2efe8, top: 0x2c2b3a, vivo: 0xff3a08, accB: 0xd9b870, accC: 0x7a4e28 }) },
+  fantasma: { taglia: [0.98, 1.08], tinte: (r) => ({ skin: 0xf4f2ec, blush: 0xe2ded4, top: 0xf6f4ee, bottom: 0xf6f4ee, shoes: r.pick([0xd0141c, 0x1d7fd8, 0xffb400]), accA: 0x2a2a30, vivo: r.pick([0xff2f8d, 0x00a6e8, 0xffb400]) }) },
 };
 const CHIOME = [0x2a1d16, 0x4a2f1f, 0x7a4b28, 0xa8671c, 0x1d1a1c, 0x9c3f1d];
 
@@ -102,6 +105,14 @@ export function dressOste(store: BoneStore, row: number): void {
   store.setColor(row, S.bottom, 0x3a4a63);
   store.setColor(row, S.accA, 0x8e1f1c);
   store.setColor(row, S.shoes, 0xf1efe8);
+}
+
+/** pietra dei massi e ghiaccio degli spuntoni */
+export function dressInferno(store: BoneStore, row: number): void {
+  base(store, row);
+  store.setColor(row, S.metal, 0x9fd4ee);
+  store.setColor(row, S.white, 0xe6f7ff);
+  store.setColor(row, S.accC, 0x6e5a4e);
 }
 
 export function dressFilo(store: BoneStore, row: number): void {

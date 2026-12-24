@@ -46,6 +46,15 @@ export const LISTE = {
     ['luce_f', ['.cache/uscita/ponte/luce_f.png', 'e', 215]],
     ['luce_s', ['.cache/uscita/ponte/luce_s.png', 'e', 230]],
   ]),
+  inferno: Object.fromEntries([
+    ['rocce', [`${T}inf_rocce.png`, 'e', 195]],
+    ['mura', [`${T}inf_mura.png`, 'e', 220]],
+    ['lastre', [`${T}inf_lastre.png`, 'e', 200, 0.5]],
+    ['ghiaccio', [`${T}inf_ghiaccio.png`, 'e', 200, 0.5]],
+    ['lava', [`${T}inf_lava.png`, 'e', 200, 0.5]],
+    ['luce_f', ['.cache/uscita/inferno/luce_f.png', 'e', 220]],
+    ['luce_s', ['.cache/uscita/inferno/luce_s.png', 'e', 235]],
+  ]),
 };
 
 async function texture(src, dst, modo, q, scala) {

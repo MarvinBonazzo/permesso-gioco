@@ -39,6 +39,11 @@ const ARRIVI: Record<PercorsoId, Arrivo> = {
     mondo: 'ponte', x: DESTRA, z: PONTE_Z0 - 500 - AVANTI, yaw: BASE.yaw + Math.PI / 2, giro: Math.PI / 2,
     camera: [Math.PI - 1.24 + Math.PI / 2, Math.PI - 1.13 + Math.PI / 2],
   },
+  // in fondo all'Inferno sta a sinistra: dietro al panino c'è Lucifero
+  inferno: {
+    mondo: 'inferno', x: -DESTRA, z: PONTE_Z0 - 600 - AVANTI, yaw: BASE.yaw - Math.PI / 2, giro: -Math.PI / 2,
+    camera: [0.12, 0.3],
+  },
 };
 export const arrivo = (): Arrivo => ARRIVI[PERCORSO.id];
 

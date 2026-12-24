@@ -60,7 +60,7 @@ export function credibile(v: Impresa, percorso: PercorsoId): boolean {
   const p = PERCORSI.find((q) => q.id === percorso)!, lungo = p.lungo;
   if (!intero(v.punti, 1e6) || !intero(v.metri, lungo) || !intero(v.vestiti, 6) || typeof v.tempo !== 'number') return false;
   const arrivato = v.vestiti > 0; // all'ultimo vestito si è perso: chi arriva ne ha sempre almeno uno
-  if (v.punti < 1 || (arrivato && v.metri !== lungo) || !(v.tempo >= v.metri / 11 && v.tempo < 600)) return false;
+  if (v.punti < 1 || (arrivato && v.metri !== lungo) || !(v.tempo >= v.metri / Math.max(11, ...p.livelli.map((l) => l.speedEnd)) && v.tempo < 600)) return false;
   // al massimo una sfiorata e un'infilata ogni quattro metri, un calciante ogni dodici, tre fiorini ogni venticinque
   const strada = Math.ceil(v.metri / 4) * (puntiPelo(PUNTI.serie) + PUNTI.infilata) + v.metri * PUNTI.metro + Math.ceil(v.metri / 12) * PUNTI.calciante + Math.ceil(v.metri / 25) * (3 * PUNTI.fiorino + PUNTI.tris);
   const livelli = p.livelli.filter((l) => l.from < v.metri).length * (PUNTI.pieno + PUNTI.pulito);

@@ -9,9 +9,9 @@
  */
 import { PERCORSO, type PlaceId } from '../game/levels';
 
-export type WorldId = 'servi' | 'lungarno' | 'uffizi' | 'ponte';
+export type WorldId = 'servi' | 'lungarno' | 'uffizi' | 'ponte' | 'inferno';
 /** la scena in cui sta un pezzo di percorso */
-export const mondoDi = (p: PlaceId): WorldId => (p === 'servi' || p === 'ponte' ? p : p === 'uffizi' || p === 'signoria' ? 'uffizi' : 'lungarno');
+export const mondoDi = (p: PlaceId): WorldId => (p === 'servi' || p === 'ponte' ? p : p === 'uffizi' || p === 'signoria' ? 'uffizi' : p === 'gola' || p === 'dite' || p === 'cocito' ? 'inferno' : 'lungarno');
 
 export interface Frame {
   world: WorldId;
@@ -51,13 +51,13 @@ function frameSignoria(s: number, out: Frame): Frame {
   return out;
 }
 
-/** Mondo "ponte": tutto diritto verso sud (-Z), dalle prime botteghe allo slargo in Oltrarno. */
+/** Mondi "ponte" e "inferno": tutto diritto verso -Z. */
 export const PONTE_Z0 = 100;
 
 export function frameAt(s: number, out: Frame = { world: 'servi', x: 0, z: 0, yaw: 0 }): Frame {
   if (PERCORSO.id === 'signoria') return frameSignoria(s, out);
-  if (PERCORSO.id === 'ponte') {
-    out.world = 'ponte'; out.x = 0; out.z = PONTE_Z0 - s; out.yaw = 0;
+  if (PERCORSO.id === 'ponte' || PERCORSO.id === 'inferno') {
+    out.world = PERCORSO.id; out.x = 0; out.z = PONTE_Z0 - s; out.yaw = 0;
     return out;
   }
   if (s < SWAP_S) {
@@ -110,7 +110,7 @@ export function cameraYaw(s: number): number {
     return k * k * k * (k * (k * 6 - 15) + 10);
   };
   if (PERCORSO.id === 'signoria') return SIGNORIA.ang * ease(SIGNORIA.curva - 6, SIGNORIA.curva + LEN_S + 6);
-  if (PERCORSO.id === 'ponte') return 0;
+  if (PERCORSO.id === 'ponte' || PERCORSO.id === 'inferno') return 0;
   if (s < SWAP_S) return HALF_PI * ease(TURN_A.at - 1.5, TURN_A.at + LEN_A + 2.5);
   if (s < 400) return Math.PI + HALF_PI * ease(TURN_B.at - 2.5, TURN_B.at + LEN_B + 3);
   return Math.PI * 1.5 - Math.PI * ease(UTURN.at - 1, UTURN.at + LEN_U + 5);

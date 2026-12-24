@@ -3,7 +3,7 @@
  * (perfetto) e regolare la difficoltà su persone vere (medio, bravo).
  * Girano sia nei test sia nel gioco vero, con ?bot=perfetto|medio|bravo.
  */
-import { NOMINAL_S, giroAmount, touristX, type Course } from './course';
+import { FUOCO_HD, MASSO_AVANTI, NOMINAL_S, giroAmount, touristX, type Course } from './course';
 import { LANE_HALF, LEVELS, PLAYER } from './levels';
 import { Rng, clamp, lerp } from './rng';
 import { emptyInput, type Input, type Sim } from './sim';
@@ -129,6 +129,12 @@ export class HumanBot implements Bot {
         if (m.warn === 0 && q.tau <= m.from + 0.5 && q.tau > m.to && this.canRead(q.def.id)) dest = m.x1;
       }
       const stopped = t.stop !== undefined && q.tau <= t.stop;
+      if (t.fuoco) {
+        // le crepe che si accendono si vedono bene: il tempo di accorgersene è quello di tutto il resto
+        if (q.tau < t.fuoco.from + t.fuoco.warn && q.tau > t.fuoco.to) list.push({ id: t.id, s: q.s, x: q.x, vx: 0, w: 0, hw: t.hw, hd: FUOCO_HD, dest: null });
+        continue;
+      }
+      if (t.masso) list.push({ id: t.id, s: q.s - MASSO_AVANTI, x: q.x, vx, w: t.w, hw: t.masso, hd: t.masso * 0.8, dest });
       if (t.onda) {
         // chi ondeggia si capisce dopo averlo guardato un po', o dal segno a terra
         vx = (touristX(t, q.tau - 0.05) - touristX(t, q.tau + 0.05)) / 0.1;

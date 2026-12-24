@@ -15,7 +15,10 @@ import { B } from './rig';
 export const ASPETTI = [
   'sposa', 'sposo', 'beatrice', 'dante', 'virgilio', 'laureato', 'vigile', 'cameriere',
   'tamburino', 'bagnante', 'corridore', 'monopattino', 'nonna', 'fisarmonica', 'statua',
+  'diavolo', 'caronte', 'fantasma',
 ] as const;
+/** Questi stanno solo all'Inferno: a Firenze non si devono vedere mai, se no il segreto è finito. */
+export const DANNATI: readonly string[] = ['diavolo', 'caronte', 'fantasma'];
 export type Aspetto = (typeof ASPETTI)[number];
 /** Tutto quello che si può disegnare: i tipi di turista e i personaggi speciali. */
 export type Figura = Kind | Aspetto;
@@ -31,17 +34,24 @@ const PARTI: Partial<Record<Kind, readonly Aspetto[]>> = {
   selfie: ['dante'], mappa: ['fisarmonica'], gelato: ['laureato'], trolley: ['nonna'], cappellone: ['vigile'], guida: ['virgilio'],
   fotografo: ['cameriere'], zaino: ['tamburino'], telefono: ['corridore', 'monopattino', 'beatrice'], calzini: ['bagnante'], buste: ['sposa'],
 };
+/** All'Inferno: chi guida è Caronte, il resto lo fanno diavoli in ferie e anime in gita. */
+const PARTI_INFERNO: typeof PARTI = {
+  selfie: ['diavolo', 'dante'], mappa: ['fantasma', 'diavolo'], gelato: ['fantasma', 'laureato'], trolley: ['nonna'], cappellone: ['diavolo'], guida: ['caronte', 'virgilio'],
+  fotografo: ['fantasma', 'diavolo'], zaino: ['diavolo'], telefono: ['fantasma', 'corridore', 'beatrice'], calzini: ['bagnante', 'diavolo'], buste: ['fantasma', 'sposa'], bastoncini: ['diavolo'],
+};
 const COPPIE: readonly (readonly [Aspetto, Aspetto])[] = [['sposa', 'sposo'], ['beatrice', 'dante']];
 /** metri fra due apparizioni dello stesso personaggio, e quanto spesso ne arriva uno */
-const RARI = 70, SPESSO = 0.45;
+const RARI = 70, SPESSO = 0.45, RARI_INFERNO = 7;
 
 /** Decide in anticipo chi è chi per tutta la partita: dallo stesso seme, sempre gli stessi, mai due uguali vicini. */
 export function assegna(corso: Course): Map<number, Aspetto> {
   const out = new Map<number, Aspetto>(), ultimo = new Map<Aspetto, number>();
-  const libero = (a: Aspetto, s: number): boolean => s - (ultimo.get(a) ?? -1e9) > RARI;
+  const giu = corso.percorso === 'inferno', parti = giu ? PARTI_INFERNO : PARTI;
+  const libero = (a: Aspetto, s: number): boolean => s - (ultimo.get(a) ?? -1e9) > (DANNATI.includes(a) ? RARI_INFERNO : RARI);
   const dai = (t: TouristDef, a: Aspetto): void => { ultimo.set(a, t.sc); out.set(t.id, a); };
   for (const w of corso.waves) {
     for (const t of w.tourists) {
+      if (t.fuoco) continue;
       const r = new Rng(t.seed ^ 0x1265);
       if (t.kind === 'innamorata') {
         const lui = w.tourists.find((q) => q.kind === 'innamorato');
@@ -53,9 +63,9 @@ export function assegna(corso: Course): Map<number, Aspetto> {
       if (t.vetrina) continue;
       // in posa per la foto c'è spesso una statua vivente
       if (t.posa) { if (libero('statua', t.sc) && r.chance(0.65)) dai(t, 'statua'); continue; }
-      if (t.giro || t.spalle || t.catena !== undefined) continue;
-      const l = (PARTI[t.kind] ?? []).filter((a) => libero(a, t.sc) && !(t.onda && a === 'corridore') && !(a === 'nonna' && !t.trolley));
-      if (l.length && r.chance(SPESSO)) dai(t, r.pick(l));
+      if (t.giro || t.spalle || t.masso || t.catena !== undefined) continue;
+      const l = (parti[t.kind] ?? []).filter((a) => libero(a, t.sc) && !(t.onda && a === 'corridore') && !(a === 'nonna' && !t.trolley));
+      if (l.length && r.chance(giu ? 0.72 : SPESSO)) dai(t, r.pick(l));
     }
   }
   return out;
@@ -480,6 +490,67 @@ const MODELLI: Record<Aspetto, (p: PrimBuilder, molla: Molla) => void> = {
       p.cyl(B.root, S.accA, [0.2, 0.012, 0.42], 0.13, 0.13, 0.012, 12).cyl(B.root, S.accA, [0.2, 0.06, 0.42], 0.075, 0.09, 0.1, 10);
     });
   },
+
+  /** In ferie da sé stesso: corna, coda, camicia a fiori, marsupio, e il forcone che un si sa mai. */
+  diavolo(p, molla) {
+    face(p, 0.06, p.k);
+    chioma(p);
+    p.tube(B.head, S.hair, [0, 1.3, 0.2], [0, 1.2, 0.235], 0.036, 0.006, 6);
+    for (const s of [1, -1]) {
+      p.serpe(B.hat, S.white, [[s * 0.12, 1.6, 0.06], [s * 0.21, 1.7, 0.08], [s * 0.225, 1.81, 0.06], [s * 0.17, 1.9, 0.05]], [0.05, 0.043, 0.028, 0.005], 7, 3, [0, 0, 1]);
+      p.tube(B.head, S.skin, [s * 0.205, 1.44, 0], [s * 0.31, 1.52, -0.02], 0.05, 0.006, 6);
+    }
+    braccia(p, S.top, S.skin, 1.05);
+    p.busto(S.top, [...GIACCA.slice(0, 7), [0.62, 0.226, 0.204, 0.012]], 22).ball(B.hips, S.bottom, [0, 0.63, 0], [0.195, 0.13, 0.168], 11);
+    pannello(p, S.skin, GIACCA, [[1.17, -0.075, 0.075], [1.06, -0.05, 0.05], [0.96, -0.002, 0.002]], 0.008);
+    for (const [s, , , , L, K, F] of LATI) p.tube(L, S.bottom, [s * 0.1, 0.57, 0], [s * 0.104, 0.36, 0], 0.104, 0.1, 9).tube(K, S.skin, [s * 0.105, 0.36, 0], [s * 0.11, 0.09, 0], 0.064, 0.05, 7).ball(F, S.black, [s * 0.115, 0.05, 0.03], [0.07, 0.056, 0.105], 8);
+    // marsupio e coda con la punta
+    p.ball(B.belly, S.fluo, [0, 0.76, 0.24], [0.13, 0.062, 0.06], 9).anello(B.belly, S.fluo, [0, 0.77, 0.024], 0.219, 0.014, [1.005, 1.2, 0.95], 16);
+    p.serpe(B.hips, S.skin, [[0, 0.64, -0.15], [0.05, 0.44, -0.34], [0.16, 0.5, -0.52], [0.22, 0.76, -0.56], [0.17, 0.95, -0.5]], [0.034, 0.03, 0.026, 0.022, 0.018], 6, 3, [1, 0, 0]);
+    p.add(new THREE.OctahedronGeometry(1, 0), new THREE.Matrix4().makeScale(0.075, 0.12, 0.02).setPosition(0.155, 1.05, -0.47), B.hips, S.skin);
+    molla(() => {
+      const x = -0.235, z = 0.03;
+      p.tube(B.prop, S.metal, [x, -0.02, z], [x, 1.25, z], 0.017, 0.017, 6).tube(B.prop, S.metal, [x - 0.13, 1.25, z], [x + 0.13, 1.25, z], 0.018, 0.018, 6);
+      for (const d of [-0.13, 0, 0.13]) p.tube(B.prop, S.metal, [x + d, 1.24, z], [x + d, 1.46, z], 0.018, 0.004, 6);
+    });
+  },
+
+  /** «Un vecchio, bianco per antico pelo.» Ora fa le gite in battello: un obolo, ridotto per le comitive. */
+  caronte(p, molla) {
+    face(p, 0.03, p.k);
+    // occhi di bragia, criniera e barba fino alla pancia
+    for (const s of [1, -1]) p.anello(B.head, S.vivo, [s * 0.082, 1.475, 0.214], 0.064, 0.014, [1, 1, 1], 14, [PI / 2, 0, 0]).tube(B.head, S.hair, [s * 0.03, 1.565, 0.215], [s * 0.17, 1.6, 0.17], 0.03, 0.014, 6);
+    lunghi(p, 1.3, 0.3);
+    barba(p);
+    p.serpe(B.head, S.hair, [[0, 1.26, 0.17], [0.01, 1.1, 0.24], [-0.01, 0.95, 0.27], [0, 0.8, 0.27]], [0.13, 0.115, 0.08, 0.012], 9, 3, [1, 0, 0]);
+    baffi(p, 0.03);
+    braccia(p, S.top, S.top, 1.12, 1.6);
+    p.busto(S.top, allarga(CORPETTO, 0.01), 22);
+    gonna(p, S.top, [[0.8, 0.222, 0.21, 0.03], [0.66, 0.23, 0.216, 0.018], [0.4, 0.262, 0.246, 0.004], [0.16, 0.286, 0.27, 0]], 0.03, 30, 9);
+    stinchi(p, S.skin, S.skin);
+    p.anello(B.hips, S.accB, [0, 0.75, 0.026], 0.222, 0.018, [1.01, 1.3, 0.96], 16);
+    // cappello da battelliere col nastro
+    p.cyl(B.hat, S.accB, [0, 1.625, 0], 0.31, 0.31, 0.022, 20).cyl(B.hat, S.accB, [0, 1.69, 0], 0.19, 0.2, 0.13, 16).cyl(B.hat, S.vivo, [0, 1.665, 0], 0.204, 0.206, 0.055, 16);
+    molla(() => {
+      const x = -0.235, z = 0.03;
+      p.tube(B.prop, S.accC, [x, -0.05, z], [x, 1.5, z], 0.021, 0.021, 6).box(B.prop, S.accC, [x, 1.66, z], [0.16, 0.42, 0.024]).box(B.prop, S.vivo, [x, 1.78, z], [0.164, 0.05, 0.028]);
+    });
+  },
+
+  /** Un'anima in gita: lenzuolo, occhiali da sole, macchina fotografica al collo e calzini bianchi. */
+  fantasma(p) {
+    const L: Sagoma = [[1.7, 0.03, 0.03, 0], [1.68, 0.12, 0.12, 0], [1.6, 0.205, 0.2, 0], [1.46, 0.245, 0.236, 0.004], [1.3, 0.236, 0.226, 0.006], [1.17, 0.24, 0.2, 0.004]];
+    p.tela(S.top, Math.max(10, Math.round(24 * p.k)), L.length - 1, (u, v) => { const t = u * 2 * PI, [y, rx, rz, zc] = fra(L, v); return [Math.sin(t) * rx, y, zc + Math.cos(t) * rz]; }, (_, v) => [B.head, B.chest, 1 - morbido(v * 3 - 2)], () => 1);
+    const M: Sagoma = [[1.2, 0.235, 0.198, 0.004], [1.0, 0.268, 0.226, 0.006], [0.76, 0.272, 0.25, 0.014], [0.46, 0.31, 0.286, 0.004], [0.2, 0.345, 0.32, 0]];
+    p.tela(S.top, Math.max(12, Math.round(34 * p.k)), M.length - 1, (u, v) => { const t = u * 2 * PI, [y, rx, rz, zc] = fra(M, v), o = Math.cos(8 * t) * 0.03 * v * v, giu = v > 0.98 ? 0.05 * Math.cos(5 * t) : 0; return [Math.sin(t) * (rx + o), y + giu, zc + Math.cos(t) * (rz + o)]; }, (_, v) => [B.chest, B.hips, 1 - morbido(v * 1.6 - 0.1)], (u, v) => 1 - 0.28 * v * (0.5 - 0.5 * Math.cos(8 * u * 2 * PI)));
+    for (const [s, U, E, H] of LATI) p.tube(U, S.top, [s * 0.18, 1.1, 0], [s * 0.225, 0.86, 0], 0.09, 0.085, 9).tube(E, S.top, [s * 0.225, 0.86, 0], [s * 0.2345, 0.66, 0.008], 0.084, 0.1, 9).ball(H, S.top, [s * 0.235, 0.63, 0.01], [0.075, 0.075, 0.07], 8);
+    for (const [s, , , , , K, F] of LATI) p.tube(K, S.white, [s * 0.105, 0.36, 0], [s * 0.11, 0.09, 0], 0.056, 0.05, 7).ball(F, S.shoes, [s * 0.115, 0.05, 0.045], [0.062, 0.05, 0.12], 9);
+    // occhiali da sole, bocca aperta, macchina fotografica
+    for (const s of [1, -1]) p.ball(B.head, S.black, [s * 0.09, 1.49, 0.222], [0.078, 0.062, 0.032], 10).tube(B.head, S.black, [s * 0.16, 1.5, 0.19], [s * 0.245, 1.5, 0.02], 0.014, 0.012, 4);
+    p.tube(B.head, S.black, [-0.03, 1.5, 0.244], [0.03, 1.5, 0.244], 0.014, 0.014, 4).ball(B.mouth, S.black, [0, 1.345, 0.226], [0.045, 0.05, 0.02], 8);
+    p.box(B.chest, S.accA, [0, 0.93, 0.285], [0.2, 0.13, 0.08]).cyl(B.chest, S.black, [0, 0.925, 0.345], 0.05, 0.05, 0.07, 12, [PI / 2, 0, 0]).cyl(B.chest, S.metal, [0, 0.925, 0.382], 0.036, 0.036, 0.008, 10, [PI / 2, 0, 0]);
+    for (const s of [1, -1]) p.tube(B.chest, S.vivo, [s * 0.09, 0.98, 0.27], [s * 0.15, 1.18, 0.13], 0.014, 0.014, 4);
+  },
 };
 
 /** Il modello di un personaggio, alla finezza `k`. */
@@ -498,6 +569,13 @@ export function sagomeSpeciali(p: PrimBuilder): void {
   cono('virgilio', S.top, 0.28);
   cono('statua', S.top, 0.27);
   cono('nonna', S.bottom, 0.28, 0.27);
+  cono('caronte', S.top, 0.28);
+  cono('fantasma', S.top, 0.33, 0.2);
+  p.solo(numero('fantasma')).ball(B.head, S.top, [0, 1.47, 0], [0.245, 0.24, 0.235], 8).box(B.head, S.black, [0, 1.49, 0.23], [0.32, 0.1, 0.05]);
+  p.solo(numero('caronte')).ball(B.head, S.hair, [0, 1.1, 0.2], [0.13, 0.24, 0.1], 7).cyl(B.hat, S.accB, [0, 1.66, 0], 0.25, 0.31, 0.1, 9);
+  for (const s of [1, -1]) p.solo(numero('diavolo')).tube(B.hat, S.white, [s * 0.15, 1.58, 0.06], [s * 0.2, 1.9, 0.05], 0.05, 0.01, 5);
+  p.solo(numero('diavolo'), true).tube(B.prop, S.metal, [-0.235, 0, 0.03], [-0.235, 1.25, 0.03], 0.02, 0.02, 4).box(B.prop, S.metal, [-0.235, 1.34, 0.03], [0.28, 0.2, 0.03]);
+  p.solo(numero('caronte'), true).box(B.prop, S.accC, [-0.235, 0.9, 0.03], [0.045, 1.9, 0.03]);
   p.solo(numero('statua'), true).box(B.root, S.accC, [0, 0.1, 0], [0.64, 0.2, 0.54]);
   p.solo(numero('bagnante')).tornito(B.belly, S.vivo, [[0.65, 0.3], [0.73, 0.345], [0.81, 0.3]], 10).box(B.belly, S.vivo, [0, 0.97, 0.38], [0.09, 0.4, 0.09]);
   p.solo(numero('sposo')).box(B.hat, S.accA, [0, 1.78, 0], [0.36, 0.36, 0.36]);

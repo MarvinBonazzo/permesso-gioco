@@ -29,3 +29,5 @@ export const RITRATTO = `<svg viewBox="0 0 64 64" aria-hidden="true">
 
 /** quanto è piccante un percorso */
 export const PEPERONE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 6.2c2.6.4 4.1 2.4 3.5 5.2-.9 4.6-5.9 9-14.6 9.4-.9 0-1-1.1-.2-1.4 4.6-1.9 6.4-4.4 7-8.1.5-3.3 2-5.4 4.300-5.100z" fill="#e0202b" stroke="#1c100b" stroke-width="1.500"/><path d="M15.300 6.400c0-2 .7-3.400 2.400-4.200" fill="none" stroke="#2f7d3a" stroke-width="2.400" stroke-linecap="round"/></svg>';
+/** quanto scotta il percorso segreto */
+export const FIAMMA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#e8320c" stroke="#1c1310" stroke-width="1.6" stroke-linejoin="round" d="M12.6 1.6c.5 3.8 5.900 6.300 5.900 12.200 0 4.700-2.900 8.200-6.600 8.200S5.400 18.700 5.400 14.600c0-2.600 1.300-4.300 2.500-5.800.3 1.700 1 2.700 2 3.200-.4-4.200.6-7.900 2.700-10.400z"/><path fill="#ffc23a" d="M12.300 12.100c.3 1.900 2.800 2.900 2.800 5.500 0 2-1.300 3.300-3 3.300s-3.100-1.300-3.100-3.200c0-1.300.7-2.100 1.200-2.800.3.8.7 1.200 1.200 1.400-.1-1.700.2-3 .9-4.200z"/></svg>';

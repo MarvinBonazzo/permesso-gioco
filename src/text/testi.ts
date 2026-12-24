@@ -23,11 +23,14 @@ export const TESTI = {
     duomo: { nome: 'Duomo e Lungarno', nota: 'Tosto' },
     signoria: { nome: 'Uffizi e Signoria', nota: 'Da pazzi' },
     ponte: { nome: 'Ponte Vecchio', nota: 'Senza pietà' },
+    inferno: { nome: 'L’Inferno', nota: 'Quasi impossibile' },
   } as Record<PercorsoId, { nome: string; nota: string }>,
   /** sul titolo, finché non si è finito il primo percorso */
   chiusi: 'Arriva in fondo e s’apron altri due percorsi',
   /** la prima volta che si arriva in fondo al primo percorso */
   apertura: { titolo: 'Livelli sbloccati!', sotto: 'Si son aperti altri due percorsi', continua: 'Continua', livelli: (da: number, a: number): string => `Livelli ${da}-${a}` },
+  /** la prima volta che si batte Ponte Vecchio: prima, di questo percorso non si parla da nessuna parte */
+  botola: { titolo: 'S’è aperta una botola!', sotto: 'Sotto Firenze c’è un percorso segreto', continua: 'Continua' },
   nuovo: 'Nuovo!',
   classifica: {
     titolo: 'Classifica',
@@ -77,6 +80,9 @@ export const TESTI = {
     { luogo: 'Ponte Vecchio', titolo: 'Si passa i’ ponte!' },
     { luogo: 'Ponte Vecchio', titolo: 'Occhio alle statue!' },
     { luogo: 'Di là d’Arno', titolo: 'O tu passi, o tu ti spogli!' },
+    { luogo: 'Porta dell’Inferno', titolo: 'Lasciate ogne speranza!' },
+    { luogo: 'Città di Dite', titolo: 'Qui si brucia!' },
+    { luogo: 'Lago di Cocito', titolo: 'Che ghiaccio!' },
   ],
 
   /** il nome accanto alle battute */
@@ -89,6 +95,9 @@ export const TESTI = {
     ['Le scarpe no! Le pietre scottano!', 'Ahi! Ahi! Ahi!', 'Chi mi pesta lo mangio!', 'Scalzo come i’ Davide!', 'Bollono, ’ste pietre!'],
     ['I pantaloni! Icché vu guardate?', 'Le mutande l’ha comprate la mi’ mamma!', 'Un ridete, son pulite!', 'Fate conto d’essere a i’ mare!', 'Nonna, chiudi gli occhi!'],
   ],
+  /** l'ha preso una fiammata, o uno spuntone di ghiaccio */
+  bruciato: ['Brucia! Brucia!', 'O che m’arrostite?!', 'Ora son cotto a i’ sangue!', 'Fòco! Fòco! Permesso!', 'Un son mica una bistecca!'],
+  gelato: ['Ahia! Diaccio marmato!', 'E mica gl’è gelato bono!', 'M’ha punto un ghiacciolo!', 'Brrr! Ridammelo!'],
   /** quando recupera un vestito dal filo dei panni */
   panni: ['Questa l’è mia! …Più o meno.', 'Sa di bucato!', 'Poi la riporto, eh!', 'Signora, grazie!', 'La mi sta anche bene!'],
   panniPieni: ['Son già vestito, grazie!', 'Un mi serve nulla!'],
@@ -99,6 +108,13 @@ export const TESTI = {
     'Un sono un monumento!', 'La foto dopo!', 'La mappa l’è a rovescio!', 'Icché gli guardano?', 'Dianzi ’un c’era nessuno!',
     'Fate largo, su!', 'Gambe, aiutatemi!', 'Ho fame, levatevi!', 'Lasciate ogni selfie, voi ch’entrate!', 'Per me si va a i’ lampredotto!', 'Son di Firenze, io: ci abito!', 'Un ho mica tempo da perdere!',
   ],
+  /** laggiù, fra le fiamme */
+  corsaInferno: [
+    'Turisti anche all’Inferno!', 'Per me si va a i’ lampredotto!', 'Dante ci mise tre giorni, io ho fame!', 'Virgilio, indò tu sei?', 'Permesso, anime!',
+    'Che caldo! E son con la sciarpa!', 'La diritta via l’era smarrita, eh!', 'Un selfie con la lava? Oh grulli!', 'Vuolsi così: levatevi!', 'Qui si cuoce anche la trippa!',
+  ],
+  /** e sul ghiaccio */
+  corsaGhiaccio: ['Oh, che freddo!', 'Attenti alle teste!', 'Si sdrucciola!', 'Laggiù un mastica… oh, i’ mi’ panino!', 'E la sciarpa la mi serviva ora!', 'Scusino, un pesto nessuno!'],
   dietrofront: ['Gl’è di là! Oh che grullo!'],
   /** passa davanti al banchino correndo dalla parte sbagliata */
   odorino: ['Che odorino… mah, tiriam via!'],
@@ -114,6 +130,7 @@ export const TESTI = {
   sconfittaSotto: (m: number): string => `Mancavano ${m} metri a i’ lampredotto`,
   sconfittaBattute: ['E fa anche fresco…', 'Un lo dite alla mi’ mamma.', 'Ovvia, un’artra vorta!', 'Meno male un c’è la mi’ socera.', 'E dianzi avevo pure la sciarpa…', 'L’è i’ freddo, eh!', 'Domani son su tutti i telefoni.', 'E ora chi ci torna a casa?'],
 
+  sconfittaInferno: ['M’ha visto anche Lucifero.', 'Nudo all’Inferno: Dante un l’aveva mica scritto.', 'Almeno qui fa caldo.', 'Di tutti i gironi, proprio quello de’ nudi.', 'Ovvia, un’artra vorta!'],
   /** al primo morso */
   vittoria: ['Bono! E l’è ancora caldo!', 'Dammene un artro!', 'Altro che Paradiso!'],
   /** la festa appena arrivato, secondo i vestiti rimasti: indice = vestiti addosso, 1..6 */
@@ -126,6 +143,9 @@ export const TESTI = {
     ['Bravissimo!', 'Ti manca solo la sciarpa'],
     ['Perfetto!', 'Tutto addosso: un signore'],
   ],
+  vittoriaInferno: ['Bono! Un sapore dell’altro mondo!', 'Cotto a puntino, quaggiù!', 'Lucifero, dammene un morso!'],
+  /** uscito vivo dal percorso segreto: la riga sotto alla scritta della festa */
+  festaInferno: 'E quindi uscimmo a riveder le stelle',
   festaIntatto: ['Imprendibile!', 'Un t’ha toccato nessuno!'],
   /** titolo finale secondo i vestiti rimasti: indice = vestiti addosso, 1..6 */
   titoli: [

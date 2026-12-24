@@ -16,6 +16,8 @@ export interface Save extends Primato {
   muted: boolean;
   percorso: PercorsoId;
   altri: Partial<Record<PercorsoId, Primato>>;
+  /** la botola del percorso segreto si è già fatta vedere */
+  botola?: boolean;
   /** con quali regole sono contati i punti */
   regole: number;
 }
@@ -53,6 +55,11 @@ export function store(s: Save): void {
 /** Chi non è mai arrivato in fondo ha davanti solo il primo percorso; arrivando si aprono anche gli altri. */
 export function sbloccati(s: Save): boolean {
   return PERCORSI.some((p) => (p.id === 'duomo' ? s.wins : s.altri[p.id]?.wins ?? 0) > 0);
+}
+/** Il percorso segreto c'è solo per chi ha battuto quello prima; fino ad allora non se ne parla. */
+export function apertoSegreto(s: Save, id: PercorsoId): boolean {
+  const prima = PERCORSI[PERCORSI.findIndex((p) => p.id === id) - 1];
+  return !!prima && (s.altri[prima.id]?.wins ?? 0) > 0;
 }
 export function primato(s: Save, id: PercorsoId): Primato {
   if (id === 'duomo') return s;

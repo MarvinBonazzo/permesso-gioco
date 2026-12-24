@@ -86,12 +86,14 @@ export function gait(p: Pose, ph: number, g: Gait): void {
 const PASSETTI: Gait = { ...WALK, amp: 0.38, knee: 0.55, sway: 0.11 };
 const CORSETTA: Gait = { ...RUN, amp: 0.72, knee: 1.25, hop: 0.07, lean: 0.1, squash: 0.05 };
 const ANDATURA: Partial<Record<Aspetto, Gait>> = {
-  sposa: { ...PASSETTI, amp: 0.5, hop: 0.03 }, beatrice: PASSETTI, dante: PASSETTI, virgilio: PASSETTI, nonna: PASSETTI, corridore: CORSETTA,
+  sposa: { ...PASSETTI, amp: 0.5, hop: 0.03 }, beatrice: PASSETTI, dante: PASSETTI, virgilio: PASSETTI, nonna: PASSETTI, caronte: PASSETTI, fantasma: PASSETTI, corridore: CORSETTA,
 };
 /** quanto stanno più in alto di terra: sul monopattino e sul piedistallo */
-const RIALZO: Partial<Record<Aspetto, number>> = { monopattino: 0.12, statua: 0.2 };
+const RIALZO: Partial<Record<Aspetto, number>> = { monopattino: 0.12, statua: 0.2, fantasma: 0.1 };
 
 export interface TouristPoseInput {
+  /** spinge un masso */
+  spinge?: boolean;
   kind: Kind;
   /** personaggio speciale: stessi movimenti, altre braccia */
   chi?: Aspetto;
@@ -141,6 +143,12 @@ export function touristPose(p: Pose, rest: Rest, i: TouristPoseInput): void {
     if (i.catena <= 0) p.rot(B.armR, -0.3, 0, -0.72).rot(B.foreR, -1.2, 0.55, 0);
     p.rot(B.head, -0.12, 0, sin(i.t * 4.2 + i.catena) * 0.2);
     p.scale(B.mouth, 1.15, 1.6 + max(0, sin(i.t * 8.4)) * 2.6, 1);
+  }
+  if (i.spinge) {
+    // mani sul masso, testa bassa e gambe che spingono
+    p.rot(B.armL, -1.5, -0.12, 0.12).rot(B.foreL, -0.35).rot(B.armR, -1.5, 0.12, -0.12).rot(B.foreR, -0.35);
+    p.add(B.spine, 0.3, 0, 0).add(B.chest, 0.18, sin(i.ph) * 0.14, 0).add(B.head, -0.34, 0, sin(i.ph) * 0.08);
+    p.scale(B.mouth, 1.5, 1.7 + max(0, sin(i.t * 6)) * 1.4, 1);
   }
   if (i.posa && i.chi !== 'statua') {
     // sorriso tirato e braccia al cielo, o mano sul fianco e ditino
@@ -229,6 +237,29 @@ export function idle(p: Pose, t: number): void {
 function mestiere(p: Pose, i: TouristPoseInput, chi: Aspetto): boolean {
   const { ph, t } = i, s = sin(ph);
   switch (chi) {
+    case 'diavolo': {
+      // il forcone nella destra, e con la sinistra fa largo
+      const q = sin(t * 3.3);
+      p.rot(B.armR, -0.95 + q * 0.06, 0.1, -0.42).rot(B.foreR, -1.1, 0, 0).rot(B.prop, 2.05 - q * 0.06, 0, 0.4);
+      if (i.kind !== 'selfie') p.rot(B.armL, -1.9, 0, 0.7).rot(B.foreL, -0.5 + q * 0.35, 0, 0);
+      p.add(B.head, -0.06, sin(t * 1.1) * 0.3, 0);
+      p.scale(B.mouth, 1.7, 1.3 + max(0, q) * 1.8, 1);
+      return true;
+    }
+    case 'caronte': {
+      // rema anche a terra: una mano in alto e una in basso
+      p.rot(B.armR, -1.35 + s * 0.3, 0.1, -0.25).rot(B.foreR, -0.75, 0, 0).rot(B.prop, 2.1 - s * 0.3, 0, 0.12);
+      p.rot(B.armL, -0.8 + s * 0.3, -0.5, 0.1).rot(B.foreL, -0.9, -0.3, 0);
+      p.add(B.spine, 0.08, s * 0.12, 0).add(B.head, 0.02, sin(t * 0.8) * 0.3, 0);
+      p.scale(B.mouth, 1.2, 1.4 + max(0, sin(t * 7)) * 2, 1);
+      return true;
+    }
+    case 'fantasma': {
+      const q = sin(t * 2.6) * 0.14;
+      p.rot(B.armL, -1.5 + q, 0, 0.3).rot(B.foreL, -0.25, 0, 0).rot(B.armR, -1.5 - q, 0, -0.3).rot(B.foreR, -0.25, 0, 0);
+      p.add(B.head, 0, sin(t * 0.9) * 0.4, sin(t * 1.7) * 0.12);
+      return true;
+    }
     case 'laureato': {
       // brinda a sé stesso: la bottiglia resta dritta qualunque cosa faccia il braccio
       const su = sin(t * 3.1) * 0.12;

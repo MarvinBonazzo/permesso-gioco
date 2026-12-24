@@ -29,7 +29,7 @@ const jobs = views.split(',').map(async (vn) => {
   page.on('pageerror', (e) => logs.push(`[pageerror] ${e.message}`));
   await page.goto(`${url}?mute=1&q=alta&${query}`, { timeout: 20000 });
   await page.waitForFunction(() => window.permesso?.state === 'title' || window.permesso?.state === 'run', null, { timeout: 40000 });
-  await page.waitForFunction(() => ({ duomo: ['servi', 'lungarno'], signoria: ['uffizi'], ponte: ['ponte'] })[window.permesso.percorso].every((w) => window.permesso.city.ready(w)), null, { timeout: 40000 }).catch(() => logs.push('città non pronta'));
+  await page.waitForFunction(() => ({ duomo: ['servi', 'lungarno'], signoria: ['uffizi'], ponte: ['ponte'], inferno: ['inferno'] })[window.permesso.percorso].every((w) => window.permesso.city.ready(w)), null, { timeout: 40000 }).catch(() => logs.push('città non pronta'));
   const conti = [];
   for (const sc of scenes.split(',')) {
     await page.evaluate(async (sc) => {
@@ -42,7 +42,7 @@ const jobs = views.split(',').map(async (vn) => {
       if (sc === 'titolo') { g.home(); for (let i = 0; i < 150; i++) g.tick(1 / 60, false); }
       else if (/^[cv]-?\d/.test(sc)) {
         const [x, y, z, a, b, c, f] = sc.slice(1).split('_').map(Number);
-        const s0 = g.percorso === 'ponte' ? Math.max(5, Math.min(495, 100 - z)) : g.percorso !== 'duomo' ? (z > -290 ? 200 : 440) : sc[0] === 'c' ? 400 : 60;
+        const s0 = g.percorso === 'ponte' || g.percorso === 'inferno' ? Math.max(5, Math.min(g.percorso === 'ponte' ? 495 : 595, 100 - z)) : g.percorso !== 'duomo' ? (z > -290 ? 200 : 440) : sc[0] === 'c' ? 400 : 60;
         g.home(); g.start(undefined, seed); g.sim.tourists.length = 0; g.sim.s = s0; g.tick(1 / 60, false);
         g.libera = { x, y, z, a, b, c, f };
         document.getElementById('ui').style.display = 'none';

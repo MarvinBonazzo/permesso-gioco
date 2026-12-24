@@ -54,6 +54,11 @@ export interface Onda { amp: number; per: number; fase: number; warn: number }
 /** Giravolta con lo zaino: fra `from` e `to` occupa `largo` metri in più tutt'intorno. */
 export interface Giro { from: number; to: number; largo: number; warn: number }
 
+/** Una fiammata (o uno spuntone di ghiaccio) esce da terra: prima si accendono le crepe, poi fra `from` e `to` non si passa. */
+export interface Fuoco { from: number; to: number; warn: number }
+/** mezza profondità di una fiammata, e quanto davanti a chi lo spinge sta il centro del masso (m) */
+export const FUOCO_HD = 0.26, MASSO_AVANTI = 0.7;
+
 export interface TouristDef {
   id: number;
   wave: number;
@@ -86,6 +91,10 @@ export interface TouristDef {
   vetrina?: -1 | 1;
   /** statua vivente: sembra un monumento, poi salta di lato */
   statua?: boolean;
+  /** non è una persona: è l'Inferno che si apre */
+  fuoco?: Fuoco;
+  /** spinge un masso di questo raggio (m) */
+  masso?: number;
   /** a braccetto: 1 con chi ha a destra, -1 a sinistra, 0 da tutt'e due le parti (visto da chi corre) */
   catena?: -1 | 0 | 1;
   group?: number;
@@ -191,6 +200,11 @@ export function touristBoxes(t: TouristDef, tau: number, out: Box[]): number {
     b.s = bs; b.x = bx; b.hw = hw; b.hd = hd;
     n++;
   };
+  if (t.fuoco) {
+    if (tau < t.fuoco.from && tau > t.fuoco.to) put(s, x, t.hw, FUOCO_HD);
+    return n;
+  }
+  if (t.masso) put(s - MASSO_AVANTI, x, t.masso, t.masso * 0.8);
   const g = t.giro ? giroAmount(t.giro, tau) * t.giro.largo : 0;
   put(s, x, t.hw + g, BODY_HALF_DEPTH + g);
   if (t.trolley) {
@@ -302,8 +316,9 @@ export function passaggio(ts: readonly TouristDef[], sc: number, tau: number): n
   const pieni: [number, number][] = [];
   for (const t of ts) {
     if (Math.abs(t.sc - sc) > 0.45) continue;
+    if (t.fuoco && tau >= t.fuoco.from) continue;
     const x = touristX(t, tau);
-    const r = t.hw + (t.giro ? giroAmount(t.giro, tau) * t.giro.largo : 0);
+    const r = Math.max(t.hw, t.masso ?? 0) + (t.giro ? giroAmount(t.giro, tau) * t.giro.largo : 0);
     pieni.push([x - r, x + r]);
     if (t.sweep) {
       const l = Math.sin((sweepAmount(t.sweep, tau) * Math.PI) / 2) * (t.sweep.len + STICK_HALF) * t.sweep.side;
@@ -770,6 +785,38 @@ function buildWave(c: Ctx, pattern: Pattern, gap: number, xg: number): TouristDe
       t.moves.push({ from: to + rng.range(0.3, 0.4), to, x0: from, x1, warn: Math.max(0.42, warnFor(c)) });
       add(t);
       for (const x of fillSides(c, xg, gap, lv.fill * 0.8)) add(mk(c, walker(), x, { w, sc: c.sc + rng.range(-0.25, 0.45) }));
+      break;
+    }
+    case 'fiammata': {
+      const fuoco = (x: number, sc: number, hw = 0.4): void => {
+        const from = rng.range(0.3, 0.44);
+        ts.push(mk(c, 'zaino', x, { x, hw, w: 0, stop: 60, sc, fuoco: { from, to: -0.4, warn: rng.range(0.62, 0.8) } }));
+      };
+      const altre = CORSIE.map((x) => inCorsia(x, gap)).filter((x) => Math.abs(x - xg) > gap + 0.05);
+      if (altre.length && rng.chance(0.62)) {
+        // due porte, e in una si apre la terra: di solito quella più comoda
+        const falsa = altre.reduce((a, b) => (Math.abs(b - c.prev) < Math.abs(a - c.prev) ? b : a));
+        for (const x of fillSides(c, xg, gap, 1, 0.31, 0.1)) if (Math.abs(x - falsa) > gap / 2 + 0.27) ts.push(mk(c, walker(), x, { w: 1.0 }));
+        fuoco(falsa, c.sc, 0.44);
+      } else {
+        // brucia tutta la strada, meno una corsia
+        for (const x of fillSides(c, xg, gap, 1, 0.42, 0.06)) fuoco(clamp(x, -LANE_HALF + 0.3, LANE_HALF - 0.3), c.sc, 0.42);
+      }
+      break;
+    }
+    case 'masso': {
+      // avari e prodighi: chi spinge il masso taglia la strada senza guardare
+      const R = 0.46, need = gap / 2 + R + 0.03;
+      let side = c.prev >= xg ? 1 : -1;
+      if (Math.abs(xg + side * need) > LANE_HALF - 0.3) side = -side;
+      const x1 = xg + side * need, dir = -side;
+      if (Math.abs(x1) > LANE_HALF - 0.3) return [];
+      const from = clamp(x1 + dir * rng.range(1.5, 2.4), -2.05, 2.05), to = rng.range(0.26, 0.36);
+      if (Math.abs(from - x1) < 0.9) return [];
+      const t = mk(c, walker(), x1, { x: x1, w: 1.3, sc: c.sc + MASSO_AVANTI, masso: R });
+      t.moves.push({ from: to + clamp(Math.abs(from - x1) / 2.6, 0.45, 0.95), to, x0: from, x1, warn: Math.max(0.4, warnFor(c)) });
+      ts.push(t);
+      for (const x of fillSides(c, xg, gap, lv.fill)) if (Math.abs(x - x1) > R + 0.42) add(mk(c, walker(), x, { w, sc: c.sc + rng.range(0, 0.4) }));
       break;
     }
     case 'trappola': {
