@@ -152,11 +152,16 @@ export class GameCamera {
       const a = arrivo().camera[portrait ? 0 : 1] - this.festaSpin;
       const D = portrait ? 5.9 : 5.3;
       const mira = new THREE.Vector3(px, portrait ? 1.12 : 1.05, pz);
-      const dove = new THREE.Vector3(px + Math.sin(a) * D, 1.55, pz + Math.cos(a) * D);
-      c.position.lerp(dove, k);
+      // gli gira attorno dalla parte libera, mai sopra al banchino o alla sua testa; e scende per ultima, sopra a chi corre a prendere posto
+      const dx = c.position.x - px, dz = c.position.z - pz, a0 = Math.atan2(dx, dz), r0 = Math.hypot(dx, dz);
+      let da = a - a0;
+      while (da > 2.2) da -= Math.PI * 2;
+      while (da < 2.2 - Math.PI * 2) da += Math.PI * 2;
+      const largo = Math.abs(da) > 1.5, an = a0 + da * k, r = (r0 + (D - r0) * k) * (1 - (largo ? 0.3 : 0) * Math.sin(Math.PI * k));
+      c.position.set(px + Math.sin(an) * r, c.position.y + (1.55 - c.position.y) * k ** 1.7, pz + Math.cos(an) * r);
       c.fov = THREE.MathUtils.lerp(c.fov, portrait ? 56 : 44, k);
       const q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(c.position, mira, new THREE.Vector3(0, 1, 0)));
-      c.quaternion.slerp(q, Math.min(1, k * 1.5));
+      c.quaternion.slerp(q, Math.min(1, k * (largo ? 4 : 1.5)));
     }
     if (this.spostaX || this.spostaY) c.setViewOffset(1000 * this.aspect, 1000, -this.spostaX * 1000 * this.aspect, this.spostaY * 1000, 1000 * this.aspect, 1000);
     else if (c.view) c.clearViewOffset();

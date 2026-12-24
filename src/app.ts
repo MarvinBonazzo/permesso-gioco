@@ -745,7 +745,7 @@ export class App {
 
   private wonScene(real: number): void {
     const t = (this.endT += real);
-    this.cam.festa = ease((t - 0.1) / 1.15);
+    this.cam.festa = ease((t - 0.2) / (PERCORSO.id === 'duomo' ? 1.2 : 1.6)); // dove c'è da girargli intorno ci mette un po' di più
     this.cam.festaSpin = Math.sin(t * 0.4) * 0.09;
     if (t > 0.6 && t < 4 && Math.random() < real * 26) this.view.confetti();
     if (!this.brindato && t > 0.75) {

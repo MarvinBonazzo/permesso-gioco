@@ -178,6 +178,15 @@ export function creaComparse(): Comparsa[] {
   return [...speciali, ...out.filter((c) => !speciali.some((s) => s.luogo === c.luogo && Math.hypot(s.x - c.x, s.z - c.z) < 0.95))];
 }
 
+/** Quant'è alto il terreno in quel punto: sul marciapiede si sta uno scalino più su, se no le scarpe ci affondano dentro. */
+export function scalino(luogo: WorldId, x: number, z: number): number {
+  let d = -1; // quanto si è dentro al marciapiede
+  if (luogo === 'servi') { if (z > -258 && !(z < -82 && z > -93) && !(z < -174 && z > -185)) d = Math.abs(x) - 2.95; }
+  else if (luogo === 'ponte') { if (!(z < -391 && x > 0)) d = Math.abs(x) - 2.95; }
+  else if (luogo === 'lungarno') { if ((x > 16.4 && x < 60.8) || (x > 76 && x < 130) || x > 136) d = 3.2 - z; }
+  return ALT * Math.max(0, Math.min(1, (d + 0.12) / 0.2));
+}
+
 /** Punto calpestabile per chi fa cerchio attorno al protagonista: né dentro ai muri né in mezzo all'Arno. */
 export function calpestabile(luogo: WorldId, s: number, x: number, z: number): boolean {
   if (luogo === 'servi') return s < 262 ? Math.abs(x) < 4.25 : true;

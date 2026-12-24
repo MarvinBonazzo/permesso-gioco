@@ -875,11 +875,12 @@ export function generateCourse(seed: number): Course {
         const wave: WaveDef = {
           id: waveId, level: lv.id, pattern, sc, sAct: sAtNominalTime(t - HORIZON), T: HORIZON, v, golden: xg, gap, tourists,
         };
+        if (lv.chiuso && waveEnd(wave) > lv.chiuso) continue;
         const nuovi = strettoie(wave), prima = waves.slice(-2);
         if (varchi.some((q) => liberoDietro(q, [wave]) < STRETTOIA.dietro) || nuovi.some((q) => liberoDietro(q, [...prima, wave]) < STRETTOIA.dietro)) continue;
         const d = nuovi[nuovi.length - 1];
         // solo dietro all'ultima fila dell'ondata: in mezzo a due file sarebbe un tappo, non un difensore
-        if (lv.difesa && d && attempt < 24 && d.t > nominalTimeAt(waveEnd(wave)) - 0.14 && sAtNominalTime(d.t + DIFESA[1]) < COURSE_LEN - 2 && sub.chance(lv.difesa)) {
+        if (lv.difesa && d && attempt < 24 && d.t > nominalTimeAt(waveEnd(wave)) - 0.14 && sAtNominalTime(d.t + DIFESA[1]) < (lv.chiuso ?? COURSE_LEN - 2) && sub.chance(lv.difesa)) {
           tourists.push(mk(c, 'calciante', d.x + sub.range(-0.1, 0.1), { sc: sAtNominalTime(d.t + sub.range(...DIFESA)), w: 0.4, difensore: true }));
         }
         waves.push(wave);

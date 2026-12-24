@@ -71,6 +71,14 @@ describe.each(PERCORSI.map((p) => [p.id, p] as const))('percorso %s', (id, def) 
     expect(varchi).toBeGreaterThan(300);
   }, 30000);
 
+  it('dove la strada torna indietro non aspetta nessuno: spunterebbe da dietro la svolta mezzo secondo prima', () => {
+    const chiusi = LEVELS.filter((l) => l.chiuso);
+    expect(chiusi.length).toBe(id === 'duomo' ? 1 : 0);
+    for (const l of chiusi) for (let seed = 1; seed < 70; seed++) {
+      for (const w of generateCourse(seed).waves) for (const t of w.tourists) expect(t.sc > l.chiuso! && t.sc < l.to + 17, `seme ${seed}: ${t.sc.toFixed(1)} m`).toBe(false);
+    }
+  }, 20_000);
+
   it('i calcianti stanno sempre dietro a un varco e lasciano da che parte girare', () => {
     let quanti = 0;
     for (let seed = 1; seed <= 60; seed++) {

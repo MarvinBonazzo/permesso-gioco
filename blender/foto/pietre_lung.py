@@ -45,12 +45,12 @@ def pietre():
     scrivi('.cache/tex/pietre.png', A); json.dump(Z, open('.cache/tex/pietre.json', 'w')); scrivi('shots/pietre.jpg', A)
 
 def strada():
-    P = 131; S = (-.54, .71, .45); H0 = 15.5                      # texture: x = verso le case, y in giù = verso est
+    P = 264; S = (-.54, .71, .45); H0 = 15.5                      # texture: x = verso le case, y in giù = verso est
     a, z, _ = lastre(4.38, H0, P, .5, (.75, 1.35), 0, 21, 31, giunto=.014, tono=(.235, .220, .192), righe=.35, ciclo=True); a = a * ombra(z, P, S, .85)[..., None]
     g, zg, _ = lastre(.22, H0, P, 1.24, (3, 4), 0, 5, 13, tono=(.34, .325, .29), righe=.3); g = g * ombra(zg, P, S, .6)[..., None]
     m, zm, _ = lastre(3.2, H0, P, 1.19, (.62, 1.05), 0, 9, 13, tono=(.36, .345, .31), righe=.3); m = m * ombra(zm, P, S, .7)[..., None]
-    t = np.concatenate([a, g, m], 1); print('strada', t.shape, 'larghezze', a.shape[1], g.shape[1], m.shape[1]); t = cv2.resize(t.astype(np.float32), (1024, 2048), interpolation=cv2.INTER_AREA)
-    scrivi('.cache/tex/strada_lung.png', srgb(t)[..., ::-1].astype(np.uint8)); q = srgb(t)[:900, :574, ::-1].astype(np.uint8); scrivi('shots/strada_l.jpg', np.concatenate([q, q[:, :340]], 1))
+    t = np.concatenate([a, g, m], 1); print('strada', t.shape, 'larghezze', a.shape[1], g.shape[1], m.shape[1]); t = cv2.resize(t.astype(np.float32), (2048, 4096), interpolation=cv2.INTER_AREA)
+    scrivi('.cache/tex/strada_lung.png', srgb(t)[..., ::-1].astype(np.uint8)); q = srgb(t)[:1800:2, :1148:2, ::-1].astype(np.uint8); scrivi('shots/strada_l.jpg', np.concatenate([q, q[:, :340]], 1))
 
 if __name__ == '__main__':
     k = sys.argv[1] if len(sys.argv) > 1 else ''

@@ -30,8 +30,35 @@ const DIETRO_PORTICO = 12.75;
 /** base della torre: da lontano si ingrandisce, così domina il piazzale come dal vero */
 const TORRE = new THREE.Vector3(5.18, 41.9, -327.5), TORRE_LONTANA = 1.55;
 
+/** Il lastricato della piazza finiva prima delle case in fondo: qui continua per altri `m` metri, con lo stesso disegno e la luce del suo bordo. */
+function lembo(terra: THREE.BufferGeometry, lato: 1 | -1, m: number): THREE.BufferGeometry {
+  const [P, T, L] = ['position', 'uv', 'uv1'].map((n) => terra.getAttribute(n));
+  const spigolo = (sx: number, sz: number): number => {
+    let i = 0;
+    for (let j = 1; j < P.count; j++) if (sx * (P.getX(j) - P.getX(i)) + sz * (P.getZ(j) - P.getZ(i)) > 0 && P.getZ(j) < -290) i = j;
+    return i;
+  };
+  // i due spigoli su quel lato e quello di fronte, per sapere quanto corre il disegno in un metro
+  const a = spigolo(lato, 0.5), b = spigolo(lato, -0.5), c = spigolo(-lato, 0.5), k = (m * lato) / (P.getX(a) - P.getX(c));
+  const p: number[] = [], t: number[] = [], l: number[] = [];
+  for (const [i, fuori] of [[a, 0], [a, 1], [b, 0], [b, 1]]) {
+    p.push(P.getX(i) + fuori * m * lato, 0, P.getZ(i));
+    t.push(T.getX(i) + fuori * k * (T.getX(a) - T.getX(c)), T.getY(i));
+    l.push(L.getX(i), L.getY(i));
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(t, 2));
+  g.setAttribute('uv1', new THREE.Float32BufferAttribute(l, 2));
+  g.setIndex(lato > 0 ? [0, 1, 2, 1, 3, 2] : [0, 2, 1, 1, 2, 3]);
+  return g;
+}
+
 export async function creaUffizi(m: Magazzino, luce: LightRig): Promise<Luogo> {
   const [d, geo] = await Promise.all([m.json<Dati>('uffizi/dati.json'), m.modelli('uffizi/modelli.glb')]);
+  // la strada che sbuca in piazza fra due palazzi: di sbieco si vedevano solo cielo e terreno nudo, e invece ha i suoi muri (in ombra)
+  const ombra = d.facciate.find((f) => f.k === 'case_s' && f.N[0] > 0.7 && f.N[2] > 0.6)!;
+  for (const [x, z, a, b] of [[-36.1, -434.9, 0.324, 0.946], [-29.8, -396.6, -0.324, -0.946]]) d.facciate.push({ ...ombra, O: [x, 0, z], U: [a, 0, b], N: [-b, 0, a] });
   const tipi = Object.keys(d.tipi);
   const [luceF, luceS, strada, pezzi, banchino, ...foto] = await Promise.all([
     m.tex('uffizi/luce_f'), m.tex('uffizi/luce_s'), m.tex('uffizi/strada', true), m.tex('uffizi/pezzi'), m.tex('uffizi/banchino'),
@@ -90,7 +117,9 @@ export async function creaUffizi(m: Magazzino, luce: LightRig): Promise<Luogo> {
     }
   };
   campate(108);
-  fisso(g, new THREE.Mesh(geo.strada, matTerra(strada, luceS, d.scala, S, d.terra)));
+  const mt = matTerra(strada, luceS, d.scala, S, d.terra);
+  fisso(g, new THREE.Mesh(geo.strada, mt));
+  fisso(g, new THREE.Mesh(mergeGeometries([lembo(geo.strada, -1, 55), lembo(geo.strada, 1, 8)]), mt));
   fisso(g, new THREE.Mesh(geo.kit, mk));
   const mb = matKit(banchino, d.scala);
   fisso(g, new THREE.Mesh(geo.banco, mb));

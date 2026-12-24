@@ -20,7 +20,7 @@ import type { City } from './cityApi';
 import { Marks } from './marks';
 import { Censor, FX, Particles } from './fx';
 import { scarto, type GameCamera } from './camera';
-import { calpestabile, creaComparse } from './comparse';
+import { calpestabile, creaComparse, scalino } from './comparse';
 import { alBanchino, arrivo } from './arrivo';
 
 const HERO = 0;
@@ -89,6 +89,7 @@ export type SceneMode = 'run' | 'lost' | 'won' | 'title';
 
 const v3 = new THREE.Vector3();
 const p3 = { x: 0, y: 0, z: 0 };
+const vede = new THREE.Vector3();
 const q4 = new THREE.Quaternion();
 const m4 = new THREE.Matrix4();
 const e3 = new THREE.Euler();
@@ -122,6 +123,8 @@ export class GameView {
   private actors = new Map<number, Actor>();
   private free: number[] = [];
   private extras: Extra[] = [];
+  /** chi non entra nel cerchio: resta impietrito dov'era finché la camera non lo perde di vista */
+  private resto: { kind: Kind; chi?: Aspetto; row: number; x: number; z: number; sun: number; terra: number }[] = [];
   private cloths: Cloth[] = [];
   private pose = new Pose();
   private heroPh = 0;
@@ -212,7 +215,9 @@ export class GameView {
       this.comparse.forEach((c, i) => { if (c.luogo === f.world && Math.hypot(c.x - p.x, c.z - p.z) < 0.95) this.scansate.add(i); });
     }
     this.fermi.clear();
+    this.passati.clear();
     this.extras.length = 0;
+    this.resto.length = 0;
     this.free.length = 0;
     for (let r = MAX_ROWS - 1; r >= 12; r--) this.free.push(r);
     this.cloths = GARMENTS.map((g, i) => ({
@@ -291,14 +296,26 @@ export class GameView {
       .filter((q) => Math.abs(q.s - sim.s) < 40)
       .sort((a, b) => Math.abs(a.s - sim.s) - Math.abs(b.s - sim.s));
     const want = laugh ? Math.max(11, Math.min(this.crowdMax, 20)) : PLATEA.length;
-    const list: { kind: Kind; chi?: Aspetto; seed: number; x: number; z: number; garment: Garment | null; row: number; size: number }[] = [];
-    for (const q of near.slice(0, want)) {
+    const list: { kind: Kind; chi?: Aspetto; seed: number; x: number; z: number; garment: Garment | null; row: number; size: number; sun?: number }[] = [];
+    const T = arrivo();
+    // chi era fuori corsia ma proprio lì accanto si unisce agli altri: il posto serve a chi fa cerchio
+    for (const [i, a] of this.fermi) {
+      const c = this.comparse[i], d = Math.min(Math.hypot(c.x - this.hero.x, c.z - this.hero.z), laugh ? 99 : Math.hypot(c.x - T.x, c.z - T.z));
+      if (d > 5.4) continue;
+      this.store.setAspetto(a.row, numero(c.chi ?? c.kind), true);
+      list.push({ kind: c.kind, chi: c.chi, seed: c.seed, x: c.x, z: c.z, garment: null, row: a.row, size: a.size, sun: a.sun });
+      this.fermi.delete(i);
+    }
+    const presi = new Set<number>();
+    for (const q of near) {
+      if (list.length >= want) break;
+      presi.add(q.def.id);
       const a = this.actor(q.def);
       if (!a) continue;
       const w = toWorld(frameAt(q.s), q.x);
       const chi = this.aspetti.get(q.def.id);
       this.store.setAspetto(a.row, numero(chi ?? q.def.kind), true);
-      list.push({ kind: q.def.kind, chi, seed: q.def.seed, x: w.x, z: w.z, garment: q.garment, row: a.row, size: a.size });
+      list.push({ kind: q.def.kind, chi, seed: q.def.seed, x: w.x, z: w.z, garment: q.garment, row: a.row, size: a.size, sun: a.sun });
     }
     // chi ha rubato i vestiti prima deve esserci: arriva di corsa anche lui
     const f = frameAt(sim.s);
@@ -324,9 +341,15 @@ export class GameView {
       if (t) t.garment = g;
     }
     this.palDirty = true;
+    this.resto = [];
+    for (const q of sim.tourists) {
+      const a = this.actors.get(q.def.id);
+      if (!a || presi.has(q.def.id) || !a.fatto || this.stamp - a.seen > 1) continue;
+      const w = toWorld(frameAt(q.s), q.x);
+      this.resto.push({ kind: q.def.kind, chi: this.aspetti.get(q.def.id), row: a.row, x: w.x, z: w.z, sun: a.sun, terra: scalino(this.frame.world, w.x, w.z) });
+    }
     this.actors.clear();
     this.extras = [];
-    const T = arrivo();
     const hx = laugh ? this.hero.x : T.x;
     const hz = laugh ? this.hero.z : T.z;
     // posti sul cerchio: il davanti resta aperto per la camera
@@ -369,10 +392,12 @@ export class GameView {
       this.extras.push({
         kind: l.kind, chi: l.chi, row: l.row, size: l.size, x0: l.x, z0: l.z,
         x1: hx + Math.sin(sl.a) * r, z1: hz + Math.cos(sl.a) * r,
-        delay: 0.35 + rng.range(0, 0.25), style, seed: l.seed % 1000, yaw: 0, flash: 0,
+        delay: laugh ? 0.35 + rng.range(0, 0.25) : rng.range(0, 0.12), style, seed: l.seed % 1000, yaw: 0, flash: 0,
         nextFlash: rng.range(1.2, 2.6), garment: l.garment, sun: 1, still: false,
       });
     });
+    // per qualcuno non c'è posto: se si vedeva già, resta dov'è anche lui
+    for (const l of list) if (l.sun !== undefined) this.resto.push({ kind: l.kind, chi: l.chi, row: l.row, x: l.x, z: l.z, sun: l.sun, terra: scalino(this.frame.world, l.x, l.z) });
     for (const c of this.cloths) {
       const e = this.extras.findIndex((x) => x.garment === c.g);
       if (e >= 0 && c.mode !== 'worn') {
@@ -386,6 +411,7 @@ export class GameView {
 
   update(sim: Sim, dt: number, lag: number, time: number, cam: GameCamera): void {
     this.stamp++;
+    this.occhio = cam.cam;
     this.modeT += dt;
     const run = this.mode === 'run' || this.mode === 'title';
     const s = run ? sim.s + sim.v * lag : sim.s;
@@ -455,12 +481,16 @@ export class GameView {
         }
         continue;
       }
-      if (run && dx * fx + dz * fz < -9) continue;
+      if (run && dx * fx + dz * fz < -9) {
+        // chi è rimasto alle spalle lascia il posto a chi sta davanti
+        if (a && this.free.length < 40) { this.release(a.row); this.fermi.delete(i); }
+        continue;
+      }
       if (!a) {
         // i turisti da schivare hanno sempre la precedenza
         if (this.free.length < 16) continue;
         const row = this.free.pop()!;
-        a = { row, size: dressTourist(this.store, row, c.kind, c.seed, c.chi), sun: this.city.sunAt(c.luogo, c.x, c.z), fatto: false, cresce: this.modeT < 0.2 || !run ? 1 : 0 };
+        a = { row, size: dressTourist(this.store, row, c.kind, c.seed, c.chi), sun: this.city.sunAt(c.luogo, c.x, c.z), fatto: false, cresce: this.modeT < 0.2 || !run || !this.inVista(c.x, c.z) ? 1 : 0 };
         this.palDirty = true;
         this.fermi.set(i, a);
       }
@@ -561,6 +591,20 @@ export class GameView {
     return a.sun;
   }
 
+  private occhio: THREE.Camera | null = null;
+  /** Una persona in quel punto si vedeva, un attimo fa? Chi arriva fuori campo è già a grandezza naturale, e chi se ne va se ne va da lì. */
+  private inVista(x: number, z: number): boolean {
+    if (!this.occhio) return true;
+    const d = Math.hypot(x - this.occhio.position.x, z - this.occhio.position.z), m = 1.04 + 0.9 / Math.max(1, d);
+    for (const y of [0.05, 1.8]) {
+      vede.set(x, y, z).project(this.occhio);
+      if (vede.z < 1 && Math.abs(vede.x) < m && Math.abs(vede.y) < m) return true;
+    }
+    return false;
+  }
+
+  /** chi si è lasciato indietro sul Lungarno e non deve più comparire dopo il dietrofront */
+  private passati = new Set<number>();
   private drawTourists(sim: Sim, dt: number, lag: number, s: number, world: WorldId): void {
     const p = this.pose;
     const f: Frame = { world, x: 0, z: 0, yaw: 0 };
@@ -572,12 +616,19 @@ export class GameView {
       if (ds < -9 || ds > 82) continue;
       frameAt(qs, f);
       if (f.world !== world) continue;
-      // chi arriva dopo il dietrofront non si deve vedere prima
-      if (world === 'lungarno' && ((qs > 462 && s < 458.5) || (qs < 460 && s > 466))) continue;
+      const qx = touristX(d, tau);
+      // sul Lungarno andata e ritorno si sfiorano: chi aspetta dopo il dietrofront non si vede prima, chi è già passato se ne va appena esce dall'inquadratura
+      if (world === 'lungarno') {
+        if ((d.sc > 462 && s < 458.5) || this.passati.has(d.id)) continue;
+        if (d.sc < 462 && s > 459.5) {
+          const q = toWorld(f, qx);
+          if (s > 470 || !this.inVista(q.x, q.z)) { this.passati.add(d.id); continue; }
+        }
+      }
       const a = this.actor(d);
       if (!a) continue;
+      if (!a.fatto && a.cresce < 1) { const q = toWorld(f, qx); if (!this.inVista(q.x, q.z)) a.cresce = 1; }
       a.seen = this.stamp;
-      const qx = touristX(d, tau);
       if (dt > 0) {
         const vx = clamp((qx - a.lastX) / dt, -4, 4);
         a.vx += (vx - a.vx) * Math.min(1, dt * 12);
@@ -925,8 +976,13 @@ export class GameView {
   private drawExtras(dt: number, time: number, laugh: boolean, cam: GameCamera): void {
     const p = this.pose;
     const T = this.modeT;
+    for (let i = this.resto.length - 1; i >= 0; i--) {
+      const q = this.resto[i];
+      if (!this.inVista(q.x, q.z)) { this.release(q.row); this.resto.splice(i, 1); continue; }
+      this.gente(q.kind, q.chi, q.row, q.sun, Math.hypot(q.x - this.hero.x, q.z - this.hero.z), 0, q.terra);
+    }
     for (const e of this.extras) {
-      const go = clamp((T - e.delay) / 0.75, 0, 1);
+      const go = clamp((T - e.delay) / (laugh ? 0.75 : 0.62), 0, 1);
       const k = ease(go);
       const x = e.x0 + (e.x1 - e.x0) * k;
       const z = e.z0 + (e.z1 - e.z0) * k;
@@ -948,7 +1004,8 @@ export class GameView {
       while (dy < -Math.PI) dy += Math.PI * 2;
       e.yaw += dy * Math.min(1, dt * 12);
       if (T < 0.05) e.yaw = yaw;
-      solve(p, rest, x, 0, z, e.yaw, e.size, this.store.data, this.store.rowOffset(e.row));
+      const terra = scalino(this.frame.world, x, z);
+      solve(p, rest, x, terra, z, e.yaw, e.size, this.store.data, this.store.rowOffset(e.row));
       e.flash = Math.max(0, e.flash - dt * 7);
       if (laugh && e.style === 4 && go >= 1) {
         this.propSlot = 0;
@@ -982,7 +1039,7 @@ export class GameView {
         if (q > -0.12 && q < 0.8 && Math.hypot(x - c.x - ux * q, z - c.z - uz * q) < 0.5) continue;
       }
       e.sun = this.sunFor(e, this.frame.world, x, z, dt || 1);
-      this.gente(e.kind, e.chi, e.row, e.sun, 0);
+      this.gente(e.kind, e.chi, e.row, e.sun, 0, 0, terra);
     }
     this.flash = Math.max(0, this.flash - dt * 6);
     if (this.props.piccione && laugh) {

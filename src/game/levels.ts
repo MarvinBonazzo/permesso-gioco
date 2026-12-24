@@ -90,6 +90,8 @@ export interface LevelDef {
   free: number;
   /** metri liberi alla fine (svolte e passaggi) */
   tail: number;
+  /** da qui in poi non c'è nessuno, neanche le ultime file di un'ondata: dietro una svolta stretta non li si vedrebbe arrivare */
+  chiuso?: number;
   /** quanto si riempie il resto della strada, 0..1 */
   fill: number;
   /** probabilità che un turista cambi traiettoria */
@@ -127,7 +129,7 @@ const DUOMO: LevelDef[] = [
   },
   {
     id: 5, place: 'lungarno-est', from: 380, to: 460, speed: 7.5, speedEnd: 7.8,
-    warn: 0, warnChance: 0, minGap: 0.8, gap: [0.88, 1.08], beat: [1.06, 0.9], free: 11, tail: 1.2,
+    warn: 0, warnChance: 0, minGap: 0.8, gap: [0.88, 1.08], beat: [1.06, 0.9], free: 11, tail: 1.2, chiuso: 458,
     fill: 0.85, move: 0.88,
     weights: { attraversa: 0.9, fila: 0.7, coppia: 0.5, selfie: 0.4, fermo: 0.3, slalom: 0.6, muro: 0.5, finta: 0.7, trappola: 0.6, zigzag: 0.3, indietro: 0.3 }, laundry: true, difesa: 0.45,
   },

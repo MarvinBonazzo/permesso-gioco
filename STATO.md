@@ -38,7 +38,7 @@ Difficoltà: `.cache/t3.ts` e `.cache/mosse3.ts` (giocatori finti per percorso).
 - La tastiera vera del telefono sopra al campo del soprannome: provata solo restringendo la finestra.
 
 ## Si può ancora migliorare
-- Alcune facciate viste da vicinissimo sono un po' morbide: c'è ancora margine di peso (circa 23 MB su 35).
+- Alcune facciate viste da vicinissimo sono un po' morbide: c'è ancora margine di peso (circa 26 MB su 35 con tutti e tre i luoghi).
 
 ## Come si riprende
 ```bash
