@@ -62,6 +62,12 @@ RL['nord'] = dict(src='nord', u=(-42.0, .1), g=-.6, h=23.0, ppm=40, forme=[
     *[a(x - .95, -.6, x + .95, 3.7, -.35) for x in (-39.6, -35.3, -31.1, -26.4, -22.2, -18.9 + 3.4, -11.3, -7.1, -3.0)],
     r(-42.0, 18.75, -18.3, 22.4, VIA), r(-18.3, 22.1, .1, 22.4, VIA)])
 
+# --- Loggia dei Lanzi: tre archi veri (si passa con lo sguardo), dentro ci sono muri e statue di uffizi.py ----------------------------------
+va = [(2.6, 11.8), (13.8, 23.4), (25.3, 34.7)]
+RL['lan'] = dict(alb=.27, src='lan', u=(0, 37), g=0, h=24.4, ppm=40, forme=[
+    r(0, 0, 37, 1.6, .25), *[a(x - .55, 1.6, y + .55, 17.6, .1) for x, y in va], *[r(x, 1.6, y, 3.0, .16) for x, y in ((0, 2.6), (11.8, 13.8), (23.4, 25.3), (34.7, 37))], *[r(x, 9.6, y, 11.9, .18) for x, y in ((0, 2.7), (11.7, 13.9), (23.3, 25.4), (34.6, 37))],
+    r(0, 18.75, 37, 19.0, .16), r(0, 20.9, 37, 22.9, .55), r(0, 22.9, 37, 24.4, .7), *[a(x, 1.6, y, 17.1, VIA) for x, y in va], r(14.9, 0, 22.1, 1.6, VIA)])
+
 for k, q in RL.items():        # quote a terra = 0
     g = q['g']; q.setdefault('insegne', []); q.setdefault('tende', [])
     q['forme'] = [(f[0], f[1], f[2] - g, f[3], f[4] - g, f[5] - g if f[0] == 'p' else f[5]) for f in q['forme']]

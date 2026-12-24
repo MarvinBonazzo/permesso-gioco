@@ -44,5 +44,5 @@ if __name__ == '__main__':
     u = cv2.imread('.cache/tex/f_uffizi.png'); s = 93; T = lambda u0, v0, u1, v1: u[int((16.3 - v1) * s):int((16.3 - v0) * s), int(u0 * s):int(u1 * s)]
     c = T(.34, 6.0, .66, 10.3); c = np.hstack([c, c[:, ::-1]]); zona('colonna', c, 1032, 4, 128, 512)                     # pietra serena della lesena
     p = leggi(F + 'Francesco_Ferrucci_Uffizzi_Florence.jpg'); h, w = p.shape[:2]; b = np.hstack([p[int(.22 * h):int(.98 * h), int(.01 * w):int(.125 * w)], p[int(.22 * h):int(.98 * h), int(.885 * w):int(.995 * w)]]); zona('bugna', b, 1168, 4, 230, 512)      # conci del pilastro
-    zona('intonaco', T(4.75, 12.2, 6.6, 12.72), 1406, 4, 256, 128); zona('cornice', T(1.6, 1.5, 9.4, 1.85), 1406, 140, 416, 32); zona('fascia', T(1.6, .06, 9.4, 1.46), 1406, 180, 416, 80)
+    zona('porta', np.tile(np.array([[[26, 38, 52]]], np.uint8), (64, 32, 1)), 1672, 4, 64, 128); zona('intonaco', T(4.75, 12.2, 6.6, 12.72), 1406, 4, 256, 128); zona('cornice', T(1.6, 1.5, 9.4, 1.85), 1406, 140, 416, 32); zona('fascia', T(1.6, .06, 9.4, 1.46), 1406, 180, 416, 80)
     cv2.imwrite('.cache/tex/pezzi.png', A); json.dump(dict(zone=Z, sagome=SAG), open('.cache/tex/pezzi.json', 'w')); cv2.imwrite('shots/orto/pezzi.jpg', A, [cv2.IMWRITE_JPEG_QUALITY, 85])

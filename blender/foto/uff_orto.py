@@ -34,6 +34,7 @@ def orto(k):
         q = 3840 / 1210; P = lambda x, y: ((x - 1293) * q, y * q); b = Orto(leggi(D + 'Firenze_Palazzo_Vecchio_Esterno_Lato_Ovest_7.jpg'), 14 / 17.3 * 5184 * 3840 / 5172, np.array([-71396., 1734.]), np.array([1903., -9662.])).origine(*P(1578, 745))
         c, e = b.uv(*P(1578, 745)), b.uv(*P(2292, 745)); b.scala = 44.9 / float(e[0] - c[0]); o = Spostato(b, -.78, 46.73 / 44.9, -1.0, 46.09 / 44.2)
     if k == 'gen': o = Quadro(leggi(D + 'Piazza_della_signoria_4_palazzo_delle_assicurazioni_generali_02.jpg'), [(473, 2590), (3372, 2590), (3372, 432), (459, 432)], 38.0, 28.2)
+    if k == 'lan': o = Quadro(leggi(D + 'Firenze_loggia_dei_lanzi_2020_03.jpg'), [(242, 2411), (3610, 2411), (3613, 192), (246, 192)], 37.0, 24.4)
     if k == 'nord': o = Orto(leggi(D + 'Firenze_1006_01.jpg'), 3072, np.array([6272., 2371.]), np.array([2561., -12862.])).origine(2600, 2120); o.scala = NORD
     if k == 'case': o = Orto(leggi(D + 'Piazza_della_signoria_case_sull_imbocco_di_via_vacchereccia_02.jpg'), 3322, np.array([6279., 2045.]), None).origine(900, 2380); o.scala = CASE
     _m[k] = o; return o
