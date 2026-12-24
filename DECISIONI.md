@@ -13,6 +13,20 @@ Scelte fatte senza chiedere, con il motivo in una riga.
 - **Difficoltà molto alta**: l'utente l'ha chiesta due volte. Il giocatore finto bravo vince circa 2 volte su 100 (non più 1 su 10), quello perfetto sempre e senza urti.
 - **Aiuti solo sul telefono**: dito più sensibile, visuale più alta, tempo più lento del 12% e segni a terra un po' più lunghi; su PC nessun aiuto.
 
+## Dito fluido, musica italiana, festa e nuova fine partita (24 dicembre 2026)
+- **Il protagonista tremava col dito fermo** perché l'inclinazione del corpo seguiva la velocità di lato, che cambia segno a ogni minimo tremito del dito, e la camera guardava la posizione dell'ultimo passo di calcolo invece di quella disegnata. Ora il corpo si inclina con dolcezza e la camera segue esattamente quello che si vede: la testa fa scatti di 0,05 punti invece di 9,5.
+- **Tolto il freno**: si guida solo di lato.
+- **Musica**: *Tarantella napoletana*, *Funiculì funiculà* e *Quadriglia napoletana* suonate piano da mandolino, chitarra e fisarmonica. Il tempo sale metro dopo metro, quasi raddoppia fra partenza e arrivo, gli strumenti entrano uno alla volta e a ogni livello si sale di tono: l'adrenalina viene dal ritmo, non dal volume. Sul menu c'è *Santa Lucia*, lenta.
+- **Fiorini d'oro a gruppi di tre**, spesso un po' fuori dalla strada comoda: chi vuole più punti rischia di più. Da ogni gruppo si può sempre tornare al sicuro, e i turisti sono quelli di prima.
+- **I panni presi da vestiti valgono come un vestito in più**: erano sprecati, ora conviene rischiare lo stesso.
+- **La festa dipende dai vestiti rimasti**: raggi, fuochi d'artificio, coriandoli d'oro, campane e gente che salta per chi li ha tutti; poi sempre meno, fino a una nuvoletta e due applausi per chi arriva in mutande. Chi non è mai stato toccato ha una scritta tutta sua. Un tocco e si passa ai punti.
+- **Prima la festa, poi i livelli sbloccati, poi il nome, poi la classifica coi bottoni**: una cosa per volta, ognuna con lo schermo per sé. C'è "Salta" per chi non vuole scrivere il nome.
+- **Dopo una sconfitta "Riprova" resta subito lì**: chi perde vuole ripartire, il nome lo scrive solo se vuole.
+- **Ogni partita è una riga della classifica**, anche con lo stesso nome e dallo stesso telefono. Riprovare a mandare la stessa partita non la raddoppia. I punteggi già mandati restano validi.
+- **L'avviso accanto al nome è stato tolto** come chiesto; che i nomi restino pubblici è scritto nel README.
+- **L'immagine da condividere** ha scena, punti, posto e prime righe della classifica, senza indirizzo del sito né nell'immagine né nel testo.
+- **Tolte le frasi che spiegavano ogni livello**: resta il grido quando si arriva in un posto nuovo.
+
 ## Alta definizione, sfondo fermo, percorsi da sbloccare (24 dicembre 2026)
 - **Si punta sempre alla definizione piena dello schermo**, quella delle scritte e delle icone: prima sul telefono i personaggi si disegnavano a metà e poi si ingrandivano, da lì i quadretti. Quanta ne regge ogni telefono lo si misura mentre carica, disegnando la strada qualche volta col cronometro; correndo si può solo scendere, e in fretta, e si risale a gioco fermo. A calare per primi sono i punti dello schermo e le comparse di contorno, mai i turisti da schivare.
 - **I conti pesanti si fanno una volta sola**: i colori finali vengono da una tabella pronta e la grana del lastricato da una piccola immagine. Così la definizione piena costa meno di quanto costava prima quella dimezzata.
@@ -29,7 +43,7 @@ Scelte fatte senza chiedere, con il motivo in una riga.
 - **In piazza della Signoria il lastricato arriva fino alle case** e la stradina in fondo ha i suoi muri: si vedeva una striscia di terreno grigio.
 - **Righe nere alle giunture**: gli angoli infilati dentro ad altri pezzi uscivano neri dal calcolo della luce. Prendono la luce del resto della loro faccia; le nicchie delle statue restano buie apposta.
 - **All'inizio c'è un percorso solo**: gli altri due si aprono arrivando in fondo al primo. Chi l'aveva già finito li trova aperti.
-- **Il soprannome si sceglie a ogni partita** e niente parte da solo: lo ha chiesto l'utente, e sostituisce il nome fisso legato al telefono. In classifica c'è una riga per ogni soprannome di ogni telefono, con la partita migliore. Se due telefoni usano lo stesso, resta pulito al primo che l'ha usato e agli altri si aggiunge un codice di tre lettere: nessuno può passare per un altro.
+- **Il nome si sceglie a ogni partita** e niente parte da solo: lo ha chiesto l'utente, e sostituisce il nome fisso legato al telefono.
 - **La camminata è sempre la stessa**, anche a petto nudo. Solo in mutande si copre il sedere con due mani: la battuta arriva una volta sola e si nota di più.
 
 ## Percorso nuovo: Uffizi e Signoria (24 dicembre 2026)
@@ -53,9 +67,9 @@ Scelte fatte senza chiedere, con il motivo in una riga.
 ## Classifica
 - **Rete Nostr invece di un server**: gli altri archivi gratuiti chiedono un account o una chiave segreta, che in un sito pubblico chiunque potrebbe leggere. Qui ogni punteggio è firmato dal telefono e copiato in cinque archivi diversi: se uno chiude, restano gli altri.
 - **Il telefono si riconosce da una chiave tenuta in due memorie del browser**: un sito non può leggere il numero di serie o altri dati veri del telefono, ed è giusto così.
-- **Il soprannome va da 2 a 14 lettere**, senza parolacce né numeri di telefono; accanto al campo c'è scritto che lo vedono tutti.
+- **Il soprannome va da 2 a 14 lettere**, senza parolacce né numeri di telefono.
 - **Ci si collega agli archivi solo se si apre la classifica o se si condivide**: chi non vuole partecipare non manda niente a nessuno.
-- **Punti: 20 al metro, 100-500 a sfiorata, 10.000 per l'arrivo, 2.000 a vestito.** Prima una lunga serie di sfiorate valeva più di arrivare in fondo.
+- **Punti: 20 al metro, 100-500 a sfiorata, 10.000 per l'arrivo, 2.000 a vestito**, più i premi. Prima una lunga serie di sfiorate valeva più di arrivare in fondo.
 - **Contano solo le partite vere**: niente allenamenti, niente indirizzi truccati.
 
 ## Gioco
@@ -80,7 +94,7 @@ Scelte fatte senza chiedere, con il motivo in una riga.
 - **Nella sconfitta non si disegna chi sta fra la camera e il protagonista**: la scena deve leggersi subito.
 
 ## Audio
-- **Tutto sintetizzato nel browser**, due tarantelle originali comprese: nessun file da scaricare e nessuna licenza da rispettare.
+- **Tutto sintetizzato nel browser**: nessun file da scaricare. Le melodie sono canzoni italiane di pubblico dominio, gli arrangiamenti sono del gioco.
 
 ## Tecnica
 - **Le texture ricavate dalle foto sono CC BY-SA 4.0**, come chiede una parte delle foto di partenza.

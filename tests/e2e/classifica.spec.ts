@@ -2,7 +2,7 @@
 import { hashes, schnorr } from '@noble/secp256k1';
 import { sha256 } from '@noble/hashes/sha2.js';
 import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js';
-import type { Page, WebSocketRoute } from '@playwright/test';
+import type { Locator, Page, WebSocketRoute } from '@playwright/test';
 import { chiaveNome, etichetta, scheda, scriviVoce } from '../../src/classifica/regole';
 import { expect, test, vinci } from './base';
 
@@ -58,9 +58,11 @@ const perdi = async (page: Page, seme: number): Promise<{ punti: number; metri: 
 
 const pannello = (page: Page) => page.locator('.classifica');
 const indietro = (page: Page): Promise<void> => pannello(page).getByRole('button', { name: 'Indietro' }).click();
-const DOMANDA = 'Stavolta icché tu ti chiami?';
+const DOMANDA = 'Com’ell’è il tuo nome?';
+const invio = (dove: Locator) => dove.getByRole('button', { name: 'Invio', exact: true });
+const sotto = (page: Page) => pannello(page).locator('.fila');
 
-test('dopo una sconfitta si sceglie il soprannome, ogni volta quello che si vuole', async ({ page }) => {
+test('dopo una sconfitta si scrive il nome, ogni volta quello che si vuole', async ({ page }) => {
   const dentro = [
     altro('Nora', 43200, { metri: 600, vestiti: 4 }), altro('Beppe', 9100, { metri: 370 }), altro('Imbroglione', 999000, { metri: 600, vestiti: 6 }), altro('Falso', 40000, { metri: 600, vestiti: 6, storto: true }),
     altro('<b>io</b>', 8000), altro('nora', 60, { metri: 4 }),
@@ -76,17 +78,19 @@ test('dopo una sconfitta si sceglie il soprannome, ogni volta quello che si vuol
   await expect(righe.nth(0)).toContainText('43.200');
   await expect(righe.nth(0)).toContainText('arrivato con 4 vestiti');
   await expect(righe.nth(1)).toContainText('Beppe');
-  await expect(righe.nth(2)).toContainText('nora ·'); // un altro telefono con lo stesso nome si riconosce
+  await expect(righe.nth(2).locator('.nome')).toHaveText('nora'); // stesso nome, un'altra persona: un'altra riga, col nome com'è scritto
   await expect(pannello(page).locator('form')).toHaveCount(0);
-  await expect(page.getByText('A fine partita tu scegli')).toBeVisible();
+  await expect(page.getByText('A fine partita tu scrivi')).toBeVisible();
+  await expect(sotto(page).getByRole('button')).toHaveText(['Indietro']);
   await indietro(page);
   await expect(page.getByRole('button', { name: 'Gioca', exact: true })).toBeVisible();
 
   // dopo una partita: nome sbagliato, poi nome buono
   const mia = await perdi(page, 4242);
   await page.getByRole('button', { name: 'Mettiti in classifica' }).click();
-  const campo = pannello(page).getByLabel(DOMANDA), manda = pannello(page).getByRole('button', { name: 'Condividi', exact: true });
+  const campo = pannello(page).getByLabel(DOMANDA), manda = invio(pannello(page));
   await expect(campo).toHaveValue('');
+  await expect(page.getByText('non si può togliere')).toHaveCount(0);
   await campo.fill('C4zz0ne');
   await manda.click();
   await expect(page.getByText('Codesto nome un si può')).toBeVisible();
@@ -98,8 +102,11 @@ test('dopo una sconfitta si sceglie il soprannome, ogni volta quello che si vuol
   await expect(pannello(page).locator('form')).toHaveCount(0);
   await expect(page.getByText(/Gosto 77, tu sei \d° su 4!/)).toBeVisible();
 
-  // "Indietro" riporta alla scena di prima, col posto scritto sul bottone e "Riprova" pronto
-  await indietro(page);
+  // sotto alla classifica ci sono i bottoni per andare avanti
+  await expect(sotto(page).getByRole('button')).toHaveText(['Riprova', 'Allenamento', 'Condividi', 'Esci']);
+  for (const b of await sotto(page).getByRole('button').all()) await expect(b).toBeInViewport({ ratio: 1 });
+  // Esc riporta alla scena di prima, col posto scritto sul bottone e "Riprova" pronto
+  await page.keyboard.press('Escape');
   await expect(page.locator('.perso').getByRole('button', { name: /Classifica: \d° su 4/ })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Riprova' })).toBeVisible();
 
@@ -124,49 +131,88 @@ test('dopo una sconfitta si sceglie il soprannome, ogni volta quello che si vuol
   await expect.poll(() => dentro.filter((m) => m.content.includes('Gosto 77')).length).toBe(1);
 });
 
-test('chi arriva sceglie il soprannome sulla scheda e condivide i punti', async ({ page }) => {
-  const dentro = [altro('Nora', 99, { metri: 40 })];
+test('chi arriva scrive il nome, preme Invio e vede la classifica coi bottoni sotto', async ({ page }) => {
+  const dentro = [altro('Gosto', 99, { metri: 40 })];
   await archivio(page, dentro);
   await vai(page);
   await vinci(page, 21);
-  const scheda = page.locator('.vinto .scheda'), campo = scheda.getByLabel(DOMANDA), manda = scheda.getByRole('button', { name: 'Condividi', exact: true });
-  // tutto quello che serve sta sullo schermo, anche col campo da riempire
-  for (const b of await scheda.getByRole('button').all()) await expect(b).toBeInViewport({ ratio: 1 });
+  const scheda = page.locator('.vinto .scheda'), campo = scheda.getByLabel(DOMANDA), manda = invio(scheda), righe = pannello(page).locator('.lista li');
+  // prima il nome: gli altri bottoni arrivano dopo
   await expect(campo).toBeInViewport({ ratio: 1 });
-  await campo.click();
+  await expect(scheda.getByRole('button')).toHaveText(['Invio', 'Salta']);
+  for (const b of await scheda.getByRole('button').all()) await expect(b).toBeInViewport({ ratio: 1 });
+  // sul PC il tasto Invio porta al campo invece di far ripartire la corsa
+  await page.keyboard.press('Enter');
+  await expect(campo).toBeFocused();
   await campo.fill('Gosto');
   await expect(manda).toBeInViewport({ ratio: 1 });
-  expect(await page.evaluate(() => window.permesso.chi), 'il soprannome va anche sulla foto').toBe('Gosto');
+  expect(await page.evaluate(() => window.permesso.chi), 'il nome va anche sulla foto').toBe('Gosto');
   await manda.click();
-  await expect(scheda.getByText('Gosto, tu sei 1° su 2!')).toBeVisible();
-  await expect(scheda.locator('form')).toHaveCount(0);
+
+  // la classifica arriva da sola: c'era già un Gosto, e restano due righe con lo stesso nome
+  await expect(pannello(page).getByText('Gosto, tu sei 1° su 2!')).toBeVisible();
+  await expect(righe).toHaveCount(2);
+  await expect(righe.nth(0)).toHaveClass(/ora/);
+  for (const i of [0, 1]) await expect(righe.nth(i)).toContainText('Gosto');
+  await expect(sotto(page).getByRole('button')).toHaveText(['Rigioca', /^Avanti/, 'Allenamento', 'Condividi', 'Esci']);
+  for (const b of await sotto(page).getByRole('button').all()) await expect(b).toBeInViewport({ ratio: 1 });
   const punti = await page.evaluate(() => window.permesso.score());
   expect(dentro.filter((m) => m.content.includes('"Gosto"') && m.content.includes(`"punti":${punti},`))).toHaveLength(1);
 
-  // si rigioca: si sceglie di nuovo. Con lo stesso soprannome resta la partita migliore
-  await expect(scheda.getByRole('button', { name: 'Rigioca' })).toBeVisible();
+  // si rigioca con lo stesso nome dallo stesso telefono: un'altra riga ancora
   await perdi(page, 4242);
   await page.getByRole('button', { name: 'Mettiti in classifica' }).click();
   await expect(pannello(page).getByLabel(DOMANDA)).toHaveValue('Gosto');
-  await pannello(page).getByRole('button', { name: 'Condividi', exact: true }).click();
-  await expect(page.getByText(/Gosto aveva già fatto [\d.]+ punti e restan quelli: 1° su 2/)).toBeVisible();
-  await expect(pannello(page).locator('.lista li')).toHaveCount(2);
+  await invio(pannello(page)).click();
+  await expect(pannello(page).getByText(/Gosto, tu sei \d° su 3!/)).toBeVisible();
+  await expect(righe).toHaveCount(3);
+  await expect(pannello(page).locator('.lista .mia')).toHaveCount(2);
+  await sotto(page).getByRole('button', { name: 'Riprova' }).click();
+  await page.waitForFunction(() => window.permesso.state === 'run', null, { timeout: 3000 });
 });
 
-test('dopo l’arrivo si può condividere anche dalla classifica', async ({ page }) => {
-  await archivio(page, [altro('Nora', 99, { metri: 40 })]);
+test('l’immagine da condividere ha punti e classifica, ma non il sito', async ({ page }) => {
+  await page.addInitScript(() => {
+    // si guarda cosa verrebbe mandato, senza mandarlo
+    Object.assign(navigator, { canShare: () => true, share: async (d: ShareData) => { (window as any).mandato = { testo: d.text, url: d.url, titolo: d.title, file: d.files?.length }; } });
+    const f = CanvasRenderingContext2D.prototype.fillText;
+    (window as any).scritte = [];
+    CanvasRenderingContext2D.prototype.fillText = function (t: string, x: number, y: number) { (window as any).scritte.push(String(t)); f.call(this, t, x, y); };
+  });
+  await archivio(page, [altro('Nora', 99, { metri: 40 }), altro('Beppe', 80, { metri: 30 })]);
   await vai(page);
   await vinci(page, 23);
   const scheda = page.locator('.vinto .scheda');
-  await expect(scheda.getByLabel(DOMANDA)).toBeVisible();
-  await scheda.getByRole('button', { name: 'Classifica' }).click();
-  await pannello(page).getByLabel(DOMANDA).fill('Nello');
-  await pannello(page).getByRole('button', { name: 'Condividi', exact: true }).click();
-  await expect(pannello(page).locator('.lista li')).toHaveCount(2);
-  await indietro(page);
-  // la partita è già andata: sulla scheda c'è com'è finita, non un altro modulo
-  await expect(scheda.getByText('Nello, tu sei 1° su 2!')).toBeVisible();
-  await expect(scheda.locator('form')).toHaveCount(0);
+  await scheda.getByLabel(DOMANDA).fill('Nello');
+  await invio(scheda).click();
+  await expect(pannello(page).getByText('Nello, tu sei 1° su 3!')).toBeVisible();
+  // col dito si apre il pannello del telefono, sul PC si scarica l'immagine
+  const dito = await page.evaluate(() => matchMedia('(pointer: coarse)').matches);
+  const scaricata = dito ? null : page.waitForEvent('download', { timeout: 20_000 });
+  await sotto(page).getByRole('button', { name: 'Condividi' }).click();
+  if (dito) await page.waitForFunction(() => (window as any).mandato, null, { timeout: 20_000 });
+  else expect((await scaricata)!.suggestedFilename()).toBe('permesso.jpg');
+  const { mandato, scritte, sito, punti } = await page.evaluate(() => ({ mandato: (window as any).mandato, scritte: (window as any).scritte.join('\n') as string, sito: location.host, punti: String(window.permesso.score()).replace(/\B(?=(\d{3})+$)/g, '.') }));
+  if (dito) {
+    expect(mandato.file).toBe(1);
+    expect(mandato.url).toBeUndefined();
+    expect(mandato.testo).toContain(`${punti} punti, 1° su 3 in classifica`);
+  }
+  for (const t of [mandato?.testo ?? '', mandato?.titolo ?? '', scritte]) expect(t).not.toMatch(new RegExp(`https?:|github|${sito.replace(/[.:]/g, '\\$&')}`));
+  for (const t of ['Nello', 'Nora', 'Beppe', 'Classifica', '1° su 3', punti]) expect(scritte).toContain(t);
+});
+
+test('chi salta il nome trova lo stesso la classifica e i bottoni', async ({ page }) => {
+  const dentro = [altro('Nora', 99, { metri: 40 })];
+  await archivio(page, dentro);
+  await vai(page);
+  await vinci(page, 25);
+  await page.locator('.vinto').getByRole('button', { name: 'Salta' }).click();
+  await expect(pannello(page).locator('.lista li')).toHaveCount(1);
+  await expect(pannello(page).locator('form')).toHaveCount(0);
+  expect(dentro).toHaveLength(1);
+  await sotto(page).getByRole('button', { name: 'Avanti' }).click();
+  await page.waitForFunction(() => window.permesso.state === 'run' && window.permesso.sim.level.id === 7, null, { timeout: 40_000 });
 });
 
 test('senza rete la classifica lo dice e il gioco va avanti', async ({ page }) => {
@@ -177,7 +223,7 @@ test('senza rete la classifica lo dice e il gioco va avanti', async ({ page }) =
   await expect(page.getByText('La classifica ora un risponde')).toBeVisible({ timeout: 15_000 });
   const campo = pannello(page).getByLabel(DOMANDA);
   await campo.fill('Gosto');
-  await pannello(page).getByRole('button', { name: 'Condividi', exact: true }).click();
+  await invio(pannello(page)).click();
   await expect(page.getByText('Ora un risponde nessuno')).toBeVisible({ timeout: 15_000 });
   await expect(campo).toBeEditable();
   await campo.blur();

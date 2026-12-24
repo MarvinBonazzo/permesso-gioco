@@ -15,20 +15,61 @@ test('all’inizio c’è un percorso solo: arrivando in fondo si aprono gli alt
   expect(await page.evaluate(() => window.permesso.percorso)).toBe('duomo');
   await expect(invito).toBeVisible();
 
-  await vinci(page, 11);
-  await expect(page.getByText('Si son aperti altri due percorsi!')).toBeVisible();
-  const avanti = page.getByRole('button', { name: 'Avanti' });
-  await expect(avanti).toContainText('Uffizi e Signoria');
+  // finita la festa, una schermata apposta fa vedere quali livelli si sono aperti
+  await vinci(page, 11, { continua: false });
+  const notizia = page.getByRole('heading', { name: 'Livelli sbloccati!' }), novita = page.locator('.nuovi .nuovo'), continua = page.getByRole('button', { name: 'Continua' });
+  await expect(notizia).toBeVisible();
+  await expect(novita).toHaveCount(2);
+  await expect(novita.nth(0)).toContainText('Uffizi e Signoria');
+  await expect(novita.nth(0)).toContainText('Livelli 7-9');
+  await expect(novita.nth(1)).toContainText('Ponte Vecchio');
+  await expect(novita.nth(1)).toContainText('Livelli 10-12');
+  for (const f of await novita.locator('img').all()) expect(await f.evaluate((i: HTMLImageElement) => i.decode().then(() => i.naturalWidth))).toBe(600);
+  await expect(continua).toBeInViewport({ ratio: 1 });
+  await continua.click();
+  await expect(notizia).toBeHidden();
+  await expect(page.locator('.vinto .scheda')).toBeVisible();
   await page.evaluate(() => window.permesso.home());
   await expect(invito).toBeHidden();
   for (const b of await scelte.all()) await expect(b).toBeVisible();
+  await expect(page.locator('.percorsi .etichetta')).toHaveCount(2); // "Nuovo!" finché non si provano
 
   // la seconda volta non è più una notizia, e domani è ancora tutto aperto
-  await vinci(page, 12);
-  await expect(avanti).toBeVisible();
-  await expect(page.getByText('Si son aperti altri due percorsi!')).toBeHidden();
+  await vinci(page, 12, { continua: false });
+  await expect(page.locator('.vinto .scheda')).toBeVisible();
+  await expect(notizia).toBeHidden();
   await apri(page);
   for (const b of await scelte.all()) await expect(b).toBeVisible();
+});
+
+test('più vestiti restano, più grande è la festa', async ({ page }) => {
+  await giaArrivato(page);
+  await apri(page);
+  const visti: { grido: string; particelle: number; raggi: boolean }[] = [];
+  for (const addosso of [6, 4, 1]) {
+    await page.waitForFunction(() => window.permesso.city.ready('lungarno'), null, { timeout: 40_000 });
+    visti.push(await page.evaluate((addosso) => {
+      const g = window.permesso, poll = g.controls.poll;
+      g.start(undefined, 31);
+      const bot = g.makeBot('perfetto', g.course, 31);
+      g.controls.poll = () => bot.think(g.sim);
+      for (let i = 0; i < 20000 && g.state === 'run'; i++) {
+        if (addosso < 6 && g.sim.s > 585) { g.sim.worn = addosso; g.sim.hits = 6 - addosso; }
+        g.tick(1 / 60, false);
+      }
+      g.controls.poll = poll;
+      let volate = 0; // coriandoli e scintille in aria, sommati per tutta la festa
+      for (let i = 0; i < 150; i++) { g.tick(1 / 60, false); volate += g.view.fx.vive; }
+      const f = document.querySelector('.festa')!;
+      return { grido: f.querySelector('h1')!.textContent!, particelle: volate, raggi: getComputedStyle(f.querySelector('.raggi')!).display !== 'none' };
+    }, addosso));
+    await expect(page.locator('.festa')).toBeVisible();
+    expect(await page.locator('.festa .vestiti i:not(.via)').count()).toBe(addosso);
+  }
+  expect(visti.map((v) => v.grido)).toEqual(['Imprendibile!', 'Bravo davvero!', 'Per un soffio!']);
+  expect(visti.map((v) => v.raggi)).toEqual([true, false, false]);
+  expect(visti[0].particelle).toBeGreaterThan(visti[1].particelle * 1.5);
+  expect(visti[1].particelle).toBeGreaterThan(visti[2].particelle);
 });
 
 test('il percorso si sceglie dal titolo e resta scelto', async ({ page }) => {

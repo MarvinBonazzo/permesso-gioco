@@ -201,8 +201,9 @@ button:focus-visible { outline: 3px solid var(--ocra); outline-offset: 3px; }
 @keyframes spunta { from { transform: scale(0) rotate(-40deg); } }
 .festa .via .f { fill: rgba(28,16,11,.5); stroke: var(--carta); }
 .festa p { font: 700 min(calc(var(--u) * 1.7), 5.8vw)/1.1 'Barlow Condensed', sans-serif; background: var(--viola); border: 3px solid var(--inchiostro); padding: .22em .65em .3em; transform: rotate(-1.4deg); animation: spunta .4s 1s cubic-bezier(.2,1.5,.4,1) both; }
-.festa .raggi { display: none; position: absolute; left: 50%; top: calc(7vh + var(--u) * 5); width: 190vmax; height: 190vmax; margin: -95vmax 0 0 -95vmax; background: repeating-conic-gradient(rgba(255,210,63,.5) 0 9deg, transparent 9deg 18deg); -webkit-mask: radial-gradient(closest-side, #000 8%, transparent 52%); mask: radial-gradient(closest-side, #000 8%, transparent 52%); animation: gira 26s linear infinite; }
-@keyframes gira { to { transform: rotate(1turn); } }
+.festa .raggi { display: none; position: absolute; left: 50%; top: calc(7vh + var(--u) * 5); width: 50vmax; height: 50vmax; margin: -25vmax 0 0 -25vmax; background: repeating-conic-gradient(rgba(255,210,63,.5) 0 9deg, transparent 9deg 18deg); -webkit-mask: radial-gradient(closest-side, #000 16%, transparent); mask: radial-gradient(closest-side, #000 16%, transparent); will-change: transform; animation: gira 26s linear infinite; }
+/* disegnati piccoli e ingranditi: a misura piena sul telefono occuperebbero decine di megabyte */
+@keyframes gira { from { transform: scale(2) rotate(0); } to { transform: scale(2) rotate(1turn); } }
 .f6 .raggi, .f5 .raggi { display: block; }
 .f5 .raggi { opacity: .5; }
 .f6 h1 { color: var(--ocra); font-size: min(calc(var(--u) * 6.6), 17.5vw, 142vw / var(--n)); }

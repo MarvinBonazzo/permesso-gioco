@@ -31,8 +31,9 @@ export async function apri(page: Page, query = ''): Promise<void> {
 }
 export const stato = (page: Page): Promise<string> => page.evaluate(() => window.permesso.state as string);
 
-/** Una partita vera vinta: le dita le muove il giocatore perfetto, ma per il gioco è una persona. Finisce sulla scheda dell'arrivo. */
-export async function vinci(page: Page, seme: number, secondi = 3): Promise<void> {
+/** Una partita vera vinta: le dita le muove il giocatore perfetto, ma per il gioco è una persona. Passata la festa finisce sulla scheda dell'arrivo
+ * (o prima sui percorsi appena aperti, se `continua` è falso). */
+export async function vinci(page: Page, seme: number, { secondi = 5, continua = true } = {}): Promise<void> {
   // tutta la partita passa in un attimo: il secondo luogo dev'essere già arrivato, sennò il gioco si ferma ad aspettarlo
   await page.waitForFunction(() => window.permesso.city.ready('lungarno'), null, { timeout: 40_000 });
   await page.evaluate(([seme, secondi]) => {
@@ -45,6 +46,8 @@ export async function vinci(page: Page, seme: number, secondi = 3): Promise<void
     for (let i = 0; i < secondi * 60; i++) g.tick(1 / 60, false);
   }, [seme, secondi]);
   expect(await stato(page)).toBe('won');
+  const sbloccati = page.getByRole('button', { name: 'Continua' });
+  if (continua && (await sbloccati.isVisible())) await sbloccati.click();
 }
 /** Chi ha già finito il primo percorso: gli altri sono aperti. */
 export async function giaArrivato(page: Page): Promise<void> {

@@ -1,6 +1,6 @@
 # Crediti
 
-Fonti e licenze di tutto quello che c'è nel gioco. Gioco, personaggi, animazioni, musica, suoni e testi sono originali; insegne e nomi delle botteghe sono inventati.
+Fonti e licenze di tutto quello che c'è nel gioco. Gioco, personaggi, animazioni, arrangiamenti, suoni e testi sono originali; insegne e nomi delle botteghe sono inventati.
 
 ## Mappe
 
@@ -143,7 +143,9 @@ Da Wikimedia Commons, usate per le texture della città o come riferimento. Sono
 
 ## Musica e suoni
 
-- Tutto sintetizzato dal codice del gioco: nessuna registrazione, nessun campione.
+- Tutto sintetizzato dal codice del gioco: nessuna registrazione, nessun campione. Gli arrangiamenti sono originali.
+- Melodie, tutte di pubblico dominio: *Tarantella napoletana* e *Quadriglia napoletana* (tradizionali), *Funiculì funiculà* (Luigi Denza, 1880), *Santa Lucia* (aria napoletana pubblicata da Teodoro Cottrau, 1849).
+- Note controllate sulle trascrizioni raccolte da [abcnotation.com](https://abcnotation.com) e [The Session](https://thesession.org).
 
 ## Programmi
 

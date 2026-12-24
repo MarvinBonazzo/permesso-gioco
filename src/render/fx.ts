@@ -42,6 +42,8 @@ interface P {
 export class Particles {
   readonly mesh: THREE.Mesh;
   private list: P[] = [];
+  /** quante sono in aria adesso */
+  get vive(): number { return this.list.length; }
   private geo = new THREE.InstancedBufferGeometry();
   private a: THREE.InstancedBufferAttribute;
   private b: THREE.InstancedBufferAttribute;

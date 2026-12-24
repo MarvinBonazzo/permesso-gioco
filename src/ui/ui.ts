@@ -438,6 +438,7 @@ function markdown(src: string): string {
     .map((l) => {
       l = l
         .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
+        .replace(/\*(\S[^*]*)\*/g, '<i>$1</i>')
         .replace(/\[([^\]]+)\]\((https?:[^)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
         .replace(/`([^`]+)`/g, '$1');
       if (/^# /.test(l)) return '';

@@ -245,6 +245,8 @@ export class App {
         if (this.state === 'title') this.start();
         else if (this.state === 'lost' && this.lostShown) this.start(this.training || undefined);
         else if (this.state === 'won' && this.ui.isOpen('aperti')) this.scheda();
+        // finché c'è da scrivere il nome, Invio porta al campo: non deve far ripartire la corsa e buttare via i punti
+        else if (this.state === 'won' && this.wonShown && this.partita) this.ui.soprannome.box.querySelector('input')?.focus();
         else if (this.state === 'won' && this.wonShown) this.start(this.training || undefined);
         else if (this.state === 'paused') this.resume();
       }
@@ -563,6 +565,7 @@ export class App {
     this.audio.win(this.sim.worn);
     this.ui.hideCards();
     this.registra();
+    this.conta();
   }
 
   score(): number {
@@ -803,7 +806,7 @@ export class App {
     // la festa: più vestiti ha addosso, più scoppia; dopo, piano, continua dietro alla scheda
     if (t > 0.55) {
       const k = t < f.dura ? 1 : t < 16 ? 0.35 : 0;
-      if (Math.random() < real * f.coriandoli * k) this.view.coriandolo(this.cam.cam, addosso);
+      for (let n = real * f.coriandoli * k + Math.random(); n >= 1; n--) this.view.coriandolo(this.cam.cam, addosso); // tanti uguale anche se il telefono fa pochi fotogrammi
       if (Math.random() < real * f.fuochi * k) this.audio.botto(this.view.fuoco(this.cam.cam, addosso));
     }
     if (!this.festeggiato && t > 0.55) {
@@ -819,14 +822,21 @@ export class App {
     }
     if (!this.contato && (t > f.dura || (this.salta && t > 1.5))) {
       this.contato = true;
-      this.conta();
+      if (this.cam.portrait) this.ui.hideCards(); // la scheda finale prende il suo posto
+      if (this.novita) {
+        this.ui.hideCards();
+        this.ui.show('aperti');
+        this.audio.aperti();
+      } else this.scheda();
     }
   }
   private salta = false;
   private festeggiato = false;
   private contato = false;
   private record = false;
-  /** Finita la festa si aggiornano i primati; se si sono appena aperti gli altri percorsi, prima si fa vedere quello. */
+  /** con questo arrivo si sono aperti gli altri percorsi: dopo la festa si fa vedere */
+  private novita = false;
+  /** I primati si salvano appena si arriva: chi chiude il gioco durante la festa non perde né punti né percorsi. */
   private conta(): void {
     const sim = this.sim, points = this.score(), r = this.primato, chiusi = this.percorsi.length < PERCORSI.length;
     this.record = !this.training && points > r.bestPoints;
@@ -838,12 +848,7 @@ export class App {
       r.bestWorn = Math.max(sim.worn, r.bestWorn);
       store(this.save);
     }
-    if (this.cam.portrait) this.ui.hideCards(); // la scheda finale prende il suo posto
-    if (chiusi && this.percorsi.length === PERCORSI.length) {
-      this.ui.hideCards();
-      this.ui.show('aperti');
-      this.audio.aperti();
-    } else this.scheda();
+    this.novita = chiusi && this.percorsi.length === PERCORSI.length;
   }
   /** la scheda dell'arrivo: punti, nome da scrivere e poi i bottoni */
   private scheda(): void {

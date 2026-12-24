@@ -122,7 +122,7 @@ function conPodio(scena: HTMLCanvasElement, podio: Riga[], posto: string): HTMLC
     }
     c.textAlign = 'left';
     c.fillStyle = VIOLA;
-    c.font = `400 44px ${GRIDO}`;
+    c.font = `700 50px ${TESTO}`;
     c.fillText(`${r.n}°`, 48, y + RIGA / 2 + 2);
     c.fillStyle = NERO;
     c.font = `700 50px ${TESTO}`;

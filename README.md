@@ -31,11 +31,27 @@ Dal [link](https://marvinbonazzo.github.io/permesso-gioco/), oppure senza intern
 | Azione | PC | Telefono |
 |---|---|---|
 | Di lato | trascina col mouse, frecce, A/D | trascina il dito |
-| Freno | S, freccia giù | dito verso il basso |
+
+Sul telefono basta tenere giù il dito e trascinarlo.
+
+## Punti
+
+| Come | Punti |
+|---|---|
+| Ogni metro | 20 |
+| Per un pelo: sfiorare un turista senza toccarlo | 100, e in serie fino a 500 |
+| Fra du' fochi: passare in mezzo a due persone vicine | 150 |
+| Dribblato: superare il calciante in maglia che ti sbarra la strada | 300 |
+| Fiorino d'oro raccolto | 100, e altri 200 se si prendono tutti e tre |
+| Panni stesi, se manca un vestito | 250 e il vestito torna addosso |
+| Panni stesi, se si è già vestiti di tutto punto | 2.000 |
+| Livello finito senza un graffio | 1.000 |
+| Arrivo | 10.000, più 2.000 per ogni vestito rimasto |
+| Arrivo senza farsi mai toccare | altri 5.000 |
 
 ## Classifica
 
-Alla fine di ogni partita si può scegliere un soprannome e mettere i punti nella classifica che vedono tutti. Il soprannome si sceglie ogni volta: con lo stesso si migliora il proprio posto, con uno nuovo se ne prende un altro. Se due telefoni usano lo stesso, accanto al secondo compare un piccolo codice.
+Alla fine di ogni partita si può scrivere un nome e mettere i punti nella classifica che vedono tutti. Ogni partita mandata è una riga: se due persone usano lo stesso nome, restano due righe con lo stesso nome e i loro punti.
 
 Non c'è un server: ogni telefono firma i suoi punti con una chiave nata lì dentro e li affida a cinque archivi pubblici della rete [Nostr](https://github.com/nostr-protocol/nips). Per questo:
 
