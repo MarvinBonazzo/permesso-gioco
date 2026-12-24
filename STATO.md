@@ -28,7 +28,7 @@ Tutto quello che è stato chiesto finora è fatto e pubblicato:
 20. [x] Corsia più larga, urti che corrispondono a quello che si vede, difficoltà di tutti i livelli alzata di poco.
 21. [x] Turisti sempre in mezzo alla loro corsia (`buildWave` in `src/game/course.ts` lavora per corsie, non per metri), circa 400 battute (`src/text/testi.ts`), quattro ostacoli nuovi (`src/render/ostacoli.ts`: piccioni, tombino, bassotto, botte), difficoltà di ogni livello alzata di poco.
 22. [x] Da Ponte Vecchio in poi molto più difficile, con quattro mosse nuove (`mimo`, `bandiera`, `trenino`, `trecarte` in `buildWave`; prove in `tests/unit/mosse.test.ts`), istruzioni solo nel primo livello (`siSpiega`), lodi e dribbling (`LODI`, `SCARTO`, `PUNTI` in `src/game/levels.ts`). I livelli 1-9 sono rimasti identici.
-23. [x] Molta più gente nei livelli 10-15 (`calca` in `src/game/levels.ts`) e, all'Inferno, solo lava accanto alla strada (`blender/inferno.py`). Salvato sul PC; per metterlo online serve il `git push`.
+23. [x] Molta più gente nei livelli 10-15 (`calca` in `src/game/levels.ts`) e, all'Inferno, solo lava accanto alla strada (`blender/inferno.py`). Pubblicato il 24 dicembre 2026.
 
 ## Come si aggiunge un percorso
 Luogo: `blender/<luogo>.py` (modello e cottura) -> `blender/<luogo>_esporta.py` -> `node scripts/impacchetta.mjs <luogo>` -> `public/citta/<luogo>/`.
