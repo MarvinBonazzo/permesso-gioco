@@ -20,6 +20,9 @@ Lavoro in corso, un pezzo alla volta, pubblicando ogni pezzo finito:
 - Piante vere in `.cache/osm/{signoria,ponte}.json` (disegno con `.cache/osm/pianta.py`). Asse del piazzale a 18,9 gradi da nord; facciate a circa 13 m l'una dall'altra; lo spigolo di Palazzo Vecchio sporge fino all'asse.
 - Foto: `.cache/foto/Façana_de_les_porxades_dels_Uffizi_de_Florència.jpg` (campata intera, quasi frontale), `Uffizi_13398546573.jpg` (pilastri con le statue), `2016_Piazzale_degli_Uffizi.jpg` (inquadratura di riferimento). Liste in `.cache/commons`, fogli con `.cache/fogli.py`.
 
+- Altre foto gia' scaricate: `Palazzo_Vecchio_panorama_verticale.jpg` (prospetto con la torre, la migliore), `Palacio_Viejo_..._DD_97.jpg`, `Firenze_Palazzo_Vecchio_Esterno_Lato_Ovest_7.jpg`, `Firenze_loggia_dei_lanzi_2020_03.jpg` (prospetto senza folla). Lato sud del palazzo: riusare le colonne di finestre di sinistra della facciata.
+- Misure vere: palazzo largo 45 m, merli a 43 m, torre 94 m; loggia larga circa 38 m, alta 21 m; campata degli Uffizi circa 11 m, gronda a circa 20 m.
+
 ## Finito
 - Sei livelli in due luoghi: via dei Servi (1-3) e Lungarno davanti agli Uffizi, verso est (4-5) e verso Ponte Vecchio (6).
 - Sconfitta con censura, vittoria al banchino, allenamento, pausa, crediti, immagine da condividere, audio sintetizzato.
