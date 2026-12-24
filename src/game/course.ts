@@ -13,7 +13,7 @@
  * E dietro a un varco unico non c'è nessuno nascosto: vedi `STRETTOIA`.
  */
 import { Rng, clamp, lerp, smooth } from './rng';
-import { CORSIA, CORSIE, COURSE_LEN, LANE_HALF, LEVELS, MURO, PERCORSO, PLAYER, PORTA, STRETTOIA, levelAt, scegliPercorso, speedAt, type LevelDef, type Pattern, type PercorsoId } from './levels';
+import { CORSIA, CORSIE, COURSE_LEN, LANE_HALF, LEVELS, MURO, PERCORSO, PLAYER, TAPPA, percorsoDiTappa, PORTA, STRETTOIA, levelAt, scegliPercorso, speedAt, type LevelDef, type Pattern, type PercorsoId } from './levels';
 
 export const KINDS = [
   'selfie', 'mappa', 'gelato', 'trolley', 'cappellone', 'guida', 'fotografo',
@@ -289,14 +289,26 @@ function nominalTimeline(): Float32Array {
   return Float32Array.from(arr);
 }
 export let NOMINAL_S = nominalTimeline();
-const TABELLE = new Map<PercorsoId, Float32Array>([[PERCORSO.id, NOMINAL_S]]);
+const TABELLE = new Map<string, Float32Array>([[PERCORSO.id, NOMINAL_S]]);
 
-/** Cambia percorso: livelli, lunghezza e tabella dei tempi. */
-export function usaPercorso(id: PercorsoId): void {
-  if (id === PERCORSO.id) return;
-  scegliPercorso(id);
-  NOMINAL_S = TABELLE.get(PERCORSO.id) ?? nominalTimeline();
-  TABELLE.set(PERCORSO.id, NOMINAL_S);
+/** Cambia percorso: livelli, lunghezza e tabella dei tempi. `tappa`: quella della corsa infinita, se è lì che si corre. */
+export function usaPercorso(id: PercorsoId, tappa = -1): void {
+  if (id === PERCORSO.id && tappa === TAPPA) return;
+  scegliPercorso(id, tappa);
+  const chiave = tappa < 0 ? id : `${id}/${tappa}`;
+  NOMINAL_S = TABELLE.get(chiave) ?? nominalTimeline();
+  TABELLE.set(chiave, NOMINAL_S);
+}
+export const usaTappa = (tappa: number): void => usaPercorso(percorsoDiTappa(tappa), tappa);
+/** Ogni tappa ha il suo seme, sempre lo stesso per la stessa partita. */
+export const semeDiTappa = (seme: number, tappa: number): number => (Math.imul(seme ^ (tappa * 0x9e3779b1), 0x85ebca6b) >>> 1) + 1;
+/** Prepara una tappa della corsa infinita senza toccare il percorso su cui si sta correndo. */
+export function generaTappa(tappa: number, seme: number): Course {
+  const id = PERCORSO.id, era = TAPPA;
+  usaTappa(tappa);
+  const c = generateCourse(semeDiTappa(seme, tappa));
+  usaPercorso(id, era);
+  return c;
 }
 
 export function nominalTimeAt(s: number): number {
@@ -639,7 +651,7 @@ function buildWave(c: Ctx, pattern: Pattern, g: number): TouristDef[] {
     }
     case 'comitiva': {
       // la guida con l'ombrello davanti, tre file dietro; il varco scorre di una corsia
-      const rows = lv.id >= 6 ? 3 : rng.int(2, 3), s0 = rng.sign(), drift = dentro(g + s0) ? s0 : -s0;
+      const rows = (lv.grado ?? lv.id) >= 6 ? 3 : rng.int(2, 3), s0 = rng.sign(), drift = dentro(g + s0) ? s0 : -s0;
       const to = rng.range(0.35, 0.55), d = rng.range(0.6, 0.85), warn = warnFor(c);
       for (let r = 0; r < rows; r++) {
         for (const i of riempi(c, g, lv.fill)) {
@@ -656,7 +668,7 @@ function buildWave(c: Ctx, pattern: Pattern, g: number): TouristDef[] {
     }
     case 'attraversa': {
       // taglia la strada in diagonale: bisogna passargli dietro (o davanti)
-      const n = lv.id >= 6 ? 2 : rng.int(1, 2);
+      const n = (lv.grado ?? lv.id) >= 6 ? 2 : rng.int(1, 2);
       for (let k = 0; k < n; k++) {
         const i = k === 0 ? blocco : g - Math.sign(blocco - g);
         if (!dentro(i)) continue;
@@ -707,7 +719,7 @@ function buildWave(c: Ctx, pattern: Pattern, g: number): TouristDef[] {
       const per = rng.range(1.3, 1.8), i = blocco, dir = dentro(i + 1) && dentro(i - 1) ? (rng.chance(0.7) ? Math.sign(g - i) : rng.sign()) : dentro(i + 1) ? 1 : -1;
       add(mk(c, 'telefono', i, { w: w * 0.95, onda: { passo: dir * CORSIA, per, fine: rng.range(0.32, 0.46), warn: warnFor(c) } }));
       const j = g - Math.sign(i - g);
-      if (lv.id >= 4 && dentro(j) && rng.chance(0.55)) {
+      if ((lv.grado ?? lv.id) >= 4 && dentro(j) && rng.chance(0.55)) {
         const v = dentro(2 * j - g) ? 2 * j - g : g;
         add(mk(c, 'telefono', j, { w: w * 0.95, sc: c.sc + 0.8, onda: { passo: CORSIE[v] - CORSIE[j], per, fine: rng.range(0.32, 0.46), warn: warnFor(c) } }));
       }
@@ -727,7 +739,7 @@ function buildWave(c: Ctx, pattern: Pattern, g: number): TouristDef[] {
     }
     case 'catena': {
       // amici per mano che cantano, uno per corsia: vanno tutti insieme da una parte e poi tornano, come un cancello
-      const side = lato(2), posti = side > 0 ? ULTIMA - g : g, n = posti >= 3 && lv.id >= 5 && rng.chance(0.5) ? 3 : 2;
+      const side = lato(2), posti = side > 0 ? ULTIMA - g : g, n = posti >= 3 && (lv.grado ?? lv.id) >= 5 && rng.chance(0.5) ? 3 : 2;
       const to = rng.range(0.36, 0.5), d = rng.range(0.5, 0.65), warn = warnFor(c), pausa = rng.range(0.05, 0.2);
       const primo = side > 0 ? g + 1 : g - n;
       for (let k = 0; k < n; k++) {
@@ -795,7 +807,7 @@ function buildWave(c: Ctx, pattern: Pattern, g: number): TouristDef[] {
     }
     case 'piccioni': {
       // beccano le briciole in mezzo a una corsia; all'ultimo s'alzano tutti insieme e vanno a posarsi in quella accanto
-      const file = riempi(c, g, lv.fill), due = lv.id >= 4 && rng.chance(0.4) ? g - Math.sign(blocco - g) : -1;
+      const file = riempi(c, g, lv.fill), due = (lv.grado ?? lv.id) >= 4 && rng.chance(0.4) ? g - Math.sign(blocco - g) : -1;
       for (const i of file) {
         if (i !== blocco && i !== due) { add(mk(c, walker(), i, { w, sc: c.sc + rng.range(-0.3, 0.4) })); continue; }
         const t = mk(c, 'zaino', i, { hw: 0.42, w: 0, stop: 60, cosa: 'piccioni' });
@@ -809,7 +821,7 @@ function buildWave(c: Ctx, pattern: Pattern, g: number): TouristDef[] {
       // la corsia più comoda pare libera, ma c'è un tombino: il coperchio balla, e salta fuori chi ci lavora
       const altre = TUTTE.filter((i) => Math.abs(i - g) > 1), from = rng.range(0.32, 0.46);
       const falsa = altre.reduce((a, b) => (Math.abs(b - c.prev) < Math.abs(a - c.prev) ? b : a));
-      for (const i of riempi(c, g, lv.id < 4 ? lv.fill : 1, [falsa])) ts.push(mk(c, walker(), i, { w: 1.0 }));
+      for (const i of riempi(c, g, (lv.grado ?? lv.id) < 4 ? lv.fill : 1, [falsa])) ts.push(mk(c, walker(), i, { w: 1.0 }));
       ts.push(mk(c, 'zaino', falsa, { hw: 0.4, w: 0, stop: 60, cosa: 'tombino', fuoco: { from, to: -0.5, warn: rng.range(0.6, 0.78) } }));
       break;
     }

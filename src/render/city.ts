@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import type { City } from './cityApi';
 import type { LightRig } from './charMaterial';
 import { frameAt, SWAP_S, type WorldId } from './path';
-import { PERCORSO, scegliPercorso } from '../game/levels';
+import { PERCORSO, scegliPercorso, TAPPA } from '../game/levels';
 import { creaCielo, COMUNI, FOSCHIA_SERA, matCotto, matFacciata, matFoto, matKit, matRiva, matTerra } from './cityMat';
 import { matAcqua } from './acqua';
 import { matOmbraTransenne, matTransenne } from './transenne';
@@ -172,10 +172,10 @@ export async function createCity(r: THREE.WebGLRenderer, progress: (k: number) =
   m.conCalma();
   progress(1);
   // come si attacca il sottopasso del Lungarno a quello di via dei Servi
-  const era = PERCORSO.id;
+  const era = PERCORSO.id, tappa = TAPPA;
   scegliPercorso('duomo');
   const a = frameAt(SWAP_S - 1e-6), b = frameAt(SWAP_S);
-  scegliPercorso(era);
+  scegliPercorso(era, tappa);
   const giro = a.yaw - b.yaw;
   const unione = new THREE.Matrix4().makeRotationY(giro).setPosition(a.x - (Math.cos(giro) * b.x + Math.sin(giro) * b.z), 0, a.z - (-Math.sin(giro) * b.x + Math.cos(giro) * b.z));
   const inversa = unione.clone().invert();

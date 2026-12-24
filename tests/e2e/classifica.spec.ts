@@ -4,7 +4,7 @@ import { sha256 } from '@noble/hashes/sha2.js';
 import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js';
 import type { Locator, Page, WebSocketRoute } from '@playwright/test';
 import { chiaveNome, etichetta, scheda, scriviVoce } from '../../src/classifica/regole';
-import { expect, test, vinci } from './base';
+import { expect, giaArrivato, test, vinci } from './base';
 
 hashes.sha256 = sha256;
 type Msg = { id: string; pubkey: string; created_at: number; kind: number; tags: string[][]; content: string; sig: string };
@@ -230,4 +230,29 @@ test('senza rete la classifica lo dice e il gioco va avanti', async ({ page }) =
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Riprova' }).click();
   await page.waitForFunction(() => window.permesso.state === 'run', null, { timeout: 3000 });
+});
+
+test('la corsa infinita ha la sua classifica: contano i metri fatti', async ({ page }) => {
+  const dentro: Msg[] = [altro('Nora', 43200, { metri: 600, vestiti: 4 })];
+  await archivio(page, dentro);
+  await giaArrivato(page, true);
+  await vai(page);
+  await page.locator('.titolo').getByRole('button', { name: 'Corsa infinita' }).click();
+  const mia = await perdi(page, 4245);
+  await page.getByRole('button', { name: 'Mettiti in classifica' }).click();
+  const schede = pannello(page).locator('.percorsi button');
+  await expect(schede).toHaveCount(5);
+  for (const b of await schede.all()) await expect(b).toBeInViewport({ ratio: 1 });
+  await expect(schede.last()).toHaveAttribute('aria-pressed', 'true');
+  await pannello(page).getByLabel(DOMANDA).fill('Gosto');
+  await invio(pannello(page)).click();
+  const ora = pannello(page).locator('.lista .ora');
+  await expect(ora).toContainText('Gosto');
+  await expect(ora).toContainText(`${mia.metri} metri`);
+  await expect(pannello(page).locator('.lista li')).toHaveCount(1); // Nora sta nella classifica del primo percorso
+  expect(dentro.at(-1)!.tags[0][1]).toContain(scheda('infinita'));
+  for (const b of await sotto(page).getByRole('button').all()) await expect(b).toBeInViewport({ ratio: 1 });
+  await schede.first().click();
+  await expect(pannello(page).locator('.lista li')).toHaveCount(1);
+  await expect(pannello(page).locator('.lista')).toContainText('Nora');
 });

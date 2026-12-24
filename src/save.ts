@@ -1,5 +1,5 @@
 /** Record e preferenze. Se il browser blocca localStorage si gioca lo stesso. */
-import { PERCORSI, type PercorsoId } from './game/levels';
+import { MODI, PERCORSI, type ModoId, type PercorsoId } from './game/levels';
 
 /** quello che si ricorda di un percorso */
 export interface Primato {
@@ -14,8 +14,8 @@ export interface Primato {
 /** I primati del primo percorso stanno direttamente qui, come nella prima versione del gioco; gli altri in `altri`. */
 export interface Save extends Primato {
   muted: boolean;
-  percorso: PercorsoId;
-  altri: Partial<Record<PercorsoId, Primato>>;
+  percorso: ModoId;
+  altri: Partial<Record<ModoId, Primato>>;
   /** la botola del percorso segreto si è già fatta vedere */
   botola?: boolean;
   /** con quali regole sono contati i punti */
@@ -31,7 +31,7 @@ export function load(): Save {
     const raw = localStorage.getItem(KEY);
     if (raw) {
       const s: Save = { ...nuovo(), regole: 1, ...(JSON.parse(raw) as Partial<Save>) };
-      if (!PERCORSI.some((p) => p.id === s.percorso)) s.percorso = 'duomo';
+      if (!MODI.includes(s.percorso)) s.percorso = 'duomo';
       if (typeof s.altri !== 'object' || !s.altri) s.altri = {};
       if (s.regole !== REGOLE) {
         // i punti si contano in un altro modo: quelli vecchi non sarebbero più confrontabili. Metri, vittorie e livelli restano
@@ -61,7 +61,7 @@ export function apertoSegreto(s: Save, id: PercorsoId): boolean {
   const prima = PERCORSI[PERCORSI.findIndex((p) => p.id === id) - 1];
   return !!prima && (s.altri[prima.id]?.wins ?? 0) > 0;
 }
-export function primato(s: Save, id: PercorsoId): Primato {
+export function primato(s: Save, id: ModoId): Primato {
   if (id === 'duomo') return s;
-  return (s.altri[id] ??= vuoto(PERCORSI.find((p) => p.id === id)!.livelli[0].id));
+  return (s.altri[id] ??= vuoto(PERCORSI.find((p) => p.id === id)?.livelli[0].id ?? 1));
 }

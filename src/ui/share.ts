@@ -1,6 +1,6 @@
 /** Immagine da condividere, fatta sul momento: la scena com'è adesso, più il risultato. */
 import type { App } from '../app';
-import { COURSE_LEN, PERCORSO } from '../game/levels';
+import { COURSE_LEN, modo, PERCORSO } from '../game/levels';
 import { TESTI } from '../text/testi';
 import { cieloStellato } from './stelle';
 import type { Riga } from './soprannome';
@@ -85,7 +85,7 @@ export function componi(app: App): HTMLCanvasElement {
   velo(H, H - 470, 0.6);
   grida(c, TESTI.titolo, W / 2, 168, 132, OCRA, -4);
   const chi = app.chi; // il soprannome scelto per questa partita, se c'è
-  nastro(c, (chi ? `${chi}  •  ` : '') + TESTI.percorsi[PERCORSO.id].nome, W / 2, 240, 40, VIOLA, CARTA, -4);
+  nastro(c, (chi ? `${chi}  •  ` : '') + TESTI.percorsi[modo()].nome, W / 2, 240, 40, VIOLA, CARTA, -4);
   if (vinto) {
     const rr = righe(c, TESTI.titoloFinale(sim.worn, PERCORSO.id === 'inferno').toUpperCase(), 92, W - 130);
     rr.forEach((r, i) => grida(c, r, W / 2, H - 180 - (rr.length - 1 - i) * 92, 92, CARTA, -2));
@@ -94,7 +94,7 @@ export function componi(app: App): HTMLCanvasElement {
     const m = Math.max(1, Math.ceil(COURSE_LEN - sim.s));
     grida(c, 'T’HANNO VISTO', W / 2, H - 300, 128, '#fff', -3);
     grida(c, 'I’ PIPINO!', W / 2, H - 178, 128, '#fff', -3);
-    nastro(c, `${TESTI.sconfittaSotto(m)}  •  ${mille(app.score())} punti`, W / 2, H - 92, 48, GIGLIO);
+    nastro(c, modo() === 'infinita' ? TESTI.infinita.fine(Math.floor(sim.metri), app.score(), false) : `${TESTI.sconfittaSotto(m)}  •  ${mille(app.score())} punti`, W / 2, H - 92, 48, GIGLIO);
   }
   return app.esito?.podio?.length ? conPodio(tela, app.esito.podio, app.esito.posto ?? '') : tela;
 }
@@ -137,7 +137,8 @@ function conPodio(scena: HTMLCanvasElement, podio: Riga[], posto: string): HTMLC
 
 export async function shareResult(app: App): Promise<void> {
   await Promise.all([document.fonts.load(`400 90px ${GRIDO}`), document.fonts.load(`700 40px ${TESTO}`)]).catch(() => undefined);
-  const testo = TESTI.condivisione(app.sim.state === 'won', Math.max(1, Math.ceil(COURSE_LEN - app.sim.s)), TESTI.titoloFinale(app.sim.worn, PERCORSO.id === 'inferno'), mille(app.score()), app.esito?.posto ?? '');
+  const testo = modo() === 'infinita' ? TESTI.infinita.condivisione(mille(Math.floor(app.sim.metri)), mille(app.score()), app.esito?.posto ?? '')
+    : TESTI.condivisione(app.sim.state === 'won', Math.max(1, Math.ceil(COURSE_LEN - app.sim.s)), TESTI.titoloFinale(app.sim.worn, PERCORSO.id === 'inferno'), mille(app.score()), app.esito?.posto ?? '');
   const tela = componi(app);
   const blob = await new Promise<Blob | null>((ok) => tela.toBlob(ok, 'image/jpeg', 0.9));
   if (!blob) return;

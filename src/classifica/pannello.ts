@@ -1,5 +1,5 @@
 /** La schermata della classifica e l'invio dei punti. Si carica solo quando serve. */
-import type { PercorsoId } from '../game/levels';
+import type { ModoId } from '../game/levels';
 import { TESTI } from '../text/testi';
 import { Soprannome, type Esito, type Riga } from '../ui/soprannome';
 import { chiavePubblica, chiSono, pubblica, scarica, type Classifica } from './archivio';
@@ -17,13 +17,13 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, testo: s
 }
 const punti = (n: number): string => String(n).replace(/\B(?=(\d{3})+$)/g, '.');
 
-const viste = new Map<PercorsoId, Classifica>();
+const viste = new Map<ModoId, Classifica>();
 let giro = 0;
 
 /** la riga dell'ultima partita mandata: resta sempre in vista */
 let ultima = '';
 /** Mette in classifica la partita col nome scelto e dice a che posto è arrivata. */
-export async function condividi(percorso: PercorsoId, partita: string, nome: string, v: Impresa): Promise<Esito> {
+export async function condividi(percorso: ModoId, partita: string, nome: string, v: Impresa): Promise<Esito> {
   const c = await pubblica(percorso, partita, nome, v);
   if (!c.presa) return { ok: false, testo: T.errori.rete };
   const l = await scarica(percorso);
@@ -38,8 +38,8 @@ export async function condividi(percorso: PercorsoId, partita: string, nome: str
 
 export interface Apertura {
   /** quale classifica si vede per prima, e fra quali si può scegliere */
-  percorso: PercorsoId;
-  aperti: readonly PercorsoId[];
+  percorso: ModoId;
+  aperti: readonly ModoId[];
   /** punti della partita appena finita, se è ancora da mandare */
   punti: number | null;
   /** la partita è appena andata in classifica: com'è finita */
@@ -91,7 +91,7 @@ export async function apri(box: HTMLElement, o: Apertura): Promise<void> {
     }).pronto();
   }
 
-  const mostra = async (p: PercorsoId): Promise<void> => {
+  const mostra = async (p: ModoId): Promise<void> => {
     percorso = p;
     const mio = ++giro;
     for (const { b, id } of bottoni) b.setAttribute('aria-pressed', String(id === p));

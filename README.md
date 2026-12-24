@@ -16,6 +16,8 @@ Un fiorentino, centinaia di metri di turisti e un panino al lampredotto che si f
 
 All'inizio c'è solo il primo: chi arriva in fondo apre gli altri due. Si va dal più facile al più cattivo, ma un passaggio senza urti c'è sempre. E chi batte anche Ponte Vecchio guardi bene dove mette i piedi…
 
+Insieme agli altri due si apre la **corsa infinita**: tutti i luoghi in fila, uno dopo l'altro, coi vestiti e i punti che restano addosso. Si va sempre più svelti, la gente è sempre più fitta, e finito il giro si ricomincia più forte. Non c'è un arrivo: contano i metri fatti prima di restare ignudi, e c'è una classifica apposta.
+
 ![I tre percorsi](docs/percorsi.jpg)
 
 ## Chi s'incontra

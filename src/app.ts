@@ -1,7 +1,8 @@
 /** Direttore d'orchestra: stati, tempo, eventi della simulazione, camera e schermate. */
 import * as THREE from 'three';
-import { generateCourse, usaPercorso, type Course } from './game/course';
-import { COURSE_LEN, GARMENTS, LEVELS, livello, PERCORSI, PERCORSO, siSpiega, percorsoDi, PUNTI, puntiPelo, TELEFONO, type PercorsoId } from './game/levels';
+import { generaTappa, generateCourse, usaPercorso, usaTappa, type Course } from './game/course';
+import { COURSE_LEN, GARMENTS, LEVELS, livello, livelliInfiniti, MODI, modo, PERCORSI, PERCORSO, percorsoDi, percorsoDiTappa, PUNTI, puntiPelo, siSpiega, TAPPA, TELEFONO, type ModoId, type PercorsoId } from './game/levels';
+import { Tappe } from './game/tappe';
 import { Sim, STEP, type Premio, type SimEvent, type SimOptions } from './game/sim';
 import { makeBot, type Bot, type BotKind } from './game/bots';
 import { GameView } from './render/view';
@@ -25,9 +26,9 @@ export type AppState = 'load' | 'title' | 'run' | 'paused' | 'lost' | 'won' | 'm
 const params = new URLSearchParams(location.search);
 /** dove ci si ferma ad aspettare il Lungarno, se la rete è lenta */
 const ATTESA_S = 259;
-const inizio = (id: PercorsoId): WorldId => mondoDi(PERCORSI.find((p) => p.id === id)!.livelli[0].place);
+const inizio = (id: ModoId): WorldId => mondoDi(PERCORSI.find((p) => p.id === (id === 'infinita' ? percorsoDiTappa(0) : id))!.livelli[0].place);
 /** percorso chiesto dall'indirizzo: serve ai test e a chi condivide un link */
-const CHIESTO = PERCORSI.find((p) => p.id === params.get('percorso'))?.id ?? (params.get('level') ? percorsoDi(Number(params.get('level'))) : null);
+const CHIESTO: ModoId | null = MODI.find((p) => p === params.get('percorso')) ?? (params.get('level') ? percorsoDi(Number(params.get('level'))) : null);
 
 /** partite truccate dall'indirizzo (prove, allenamenti, aiuti): non valgono per la classifica */
 const TRUCCATA = ['bot', 'seed', 'level', 'speed', 'vestiti', 'fino'].some((k) => params.has(k));
@@ -42,6 +43,8 @@ const FESTA = [
   { coriandoli: 34, fuochi: 2.1, dura: 3.8 },
   { coriandoli: 46, fuochi: 3.6, dura: 4.6 },
 ] as const;
+/** corsa infinita: il sipario si chiude e si riapre in questi secondi, e ogni tanti metri si festeggia */
+const SIPARIO = { chiude: 0.42, apre: 0.5 } as const, TRAGUARDI = 1000;
 /** quando capitano insieme, la scritta del premio che pesa di più vince */
 const PESO: Record<Premio, number> = { fiorino: 1, scarto: 3.5, infilata: 4, mimo: 5.5, bravo: 6.5, calciante: 5, tris: 6, pieno: 7, pulito: 8, intatto: 9 };
 
@@ -55,7 +58,7 @@ export class App {
   readonly quality: Quality;
   save: Save = load();
   /** percorso scelto sul titolo: vale appena il suo luogo è pronto */
-  percorso: PercorsoId = CHIESTO ?? (sbloccati(this.save) ? this.save.percorso : PERCORSI[0].id);
+  percorso: ModoId = CHIESTO ?? (sbloccati(this.save) ? this.save.percorso : PERCORSI[0].id);
   state: AppState = 'load';
   view!: GameView;
   city!: City;
@@ -83,6 +86,10 @@ export class App {
   private laughed = false;
   private wonShown = false;
   private brindato = false;
+  private readonly tappe = new Tappe();
+  /** quanto è chiuso il sipario fra una tappa e l'altra, 0..1 */
+  private sipario = 0;
+  private migliaia = 0;
   private place = '';
   private contextLost = false;
   private attesa = false;
@@ -139,7 +146,7 @@ export class App {
     this.ui.prova(true);
     this.audio.setMuted(this.save.muted || params.has('mute'));
     this.ui.setMuted(this.save.muted);
-    usaPercorso(this.percorso);
+    this.scegli(this.percorso);
     this.city = await createCity(this.renderer, (k) => this.ui.progress(k), inizio(this.percorso));
     const cast = greyCast();
     this.view = new GameView(cast, this.city);
@@ -285,25 +292,27 @@ export class App {
   }
 
   /** Chi non è mai arrivato in fondo ha solo il primo percorso; poi si aprono anche gli altri. */
-  private get percorsi(): PercorsoId[] {
+  private get percorsi(): ModoId[] {
     const tutti = params.has('tutto') || sbloccati(this.save);
-    return PERCORSI.filter((p, i) => p.id === CHIESTO || (p.segreto ? params.has('tutto') || apertoSegreto(this.save, p.id) : tutti || i === 0)).map((p) => p.id);
+    const p: ModoId[] = PERCORSI.filter((p, i) => p.id === CHIESTO || (p.segreto ? params.has('tutto') || apertoSegreto(this.save, p.id) : tutti || i === 0)).map((p) => p.id);
+    return tutti || CHIESTO === 'infinita' ? [...p, 'infinita'] : p;
   }
   /** i livelli da provare in allenamento: quelli già raggiunti, e il primo di ogni percorso */
   private aperto = (id: PercorsoId, n: number): boolean =>
     params.has('tutto') || n <= primato(this.save, id).reached || n === PERCORSI.find((p) => p.id === id)!.livelli[0].id;
   /** il percorso che viene dopo questo */
   private get dopo(): PercorsoId | undefined {
+    if (TAPPA >= 0) return undefined;
     const n = PERCORSI[PERCORSI.findIndex((p) => p.id === PERCORSO.id) + 1]?.id;
     return n && this.percorsi.includes(n) ? n : undefined;
   }
   /** i primati del percorso su cui si sta giocando */
   get primato(): Primato {
-    return primato(this.save, PERCORSO.id);
+    return primato(this.save, modo());
   }
 
   /** Cambia percorso: il luogo si scarica (la prima volta) e compare dietro al titolo. */
-  async cambia(id: PercorsoId, subito = false): Promise<void> {
+  async cambia(id: ModoId, subito = false): Promise<void> {
     this.percorso = id;
     this.save.percorso = id;
     store(this.save);
@@ -312,15 +321,21 @@ export class App {
     this.ui.setPercorso(id, this.city.ready(w) ? 1 : 0);
     if (!this.city.ready(w)) await this.city.load(w, (k) => { if (this.percorso === id) this.ui.setPercorso(id, k); });
     // intanto può aver cambiato idea, o essere già partito
-    if (this.percorso === id && this.state === 'title' && PERCORSO.id !== id) this.home();
+    if (this.percorso === id && this.state === 'title' && modo() !== id) this.home();
   }
   /** Mette in scena il percorso scelto; quello che gli serve più avanti si scarica mentre si gioca. */
-  private applica(id: PercorsoId): void {
-    if (PERCORSO.id !== id || !this.course) {
-      usaPercorso(id);
-      this.pronto = null;
-    }
-    for (const l of PERCORSO.livelli) void this.city.load(mondoDi(l.place));
+  private applica(id: ModoId): void {
+    this.scegli(id);
+    if (this.pronto?.modo !== id) this.pronto = null;
+    this.precarica();
+  }
+  private scegli(id: ModoId): void {
+    if (id === 'infinita') usaTappa(0);
+    else usaPercorso(id);
+  }
+  private precarica(): void {
+    const livelli = TAPPA < 0 ? LEVELS : [...LEVELS, ...livelliInfiniti(TAPPA + 1)];
+    for (const l of livelli) void this.city.load(mondoDi(l.place));
   }
 
   /** Chiude un pannello: si torna alla scena finale se si veniva da lì, sennò al titolo. */
@@ -333,6 +348,8 @@ export class App {
   }
   home(): void {
     this.daDove = 'title';
+    this.tenda(0);
+    this.ui.wait((this.attesa = false), '');
     if (this.city.ready(inizio(this.percorso))) this.applica(this.percorso);
     this.ui.setPercorso(this.percorso);
     // i percorsi aperti e mai provati si fanno notare
@@ -342,7 +359,7 @@ export class App {
     this.training = 0;
     this.controls.enabled = false;
     this.seed = 1;
-    this.course = generateCourse(this.seed);
+    this.course = this.nuova(this.seed);
     this.sim = new Sim(this.course);
     this.sim.events.length = 0;
     this.view.reset(undefined, this.course);
@@ -355,7 +372,7 @@ export class App {
     this.ui.show('title');
     this.audio.menu();
     const r = this.primato;
-    this.ui.setRecord(r.games ? (r.wins ? `${TESTI.record}: ${r.bestPoints} punti, ${r.bestWorn} vestiti su 6` : `${TESTI.record}: ${Math.floor(r.bestMeters)} metri su ${COURSE_LEN}`) : '');
+    this.ui.setRecord(r.games ? (TAPPA >= 0 ? TESTI.infinita.record(Math.floor(r.bestMeters), r.bestPoints) : r.wins ? `${TESTI.record}: ${r.bestPoints} punti, ${r.bestWorn} vestiti su 6` : `${TESTI.record}: ${Math.floor(r.bestMeters)} metri su ${COURSE_LEN}`) : '');
     setTimeout(() => this.prepara(), 500);
     // chi aveva già battuto l'ultimo percorso prima che ci fosse quello segreto
     if (!this.bot && !this.botKind && !this.save.botola && !CHIESTO && !params.has('tutto') && PERCORSI.some((p) => p.segreto && apertoSegreto(this.save, p.id))) {
@@ -365,14 +382,23 @@ export class App {
   }
 
   /** la prossima partita si prepara mentre si guarda il titolo o si è appena perso: su un telefono lento ci vuole mezzo secondo */
-  private pronto: Course | null = null;
+  private pronto: { modo: ModoId; seme: number; corso: Course } | null = null;
   private prepara(): void {
-    if ((this.state === 'title' || (this.state === 'lost' && !this.training)) && !this.pronto) this.pronto = generateCourse(((Math.random() * 0x7fffffff) | 0) + 1);
+    if ((this.state !== 'title' && (this.state !== 'lost' || this.training)) || this.pronto) return;
+    const seme = this.unSeme();
+    this.pronto = { modo: modo(), seme, corso: this.nuova(seme) };
+  }
+  private unSeme(): number {
+    return ((Math.random() * 0x7fffffff) | 0) + 1;
+  }
+  /** la partita di quel seme, dal primo metro: nella corsa infinita è la prima tappa, a qualunque punto si sia adesso */
+  private nuova(seme: number): Course {
+    return TAPPA < 0 ? generateCourse(seme) : generaTappa(0, seme);
   }
 
   start(level?: number, seed?: number): void {
-    const id = level ? percorsoDi(level) : this.percorso;
-    const l0 = PERCORSI.find((p) => p.id === id)!.livelli.find((l) => l.id === level);
+    const id: ModoId = level ? percorsoDi(level) : this.percorso;
+    const l0 = PERCORSI.find((p) => p.id === id)?.livelli.find((l) => l.id === level);
     const luogo = l0 ? mondoDi(l0.place) : inizio(id);
     if (!this.city.ready(luogo)) {
       // percorso o allenamento chiesto prima che il luogo sia arrivato
@@ -391,8 +417,11 @@ export class App {
     this.training = level ?? 0;
     const p = seed === undefined ? this.pronto : null;
     this.pronto = null;
-    this.seed = p?.seed ?? seed ?? ((Math.random() * 0x7fffffff) | 0) + 1;
-    this.course = p ?? generateCourse(this.seed);
+    this.seed = p?.seme ?? seed ?? this.unSeme();
+    this.course = p?.corso ?? this.nuova(this.seed);
+    if (TAPPA >= 0) this.tappe.chiedi(TAPPA + 1, this.seed);
+    this.tenda(0);
+    this.migliaia = 0;
     const opts: SimOptions = level ? { startLevel: level, endLevel: params.has('fino') ? LEVELS[LEVELS.length - 1].id : level } : {};
     if (this.dito) opts.grazia = TELEFONO.grazia;
     this.sim = new Sim(this.course, opts);
@@ -423,10 +452,64 @@ export class App {
     (document.activeElement as HTMLElement | null)?.blur?.();
     this.ui.hideCards();
     this.ui.setWorn(worn, false);
+    this.ui.setConto(TAPPA >= 0);
     this.ui.show(null);
     this.audio.unlock();
-    this.audio.start(this.sim.level.id, this.sim.s / COURSE_LEN);
+    this.audio.start(this.sim.level.id, this.avanzata());
     this.drain();
+  }
+
+  /** a che punto si è, 0..1: la musica accelera con questo. Nella corsa infinita non arriva mai in fondo */
+  private avanzata(): number {
+    return TAPPA < 0 ? Math.min(1, this.sim.s / COURSE_LEN) : 1 - Math.exp(-this.sim.metri / 1900);
+  }
+
+  /** Corsa infinita: a sipario chiuso si passa alla tappa dopo, coi vestiti, i punti e la posizione di prima. */
+  passaTappa(): void {
+    const n = TAPPA + 1, corso = this.tappe.prendi(n, this.seed);
+    usaTappa(n);
+    this.course = corso;
+    this.sim = new Sim(corso, { ...this.sim.opts, dopo: this.sim });
+    this.bot = this.botKind ? makeBot(this.botKind, corso, this.seed + n) : null;
+    this.view.reset(this.sim.worn, corso);
+    this.acc = 0;
+    this.slow = 0;
+    this.cam.shake = 0;
+    this.tappe.chiedi(n + 1, this.seed);
+    this.precarica();
+    this.drain();
+  }
+  /** Il sipario tondo dei cartoni animati: si chiude attorno a lui e si riapre nel posto nuovo. */
+  private tenda(k: number): void {
+    if (k === this.sipario && !k) return;
+    this.sipario = k;
+    if (!k) {
+      this.canvas.style.clipPath = '';
+      return;
+    }
+    const w = this.canvas.clientWidth || innerWidth, h = this.canvas.clientHeight || innerHeight;
+    this.v.copy(this.view.hero).setY(0.9).project(this.cam.cam);
+    const x = THREE.MathUtils.clamp((this.v.x + 1) / 2, 0.1, 0.9) * w, y = THREE.MathUtils.clamp((1 - this.v.y) / 2, 0.1, 0.9) * h;
+    const largo = Math.hypot(Math.max(x, w - x), Math.max(y, h - y));
+    this.canvas.style.clipPath = `circle(${((1 - ease(k)) * largo).toFixed(1)}px at ${x.toFixed(1)}px ${y.toFixed(1)}px)`;
+  }
+  /** Fra una tappa e l'altra: il sipario si chiude negli ultimi metri, e si riapre quando il posto nuovo è pronto. */
+  private cambioTappa(real: number): void {
+    const sim = this.sim, fine = sim.state === 'won';
+    if (fine && this.sipario === 1) {
+      const pronto = this.city.ready(mondoDi(livelliInfiniti(TAPPA + 1)[0].place));
+      this.ui.wait(!pronto, TESTI.infinita.attesa);
+      if (pronto) this.passaTappa();
+      return;
+    }
+    const chiude = fine || COURSE_LEN - sim.s < sim.v * SIPARIO.chiude;
+    if (chiude || this.sipario) this.tenda(THREE.MathUtils.clamp(this.sipario + (chiude ? real / SIPARIO.chiude : -real / SIPARIO.apre), 0, 1));
+    const k = Math.floor(sim.metri / TRAGUARDI);
+    if (k > this.migliaia) {
+      this.migliaia = k;
+      this.ui.pop(TESTI.infinita.traguardo(k * TRAGUARDI), innerWidth / 2, innerHeight * 0.34, '', 'var(--ocra)');
+      this.audio.premio('tris', 0);
+    }
   }
 
   pause(): void {
@@ -481,7 +564,7 @@ export class App {
   /** Di che si parla correndo: di quanto manca, di come s'è vestiti, di dove si è, o di nulla in particolare. */
   private chiacchiera(): readonly string[] {
     const s = this.sim.s, addosso = this.sim.worn, giu = PERCORSO.id === 'inferno';
-    if (COURSE_LEN - s < 65 && Math.random() < 0.6) return TESTI.corsaQuasi;
+    if (TAPPA < 0 && COURSE_LEN - s < 65 && Math.random() < 0.6) return TESTI.corsaQuasi;
     if (addosso <= 3 && Math.random() < 0.35) return addosso === 1 ? TESTI.corsaMutande : TESTI.corsaSvestito;
     if (giu) return s > 410 ? TESTI.corsaGhiaccio : TESTI.corsaInferno;
     return Math.random() < 0.45 ? TESTI.corsaLuogo[this.sim.level.place.split('-')[0]] : TESTI.corsa;
@@ -492,10 +575,11 @@ export class App {
     switch (e.type) {
       case 'level': {
         const pl = TESTI.livelli[e.level.id - 1].luogo;
-        if (pl !== this.place) this.ui.levelCard(e.level.id);
+        const giro = Math.floor(TAPPA / PERCORSI.length) + 1;
+        if (pl !== this.place) this.ui.levelCard(e.level.id, giro > 1 && e.level === LEVELS[0] && TAPPA % PERCORSI.length === 0 ? TESTI.infinita.giro(giro) : undefined);
         this.place = pl;
         this.audio.level(e.level.id);
-        if (e.level.id > this.primato.reached) {
+        if (TAPPA < 0 && e.level.id > this.primato.reached) {
           this.primato.reached = e.level.id;
           store(this.save);
         }
@@ -548,7 +632,7 @@ export class App {
         break;
       }
       case 'lost': this.lose(); break;
-      case 'won': this.win(); break;
+      case 'won': if (TAPPA < 0) this.win(); break; // nella corsa infinita non si arriva mai: si cambia posto
       default: break;
     }
   }
@@ -583,7 +667,9 @@ export class App {
     if (!this.training) {
       const r = this.primato;
       r.games++;
-      r.bestMeters = Math.max(r.bestMeters, this.sim.s);
+      r.bestMeters = Math.max(r.bestMeters, TAPPA < 0 ? this.sim.s : this.sim.metri);
+      this.record = TAPPA >= 0 && this.score() > r.bestPoints;
+      if (this.record) r.bestPoints = this.score();
       store(this.save);
     }
   }
@@ -612,11 +698,11 @@ export class App {
 
   score(): number {
     const s = this.sim;
-    return s.points + Math.floor(Math.min(s.s, COURSE_LEN) - s.startS) * PUNTI.metro + (s.state === 'won' ? PUNTI.arrivo + s.worn * PUNTI.vestito : 0);
+    return s.points + Math.floor(s.metri) * PUNTI.metro + (s.state === 'won' && TAPPA < 0 ? PUNTI.arrivo + s.worn * PUNTI.vestito : 0);
   }
 
   /** la partita appena finita, finché non la si mette in classifica col soprannome scelto */
-  private partita: { percorso: PercorsoId; id: string; v: Impresa } | null = null;
+  private partita: { percorso: ModoId; id: string; v: Impresa } | null = null;
   /** il nome di questa partita e com'è finita in classifica: vanno anche sull'immagine da condividere */
   private nome = '';
   esito: Esito | null = null;
@@ -631,8 +717,8 @@ export class App {
     this.partita = null;
     if (this.training || this.bot || TRUCCATA) return;
     const s = this.sim, vinto = s.state === 'won';
-    this.partita = { percorso: PERCORSO.id, id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), v: { punti: this.score(), metri: Math.min(COURSE_LEN, Math.floor(s.s)), vestiti: vinto ? s.worn : 0, tempo: Math.round(s.t * 10) / 10, tel: this.dito } };
-    if (!credibile(this.partita.v, PERCORSO.id)) this.partita = null; // zero punti: non c'è niente da condividere
+    this.partita = { percorso: modo(), id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), v: { punti: this.score(), metri: Math.floor(s.metri), vestiti: vinto ? s.worn : 0, tempo: Math.round(s.tempo * 10) / 10, tel: this.dito } };
+    if (!credibile(this.partita.v, modo())) this.partita = null; // zero punti: non c'è niente da condividere
     else this.ui.setPosto(TESTI.classifica.invito);
   }
   private manda = async (nome: string): Promise<Esito> => {
@@ -683,7 +769,7 @@ export class App {
       this.quality.applica();
     }
     let dt = real * this.speed;
-    const sim = this.sim, duomo = PERCORSO.id === 'duomo';
+    let sim = this.sim, duomo = PERCORSO.id === 'duomo';
     if (this.state === 'paused') dt = 0;
     this.time += dt;
 
@@ -691,7 +777,7 @@ export class App {
     const attesa = duomo && this.state === 'run' && sim.s > ATTESA_S && !this.city.ready('lungarno');
     if (attesa !== this.attesa) {
       this.attesa = attesa;
-      this.ui.wait(attesa);
+      this.ui.wait(attesa, TESTI.attesa);
     }
     if (attesa) dt = 0;
 
@@ -703,7 +789,7 @@ export class App {
       }
       this.acc += dt * k;
       let guard = 0;
-      while (this.acc >= STEP && this.state === 'run' && guard++ < 60) {
+      while (this.acc >= STEP && this.state === 'run' && sim.state === 'run' && guard++ < 60) {
         this.acc -= STEP;
         const inp = this.bot ? this.bot.think(sim) : this.controls.poll(sim.x);
         sim.step(inp);
@@ -724,6 +810,11 @@ export class App {
     } else if (this.state === 'lost') this.lostScene(real);
     else if (this.state === 'won') this.wonScene(real);
 
+    if (TAPPA >= 0 && this.state === 'run') {
+      this.cambioTappa(dt > 0 ? real : 0);
+      ({ sim } = this); // a sipario chiuso la partita passa alla tappa dopo
+      duomo = PERCORSO.id === 'duomo';
+    }
     const view = this.view;
     const frozen = this.state === 'lost' && this.endT < 0.5 ? 0.0001 : dt;
     view.update(sim, this.state === 'lost' ? (this.endT < 0.5 ? Math.max(real * 0.9, 0.0001) : dt) : frozen, this.state === 'run' ? this.acc : 0, this.time, this.cam);
@@ -741,13 +832,13 @@ export class App {
 
     // interfaccia
     if (this.state === 'run' || this.state === 'lost') {
-      this.ui.setMeters(COURSE_LEN - sim.s);
+      this.ui.setMeters(TAPPA < 0 ? COURSE_LEN - sim.s : this.sim.metri);
     }
     this.ui.aiuto(this.state === 'run' && siSpiega(sim.startS) ? sim.s : -1);
     this.ui.updateBubble(real);
     this.controls.scale = this.metersPerPixel();
 
-    this.audio.update(real, { running: this.state === 'run', crowd: sim.tourists.length, fiume: this.fiume(s), avanti: Math.min(1, s / COURSE_LEN) });
+    this.audio.update(real, { running: this.state === 'run', crowd: sim.tourists.length, fiume: this.fiume(s), avanti: this.avanzata() });
     view.shadows = this.quality.shadows;
     ({ extras: view.vita, vicino: view.vicino, lontano: view.lontano } = this.quality.step);
     if (!draw) return;
@@ -779,7 +870,7 @@ export class App {
       // titolo: lui sta fra la scritta e i bottoni, poi l'immagine torna al centro mentre parte la corsa
       const k = c.intro;
       c.spostaX = alto ? 0 : 0.2 * k;
-      c.spostaY = alto ? (this.percorsi.length > 3 ? 0.215 : 0.175) * k : 0; // con quattro percorsi i bottoni cominciano più in alto
+      c.spostaY = alto ? (this.percorsi.length > 1 ? 0.215 : 0.175) * k : 0; // con quattro percorsi i bottoni cominciano più in alto
       return;
     }
     let x = 0, y = 0;
@@ -833,7 +924,7 @@ export class App {
     this.cam.pull = ease((t - 1.1) / 1.6) * 0.55;
     if (!this.lostShown && t > 0.85) {
       this.lostShown = true;
-      this.ui.lost(Math.max(1, Math.ceil(COURSE_LEN - this.sim.s)), '');
+      this.ui.lost(TAPPA < 0 ? TESTI.sconfittaSotto(Math.max(1, Math.ceil(COURSE_LEN - this.sim.s))) : TESTI.infinita.fine(Math.floor(this.sim.metri), this.score(), this.record));
     }
     if (!this.laughed && t > 0.95) {
       this.laughed = true;

@@ -1,6 +1,6 @@
 /** Interfaccia: pochissima roba, grande e leggibile al sole. */
 import './style.css';
-import { COURSE_LEN, GARMENTS, GUIDA, PERCORSI, type Garment, type PercorsoId } from '../game/levels';
+import { COURSE_LEN, GARMENTS, GUIDA, MODI, PERCORSI, type Garment, type ModoId, type PercorsoId } from '../game/levels';
 import { TESTI } from '../text/testi';
 import { cieloStellato } from './stelle';
 import { ICONS, LUCCHETTO, PAUSE, FIAMMA, PEPERONE, RITRATTO, SOUND_OFF, SOUND_ON } from './icons';
@@ -10,6 +10,8 @@ import FOTO_SIGNORIA from '../assets/percorsi/signoria.webp';
 import FOTO_PONTE from '../assets/percorsi/ponte.webp';
 import FOTO_INFERNO from '../assets/percorsi/inferno.webp';
 
+/** l'otto coricato della corsa infinita */
+const INFINITO = '<svg viewBox="0 0 48 24" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" aria-hidden="true"><path d="M24 12c-4-6-8-8.5-12-8.5a8.5 8.5 0 0 0 0 17c4 0 8-2.5 12-8.5s8-8.5 12-8.5a8.5 8.5 0 0 1 0 17c-4 0-8-2.5-12-8.5z"/></svg>';
 const FOTO: Partial<Record<PercorsoId, string>> = { signoria: FOTO_SIGNORIA, ponte: FOTO_PONTE };
 
 const COLORS: Record<Garment, string> = {
@@ -77,7 +79,7 @@ export class Ui {
   private bubbleT = 0;
   private lastMeters = -1;
 
-  on: Partial<Record<'play' | 'retry' | 'next' | 'mute' | 'pause' | 'resume' | 'home' | 'training' | 'credits' | 'share' | 'board' | 'back' | 'skip' | 'opened', () => void>> & { level?: (n: number) => void; route?: (id: PercorsoId) => void; nick?: (nome: string) => Promise<Esito> } = {};
+  on: Partial<Record<'play' | 'retry' | 'next' | 'mute' | 'pause' | 'resume' | 'home' | 'training' | 'credits' | 'share' | 'board' | 'back' | 'skip' | 'opened', () => void>> & { level?: (n: number) => void; route?: (id: ModoId) => void; nick?: (nome: string) => Promise<Esito> } = {};
 
   constructor() {
     const v = el('div', 'vestiti', '', this.hud);
@@ -138,6 +140,10 @@ export class Ui {
       b.querySelector('i')!.innerHTML = p.segreto ? FIAMMA.repeat(3) : PEPERONE.repeat(PERCORSI.indexOf(p) + 1);
       if (p.segreto) b.classList.add('segreto');
     }
+    // sotto, larghi: il percorso segreto (quando c'è) e la corsa infinita
+    const larghi = el('div', 'larghi', '', this.rotte), q = TESTI.percorsi.infinita;
+    const inf = this.btn(larghi, `<b>${q.nome}</b><i>${INFINITO}</i><span>${q.nota}</span>`, 'infinita', () => this.on.route?.('infinita'), 'percorso-infinita');
+    inf.before(this.rotte.querySelector('.segreto')!);
     this.btn(g, TESTI.gioca, 'bottone', () => this.on.play?.(), 'gioca');
     // su iPhone lo schermo intero si ottiene solo mettendo il gioco fra le app
     const mela = /iPhone|iPod/.test(navigator.userAgent) && !(navigator as { standalone?: boolean }).standalone;
@@ -184,6 +190,7 @@ export class Ui {
       const c = el('div', 'nuovo', `<img src="${FOTO[r.id]}" alt="" decoding="async"><i>${LUCCHETTO}</i><div><b>${q.nome}</b><span>${TESTI.apertura.livelli(n[0].id, n[n.length - 1].id)} · ${q.nota}</span></div>`, ap.querySelector('.nuovi')!);
       c.style.setProperty('--i', String(PERCORSI.indexOf(r) - 1));
     }
+    el('p', 'anche', TESTI.infinita.anche, ap);
     this.btn(ap, TESTI.apertura.continua, 'bottone', () => this.on.opened?.(), 'continua');
 
     // battuto l'ultimo: sotto Firenze c'è dell'altro
@@ -299,12 +306,19 @@ export class Ui {
     q.classList.add('on');
   }
 
+  /** cosa contano i metri in alto: quelli che mancano, o quelli già corsi */
+  setConto(corsi: boolean): void {
+    this.corsi = corsi;
+    this.lastMeters = -1;
+    this.meterBox.querySelector('span')!.textContent = corsi ? TESTI.infinita.metri : TESTI.metri;
+  }
+  private corsi = false;
   setMeters(m: number): void {
-    const v = Math.max(0, Math.ceil(m));
+    const v = Math.max(0, this.corsi ? Math.floor(m) : Math.ceil(m));
     if (v === this.lastMeters) return;
     this.lastMeters = v;
-    this.meters.innerHTML = `${v}<small>m</small>`;
-    this.meterBox.classList.toggle('vicino', v <= 50 && v > 0);
+    this.meters.innerHTML = `${this.corsi ? mille(v) : v}<small>m</small>`;
+    this.meterBox.classList.toggle('vicino', !this.corsi && v <= 50 && v > 0);
   }
   setWorn(worn: number, animate = true): void {
     this.bubble.dataset.v = String(worn);
@@ -322,9 +336,9 @@ export class Ui {
   }
 
   /** si arriva in un posto nuovo: la targa della strada e una scritta grande */
-  levelCard(id: number): void {
+  levelCard(id: number, titolo?: string): void {
     const l = TESTI.livelli[id - 1];
-    this.card.innerHTML = `<div class="grido">${l.titolo}</div>`;
+    this.card.innerHTML = `<div class="grido">${titolo ?? l.titolo}</div>`;
     retrigger(this.card);
     this.plate.textContent = l.luogo;
     retrigger(this.plate);
@@ -400,36 +414,37 @@ export class Ui {
     this.flashEl.style.opacity = String(v);
   }
   /** rete lenta: il prossimo luogo non è ancora arrivato */
-  wait(on: boolean): void {
+  wait(on: boolean, testo: string): void {
+    if (on) this.waitEl.textContent = testo;
     this.waitEl.classList.toggle('on', on);
   }
 
-  lost(m: number, line: string): void {
+  /** `sotto`: quanto mancava, o quanta strada s'è fatta */
+  lost(sotto: string): void {
     const s = this.screens.get('lost')!;
-    s.querySelector('.sotto')!.textContent = TESTI.sconfittaSotto(m);
+    s.querySelector('.sotto')!.textContent = sotto;
     const h = s.querySelector('h1')!;
     h.style.setProperty('--d', '0.12s');
     h.style.animation = 'none';
     void h.offsetWidth;
     h.style.animation = '';
     this.show('lost');
-    void line;
   }
   /** i percorsi fra cui scegliere: quale è scelto, e quanto manca se si sta ancora scaricando */
-  setPercorso(id: PercorsoId, avanza = 1): void {
-    for (const p of PERCORSI) {
-      const b = this.rotte.querySelector<HTMLElement>(`[data-id=percorso-${p.id}]`)!;
-      b.setAttribute('aria-pressed', String(p.id === id));
-      const carica = p.id === id && avanza < 1;
+  setPercorso(id: ModoId, avanza = 1): void {
+    for (const p of MODI) {
+      const b = this.rotte.querySelector<HTMLElement>(`[data-id=percorso-${p}]`)!;
+      b.setAttribute('aria-pressed', String(p === id));
+      const carica = p === id && avanza < 1;
       b.toggleAttribute('data-carica', carica);
       if (carica) b.style.setProperty('--k', avanza.toFixed(3));
     }
   }
 
   /** Finché non si è arrivati in fondo una volta il percorso è uno solo: niente da scegliere. Che se ne aprono altri è una sorpresa. */
-  setAperti(ids: readonly PercorsoId[], nuovi: readonly PercorsoId[]): void {
+  setAperti(ids: readonly ModoId[], nuovi: readonly ModoId[]): void {
     this.rotte.hidden = ids.length < 2;
-    for (const p of PERCORSI) this.rotte.querySelector<HTMLElement>(`[data-id=percorso-${p.id}]`)!.hidden = !ids.includes(p.id);
+    for (const p of MODI) this.rotte.querySelector<HTMLElement>(`[data-id=percorso-${p}]`)!.hidden = !ids.includes(p);
     for (const b of this.rotte.querySelectorAll('.etichetta')) b.remove();
     for (const id of nuovi) el('em', 'etichetta', TESTI.nuovo, this.rotte.querySelector(`[data-id=percorso-${id}]`)!);
   }
@@ -465,7 +480,7 @@ export class Ui {
   trainingDone(title: string): void {
     this.pop(title, innerWidth / 2, innerHeight * 0.4, '', 'var(--ocra)');
   }
-  training(percorsi: readonly PercorsoId[], aperto: (percorso: PercorsoId, livello: number) => boolean): void {
+  training(percorsi: readonly ModoId[], aperto: (percorso: PercorsoId, livello: number) => boolean): void {
     const box = this.screens.get('training')!.querySelector('.livelli')!;
     box.innerHTML = '';
     for (const p of PERCORSI) if (percorsi.includes(p.id)) for (const l of p.livelli) {

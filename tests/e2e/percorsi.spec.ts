@@ -35,7 +35,7 @@ test('all’inizio c’è un percorso solo: arrivando in fondo si aprono gli alt
   await expect(page.locator('.vinto .scheda')).toBeVisible();
   await page.evaluate(() => window.permesso.home());
   for (const b of await scelte.all()) await expect(b).toBeVisible();
-  await expect(page.locator('.percorsi .etichetta')).toHaveCount(2); // "Nuovo!" finché non si provano
+  await expect(page.locator('.percorsi .etichetta')).toHaveCount(3); // "Nuovo!" finché non si provano: due percorsi e la corsa infinita
   await expect(segreto).toBeHidden();
 
   // la seconda volta non è più una notizia, e domani è ancora tutto aperto

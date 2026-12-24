@@ -69,6 +69,8 @@ export interface SimOptions {
   endLevel?: number;
   /** quanto si può sfiorare un turista senza che conti come urto (m) */
   grazia?: number;
+  /** corsa infinita: la tappa appena finita. Vestiti, punti, serie e posizione passano a questa */
+  dopo?: Sim;
 }
 
 interface WaveState {
@@ -102,6 +104,11 @@ export class Sim {
   laundry: LaundryState[] = [];
   readonly startS: number;
   readonly endS: number;
+  /** quello che si era già fatto nelle tappe prima di questa */
+  readonly metriPrima: number = 0;
+  readonly tempoPrima: number = 0;
+  /** urti presi prima di questa tappa */
+  private urtiTappa = 0;
   private waves: WaveState[] = [];
   private next = 0;
   private boxes: Box[] = [];
@@ -129,6 +136,15 @@ export class Sim {
     this.level = first;
     this.v = first.speed;
     this.laundry = course.laundry.map((def) => ({ def, taken: false, missed: false }));
+    const p = opts.dopo;
+    if (p) {
+      ({ x: this.x, vx: this.vx, v: this.v, worn: this.worn, protect: this.protect, stumble: this.stumble, streak: this.streak, streakT: this.streakT, bestStreak: this.bestStreak } = p);
+      ({ nears: this.nears, points: this.points, hits: this.hits, premi: this.premi, filotto: this.filotto, grado: this.grado } = p);
+      this.urtiTappa = this.urtiPrima = p.hits;
+      this.metriPrima = p.metri;
+      this.tempoPrima = p.tempo;
+      this.scia.fill(p.x);
+    }
     // in allenamento salta le ondate già superate
     while (this.next < course.waves.length && course.waves[this.next].sc < this.startS + 1) this.next++;
     this.fila = this.next;
@@ -138,6 +154,14 @@ export class Sim {
 
   get progress(): number {
     return clamp((this.s - this.startS) / (this.endS - this.startS), 0, 1);
+  }
+  /** metri corsi dalla partenza, tappe di prima comprese */
+  get metri(): number {
+    return this.metriPrima + Math.min(this.s, this.endS) - this.startS;
+  }
+  /** secondi di corsa, tappe di prima comprese */
+  get tempo(): number {
+    return this.tempoPrima + this.t;
   }
   get nextGarment(): Garment | null {
     return this.worn > 0 ? GARMENTS[GARMENTS.length - this.worn] : null;
@@ -216,7 +240,7 @@ export class Sim {
 
     if (this.s >= this.endS) {
       this.livelloFinito();
-      if (!this.hits && this.startS === 0) this.premio('intatto');
+      if (this.hits === this.urtiTappa && this.startS === 0) this.premio('intatto');
       this.state = 'won';
       this.events.push({ type: 'won' });
     }

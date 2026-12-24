@@ -6,7 +6,7 @@
 import { schnorr, hashes } from '@noble/secp256k1';
 import { sha256 } from '@noble/hashes/sha2.js';
 import { bytesToHex, hexToBytes, utf8ToBytes } from '@noble/hashes/utils.js';
-import type { PercorsoId } from '../game/levels';
+import type { ModoId } from '../game/levels';
 import { casella, etichetta, leggiVoce, ordina, scheda, scriviVoce, type Impresa, type Voce } from './regole';
 
 hashes.sha256 = sha256;
@@ -87,7 +87,7 @@ export const chiavePubblica = (i: Io): string => bytesToHex(schnorr.getPublicKey
 // ------------------------------------------------------------------ firme
 
 const impronta = (m: Omit<Messaggio, 'id' | 'sig'>): Uint8Array => sha256(utf8ToBytes(JSON.stringify([0, m.pubkey, m.created_at, m.kind, m.tags, m.content])));
-function firma(i: Io, percorso: PercorsoId, partita: string, nome: string, v: Impresa): Messaggio {
+function firma(i: Io, percorso: ModoId, partita: string, nome: string, v: Impresa): Messaggio {
   const d = casella(percorso, partita), ora = Math.max(Math.floor(Date.now() / 1000), (i.firmate[d]?.created_at ?? 0) + 1);
   const m = {
     pubkey: chiavePubblica(i),
@@ -101,7 +101,7 @@ function firma(i: Io, percorso: PercorsoId, partita: string, nome: string, v: Im
 }
 const casellaDi = (m: Messaggio): string => String(m.tags.find((t) => t[0] === 'd')?.[1] ?? '');
 /** le prime schede non avevano niente dopo il percorso, poi c'era il soprannome: valgono ancora tutte */
-const delPercorso = (m: Messaggio, p: PercorsoId): boolean => casellaDi(m) === scheda(p) || casellaDi(m).startsWith(`${scheda(p)}/`);
+const delPercorso = (m: Messaggio, p: ModoId): boolean => casellaDi(m) === scheda(p) || casellaDi(m).startsWith(`${scheda(p)}/`);
 /** la firma torna? (un archivio potrebbe raccontare bugie) */
 export function autentico(m: Messaggio): boolean {
   try {
@@ -111,7 +111,7 @@ export function autentico(m: Messaggio): boolean {
     return false;
   }
 }
-const formaGiusta = (m: Messaggio, percorso: PercorsoId): boolean =>
+const formaGiusta = (m: Messaggio, percorso: ModoId): boolean =>
   !!m && m.kind === TIPO && /^[0-9a-f]{64}$/.test(m.pubkey) && /^[0-9a-f]{64}$/.test(m.id) && /^[0-9a-f]{128}$/.test(m.sig) && Number.isInteger(m.created_at) &&
   m.created_at < Date.now() / 1000 + 900 && typeof m.content === 'string' && Array.isArray(m.tags) && delPercorso(m, percorso) && !ESCLUSI.has(m.pubkey);
 
@@ -172,7 +172,7 @@ function consegna(url: string, m: Messaggio, attesa = 7000): Promise<boolean> {
 }
 
 /** Tutte le schede di un percorso: gli archivi ne danno poche centinaia per volta, si va indietro finché ne arrivano di nuove. */
-async function tutte(url: string, percorso: PercorsoId): Promise<Messaggio[]> {
+async function tutte(url: string, percorso: ModoId): Promise<Messaggio[]> {
   const per = new Map<string, Messaggio>();
   let fino: number | undefined;
   for (let giro = 0; giro < 6; giro++) {
@@ -198,7 +198,7 @@ export interface Classifica {
   risposte: number;
 }
 /** Interroga gli archivi tutti insieme; `strada` riceve la classifica ogni volta che arriva una risposta nuova. */
-export async function scarica(percorso: PercorsoId, strada?: (c: Classifica) => void): Promise<Classifica> {
+export async function scarica(percorso: ModoId, strada?: (c: Classifica) => void): Promise<Classifica> {
   const mess = new Map<string, Messaggio>();
   const manca: [string, Messaggio][] = [];
   let risposte = 0;
@@ -257,7 +257,7 @@ export interface Consegna {
 /** quante schede proprie si tengono da parte, per rimetterle negli archivi che le hanno perse */
 const MIE = 60;
 /** Firma la partita col nome scelto e la consegna a tutti gli archivi. Riprovando con la stessa partita la riga resta una. */
-export async function pubblica(percorso: PercorsoId, partita: string, nome: string, v: Impresa): Promise<Consegna> {
+export async function pubblica(percorso: ModoId, partita: string, nome: string, v: Impresa): Promise<Consegna> {
   const i = await questoTelefono();
   i.nome = nome;
   const d = casella(percorso, partita), gia = i.firmate[d];

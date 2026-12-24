@@ -185,3 +185,10 @@ Scelte fatte senza chiedere, con il motivo in una riga.
 - **Ora nessuno fa sorprese** (`avviso` in `src/game/levels.ts`): dal livello 10 in poi ogni mossa si vede a terra 0,55-0,7 secondi prima dell'incontro (un po' di più sul telefono), chi cambia corsia lo fa prima, e il passaggio garantito non chiede più uno scarto alla velocità massima (`lesto`).
 - **Resta tanta gente**: 7-9 persone ogni 10 metri, sempre più che nel primo percorso. La difficoltà viene dalla folla e dalla velocità, non dal caso.
 
+## Corsa infinita (24 dicembre 2026)
+- **Tutti i luoghi in una partita sola**: via dei Servi, Lungarno, Uffizi, Signoria, Ponte Vecchio, Inferno, e poi da capo. Fra un luogo e l'altro un sipario tondo si chiude su Gosto e si riapre di là, come nei cartoni: tenere tutta Firenze caricata in una strada continua sarebbe pesato troppo sul telefono.
+- **La difficoltà sale sempre**: la velocità cresce a ogni metro, da 5,2 m/s verso i 17 senza arrivarci mai. Nel primo giro ogni luogo ha la sua gente; dal secondo c'è dappertutto quella dell'ultimo livello dell'Inferno, sempre più fitta.
+- **Un passaggio c'è sempre**: il giocatore finto perfetto ha corso 7.700 metri senza un urto. Il bravo si ferma di solito verso i 1.500 metri (circa tre minuti), quello distratto verso i 350.
+- **Vestiti e punti restano addosso** da un luogo all'altro. Quando si perde contano metri e punti, e si riparte da via dei Servi.
+- **Classifica apposta**: i punti di una corsa senza arrivo non si possono confrontare con quelli degli altri percorsi.
+- **Si apre insieme agli altri percorsi**, dopo aver finito il primo. L'Inferno ci si trova dentro anche chi non ha ancora scoperto la botola: è una sorpresa, e il suo percorso resta segreto.

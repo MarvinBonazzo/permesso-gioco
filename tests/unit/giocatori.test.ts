@@ -3,43 +3,13 @@
  * alla mossa dopo e tagliava la strada addosso a chi stava ancora passando. Corretto quello, i primi due percorsi li vince
  * sempre (e così chi gioca davvero): il difficile comincia da Ponte Vecchio, e lì i numeri sono quelli qui sotto.
  */
-import { availableParallelism } from 'node:os';
-import { mkdtempSync, rmSync, mkdirSync } from 'node:fs';
-import { join } from 'node:path';
-import { Worker } from 'node:worker_threads';
-import { rolldown } from 'rolldown';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import type { BotKind, RunResult } from '../../src/game/bots';
 import type { PercorsoId } from '../../src/game/levels';
+import { squadra } from './torneo';
 
-let dir = '';
-let file = '';
-beforeAll(async () => {
-  mkdirSync(join(process.cwd(), '.cache'), { recursive: true }); // in una copia appena scaricata non c'è
-  dir = mkdtempSync(join(process.cwd(), '.cache', 'giocatori-'));
-  file = join(dir, 'worker.mjs');
-  const b = await rolldown({ input: 'tests/unit/gioca.worker.ts', platform: 'node' });
-  await b.write({ file, format: 'esm' });
-});
-afterAll(() => rmSync(dir, { recursive: true, force: true }));
-
-/** Divide n partite fra i thread, lasciando liberi un paio di core sui PC che ne hanno tanti. */
-async function torneo(kind: BotKind, n: number, telefono = false, percorso: PercorsoId = 'duomo'): Promise<RunResult[]> {
-  const core = availableParallelism();
-  const k = Math.max(1, Math.min(9, core > 6 ? core - 3 : core)); // su GitHub i core sono pochi: si usano tutti
-  const parts = Array.from({ length: k }, (_, i) => [Math.floor((n * i) / k), Math.floor((n * (i + 1)) / k)]);
-  const out = await Promise.all(
-    parts.map(
-      ([a, b]) =>
-        new Promise<RunResult[]>((ok, ko) => {
-          const w = new Worker(file, { workerData: { kind, n: b - a, from: a, telefono, percorso } });
-          w.once('message', ok);
-          w.once('error', ko);
-        }),
-    ),
-  );
-  return out.flat();
-}
+const gioca = squadra();
+const torneo = (kind: BotKind, n: number, telefono = false, percorso: PercorsoId = 'duomo'): Promise<RunResult[]> => gioca({ kind, telefono, percorso }, n);
 
 describe('giocatori finti', () => {
   it('il perfetto finisce senza urti su 200 semi diversi, in meno di due minuti', async () => {

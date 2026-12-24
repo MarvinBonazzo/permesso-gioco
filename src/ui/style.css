@@ -387,11 +387,21 @@ button:focus-visible { outline: 3px solid var(--ocra); outline-offset: 3px; }
 }
 
 /* il percorso segreto: un bottone che brucia, largo quanto la fila; e la botola che si apre */
-.percorsi button.segreto { flex: 1 1 100%; order: 9; text-align: center; color: #fff3da; border-color: #1c1310; background: linear-gradient(#2a0f0a 8%, #7c1a08 58%, #e4520c 88%, #ffb22e); text-shadow: 0 1px 3px #1c1310, 0 0 2px #1c1310; }
-.percorsi button.segreto b { display: inline-block; color: #ffc23a; margin: 0 .5em 0 0; vertical-align: middle; }
-.percorsi button.segreto i { margin: 0 .5em 0 0; }
+.percorsi .larghi { flex: 1 1 100%; order: 9; display: flex; gap: 10px; }
+.percorsi .larghi:not(:has(button:not([hidden]))) { display: none; }
+.percorsi .larghi button { flex: 1 1 0; text-align: center; }
+.percorsi .larghi button b { margin: 0 0 .1em; }
+/* la corsa infinita */
+.percorsi button.infinita { color: #fff6e0; border-color: #1c1310; background: linear-gradient(#2a1050, #5a2aa0 62%, #7c44c8); }
+.percorsi button.infinita b { color: #ffc23a; }
+.percorsi button.infinita i { color: #ffc23a; }
+.percorsi button.infinita svg { width: 2em; height: 1em; margin: 0; }
+.percorsi button.infinita[aria-pressed=true] { background: linear-gradient(#3a1a68, #6f38bf 60%, #9458e0); }
+.aperti .anche { font-weight: 700; font-size: calc(var(--u) * 1.3); margin: -.5em 0 1em; color: var(--ocra); }
+.percorsi button.segreto { text-align: center; color: #fff3da; border-color: #1c1310; background: linear-gradient(#2a0f0a 8%, #7c1a08 58%, #e4520c 88%, #ffb22e); text-shadow: 0 1px 3px #1c1310, 0 0 2px #1c1310; }
+.percorsi button.segreto b { color: #ffc23a; }
 .percorsi button.segreto[aria-pressed=true] { background: linear-gradient(#3a130b 4%, #a32408 52%, #f0640f 84%, #ffc23a); }
-.classifica .percorsi button.segreto { flex: 0 1 auto; order: 0; }
+.classifica .percorsi { flex-wrap: wrap; }
 .botola > h1 { color: #ff7a1c; font-size: min(calc(var(--u) * 4), 11vw) !important; animation: schianto .5s cubic-bezier(.2,1.3,.4,1) both; }
 .botola > p { font-weight: 700; font-size: calc(var(--u) * 1.4); }
 .botola .buco { position: relative; overflow: hidden; width: min(440px, 100%); margin: 6px auto 24px; background: #120605; color: #ffe9c4; border: 4px solid var(--inchiostro); box-shadow: 0 0 44px #ff5a10a8, 0 6px 0 var(--inchiostro); }
@@ -403,19 +413,21 @@ button:focus-visible { outline: 3px solid var(--ocra); outline-offset: 3px; }
 @keyframes apre-sx { to { transform: translateX(-102%); } }
 @keyframes apre-dx { to { transform: translateX(102%); } }
 @media (max-height: 480px) { .botola .buco { width: min(300px, 100%); margin-bottom: 12px; } .botola .buco img { aspect-ratio: 21 / 9; } .botola > h1 { font-size: calc(var(--u) * 2.6) !important; margin-bottom: .2em; } .botola > p { margin-bottom: .4em; } }
-@media (orientation: portrait) { .titolo .percorsi:has(.segreto:not([hidden])) { flex-wrap: wrap; } .titolo .percorsi:has(.segreto:not([hidden])) button:not(.segreto) { flex: 1 1 26%; } .percorsi button.segreto i { display: inline-flex; } }
+@media (orientation: portrait) { .titolo .percorsi:has(.infinita:not([hidden])) { flex-wrap: wrap; } .titolo .percorsi:has(.infinita:not([hidden])) > button { flex: 1 1 26%; } .percorsi .larghi { gap: 8px; } .percorsi .larghi button i { display: inline-flex; margin: 0 .35em 0 0; vertical-align: -.2em; } .percorsi .larghi button svg { height: .95em; } }
 @media (min-aspect-ratio: 1/1) {
   /* largo quanto i tre sopra, non quanto lo schermo: a destra c'è lui */
-  .titolo .percorsi:has(.segreto:not([hidden])) { display: grid; grid-template-columns: repeat(3, auto); width: max-content; }
-  .titolo .percorsi button.segreto { grid-column: 1 / -1; }
-  .titolo:has(.segreto:not([hidden])) h1 { font-size: min(calc(var(--u) * 6.4), 14.5vh); margin-top: 1.5vh; }
+  .titolo .percorsi:has(.infinita:not([hidden])) { display: grid; grid-template-columns: repeat(3, auto); width: max-content; }
+  .titolo .percorsi .larghi { grid-column: 1 / -1; }
+  .titolo:has(.infinita:not([hidden])) h1 { font-size: min(calc(var(--u) * 6.4), 14.5vh); margin-top: 1.5vh; }
 }
 @media (orientation: landscape) and (max-height: 480px) {
   /* di traverso non ci stanno tutte le righe: con quattro percorsi il sottotitolo lascia il posto */
-  .titolo:has(.segreto:not([hidden])) h2 { display: none; }
-  .titolo .percorsi button.segreto { min-height: 36px; padding: .3em .75em .4em; }
-  .titolo:has(.segreto:not([hidden])) h1 { font-size: 14.5vh; margin: 3vh 0 .26em; }
-  .titolo:has(.segreto:not([hidden])) .giu { gap: 8px; }
+  .titolo:has(.infinita:not([hidden])) h2 { display: none; }
+  .classifica .percorsi { flex-wrap: nowrap; gap: 6px; }
+  .classifica .percorsi button { flex: 1 1 0; min-width: 0; min-height: 40px; padding: .35em .25em .45em; font-size: calc(var(--u) * .95); line-height: 1.02; text-align: center; }
+  .titolo .percorsi .larghi button { min-height: 36px; padding: .3em .75em .4em; }
+  .titolo:has(.infinita:not([hidden])) h1 { font-size: 14.5vh; margin: 3vh 0 .26em; }
+  .titolo:has(.infinita:not([hidden])) .giu { gap: 8px; }
 }
 
 /* usciti dall'Inferno: il cielo scende sopra la scena */

@@ -2,7 +2,9 @@
  * Tutti i testi del gioco, in un file solo.
  * Parlata fiorentina, niente bestemmie, si ride di quello che la gente fa.
  */
-import type { PercorsoId } from '../game/levels';
+import type { ModoId } from '../game/levels';
+
+const mille = (n: number): string => String(n).replace(/\B(?=(\d{3})+$)/g, '.');
 
 export const TESTI = {
   titolo: 'Permesso!',
@@ -25,13 +27,25 @@ export const TESTI = {
     signoria: { nome: 'Uffizi e Signoria', nota: 'Da pazzi' },
     ponte: { nome: 'Ponte Vecchio', nota: 'Senza pietà' },
     inferno: { nome: 'L’Inferno', nota: 'Quasi impossibile' },
-  } as Record<PercorsoId, { nome: string; nota: string }>,
+    infinita: { nome: 'Corsa infinita', nota: 'Finché tu reggi' },
+  } as Record<ModoId, { nome: string; nota: string }>,
   /** sul titolo, finché non si è finito il primo percorso */
   /** la prima volta che si arriva in fondo al primo percorso */
   apertura: { titolo: 'Livelli sbloccati!', sotto: 'Si son aperti altri due percorsi', continua: 'Continua', livelli: (da: number, a: number): string => `Livelli ${da}-${a}` },
   /** la prima volta che si batte Ponte Vecchio: prima, di questo percorso non si parla da nessuna parte */
   botola: { titolo: 'S’è aperta una botola!', sotto: 'Sotto Firenze c’è un percorso segreto', continua: 'Continua' },
   nuovo: 'Nuovo!',
+  /** la corsa infinita: tutti i luoghi in fila, sempre più svelti, finché si resta vestiti */
+  infinita: {
+    metri: 'di corsa',
+    anche: 'E la corsa infinita: tutta Firenze in fila, finché tu reggi!',
+    attesa: 'Un attimo: si cambia strada…',
+    giro: (n: number): string => `Giro ${n}: più forte!`,
+    traguardo: (m: number): string => `${mille(m)} metri!`,
+    fine: (metri: number, punti: number, record: boolean): string => `${mille(metri)} ${metri === 1 ? 'metro' : 'metri'} · ${mille(punti)} punti${record ? ' · Record!' : ''}`,
+    record: (metri: number, punti: number): string => `Record: ${mille(metri)} metri, ${mille(punti)} punti`,
+    condivisione: (metri: string, punti: string, posto: string): string => `Ho corso ${metri} metri in mezzo a’ turisti prima di restare ignudo. ${punti} punti${posto ? `, ${posto} in classifica` : ''}. Permesso!`,
+  },
   classifica: {
     titolo: 'Classifica',
     invito: 'Mettiti in classifica',

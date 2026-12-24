@@ -1,5 +1,5 @@
 /** Le regole della classifica: chi ci può stare e in che ordine. Niente rete e niente schermo, così si provano da sole. */
-import { LODI, PERCORSI, PUNTI, puntiPelo, type PercorsoId } from '../game/levels';
+import { INFINITA, LODI, PERCORSI, PUNTI, puntiPelo, type ModoId } from '../game/levels';
 
 /** una partita finita, bene o male */
 export interface Impresa {
@@ -21,10 +21,10 @@ export interface Voce extends Impresa {
 }
 /** cambia se cambiano le regole dei punti: una classifica nuova, senza mischiare */
 export const VERSIONE = 1;
-export const etichetta = (p: PercorsoId): string => `permesso${VERSIONE}${p}`;
-export const scheda = (p: PercorsoId): string => `permesso-gioco/${VERSIONE}/${p}`;
+export const etichetta = (p: ModoId): string => `permesso${VERSIONE}${p}`;
+export const scheda = (p: ModoId): string => `permesso-gioco/${VERSIONE}/${p}`;
 /** ogni partita ha la sua casella: due partite con lo stesso nome restano due righe, di chiunque siano */
-export const casella = (p: PercorsoId, partita: string): string => `${scheda(p)}/${partita}`;
+export const casella = (p: ModoId, partita: string): string => `${scheda(p)}/${partita}`;
 
 export const NOME_MIN = 2, NOME_MAX = 14;
 const liscia = (s: string): string => s.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -56,19 +56,21 @@ export function controllaNome(s: string): Esito {
 
 const intero = (v: unknown, max: number): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= max;
 /** Un punteggio che nel gioco può esistere davvero? (chi se ne intende può sempre inventarne uno credibile) */
-export function credibile(v: Impresa, percorso: PercorsoId): boolean {
-  const p = PERCORSI.find((q) => q.id === percorso)!, lungo = p.lungo;
-  if (!intero(v.punti, 1e6) || !intero(v.metri, lungo) || !intero(v.vestiti, 6) || typeof v.tempo !== 'number') return false;
+export function credibile(v: Impresa, percorso: ModoId): boolean {
+  // la corsa infinita non ha una fine: conta quanto ci si è messo a fare quei metri
+  const p = PERCORSI.find((q) => q.id === percorso), lungo = p?.lungo ?? 50_000, corre = p ? Math.max(11, ...p.livelli.map((l) => l.speedEnd)) : INFINITA.tetto;
+  if (!intero(v.punti, p ? 1e6 : 2e7) || !intero(v.metri, lungo) || !intero(v.vestiti, 6) || typeof v.tempo !== 'number') return false;
   const arrivato = v.vestiti > 0; // all'ultimo vestito si è perso: chi arriva ne ha sempre almeno uno
-  if (v.punti < 1 || (arrivato && v.metri !== lungo) || !(v.tempo >= v.metri / Math.max(11, ...p.livelli.map((l) => l.speedEnd)) && v.tempo < 600)) return false;
+  if (v.punti < 1 || (arrivato && v.metri !== lungo) || !(v.tempo >= v.metri / corre && v.tempo < (p ? 600 : 7200))) return false;
+  if (!p && arrivato) return false;
   // al massimo una sfiorata, un'infilata e uno scarto ogni quattro metri, un mimo ogni dodici, una lode piena ogni venti, un calciante ogni dodici, tre fiorini ogni venticinque
   const strada = Math.ceil(v.metri / 4) * (puntiPelo(PUNTI.serie) + PUNTI.infilata + PUNTI.scarto) + v.metri * PUNTI.metro + Math.ceil(v.metri / 12) * (PUNTI.calciante + PUNTI.mimo) + Math.ceil(v.metri / 20) * PUNTI.bravo * LODI.length + Math.ceil(v.metri / 25) * (3 * PUNTI.fiorino + PUNTI.tris);
-  const livelli = p.livelli.filter((l) => l.from < v.metri).length * (PUNTI.pieno + PUNTI.pulito);
+  const livelli = p ? p.livelli.filter((l) => l.from < v.metri).length * (PUNTI.pieno + PUNTI.pulito) : Math.ceil(v.metri / 80) * (PUNTI.pieno + PUNTI.pulito) + Math.floor(v.metri / 500) * PUNTI.intatto;
   return v.punti <= strada + livelli + (arrivato ? PUNTI.arrivo + PUNTI.intatto + v.vestiti * PUNTI.vestito : 0);
 }
 
 /** Dal testo di un messaggio firmato a una voce della classifica; null se qualcosa non torna. */
-export function leggiVoce(chi: string, quando: number, testo: string, percorso: PercorsoId, id = ''): Voce | null {
+export function leggiVoce(chi: string, quando: number, testo: string, percorso: ModoId, id = ''): Voce | null {
   try {
     if (testo.length > 400) return null;
     const d = JSON.parse(testo) as Record<string, unknown>;

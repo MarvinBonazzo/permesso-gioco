@@ -140,6 +140,8 @@ export interface LevelDef {
   muove?: number;
   /** qui nessuno fa sorprese: ogni mossa si vede a terra almeno questi secondi prima dell'incontro. Chi legge la strada fa in tempo a schivare */
   avviso?: number;
+  /** quanto è smaliziata la gente, sulla scala dei livelli normali (1-15); se manca vale `id` */
+  grado?: number;
 }
 
 const DUOMO: LevelDef[] = [
@@ -259,14 +261,85 @@ export const PERCORSI: readonly PercorsoDef[] = [
 export let PERCORSO: PercorsoDef = PERCORSI[0];
 /** I livelli del percorso scelto. */
 export let LEVELS: LevelDef[] = DUOMO;
+/** Quale tappa della corsa infinita si sta facendo (0, 1, 2…); -1 = un percorso normale. */
+export let TAPPA = -1;
 /** Da usare tramite `usaPercorso` di course.ts, che aggiorna anche le tabelle dei tempi. */
-export function scegliPercorso(id: PercorsoId): void {
+export function scegliPercorso(id: PercorsoId, tappa = -1): void {
   PERCORSO = PERCORSI.find((p) => p.id === id) ?? PERCORSI[0];
-  LEVELS = PERCORSO.livelli;
+  TAPPA = tappa;
+  LEVELS = tappa < 0 ? PERCORSO.livelli : livelliInfiniti(tappa);
   COURSE_LEN = PERCORSO.lungo;
 }
+/** Quello che si sceglie sul titolo e che ha la sua classifica: un percorso, oppure la corsa infinita. */
+export type ModoId = PercorsoId | 'infinita';
+export const MODI: readonly ModoId[] = [...PERCORSI.map((p) => p.id), 'infinita'];
+/** a che cosa si sta giocando adesso */
+export const modo = (): ModoId => (TAPPA < 0 ? PERCORSO.id : 'infinita');
+
+// ---------------------------------------------------------------- la corsa infinita
+
+/**
+ * Tutti i luoghi in fila, uno dopo l'altro, e poi da capo, finché si resta vestiti. Ogni luogo è una tappa. Il primo giro
+ * ha la gente dei quindici livelli normali, dal più facile al più difficile; dal secondo in poi la gente è dappertutto
+ * quella dell'ultimo livello, e continua a farsi più svelta e più fitta. La velocità dipende solo dai metri fatti: sale sempre.
+ */
+export const INFINITA = {
+  /** velocità alla partenza, quella a cui si avvicina senza mai arrivarci (m/s), e in quanti metri ci si avvicina */
+  parte: 5.2, tetto: 17, ogni: 1950,
+  /** come sopra, per la difficoltà dal secondo giro in poi (in giri) */
+  giri: 1.6,
+} as const;
+const GIRO_LUNGO = PERCORSI.reduce((n, p) => n + p.lungo, 0);
+export const percorsoDiTappa = (tappa: number): PercorsoId => PERCORSI[tappa % PERCORSI.length].id;
+/** metri già corsi quando comincia una tappa */
+export const metriDiTappa = (tappa: number): number =>
+  Math.floor(tappa / PERCORSI.length) * GIRO_LUNGO + PERCORSI.slice(0, tappa % PERCORSI.length).reduce((n, p) => n + p.lungo, 0);
+/** la velocità nella corsa infinita dopo `metri` */
+export const passo = (metri: number): number => INFINITA.tetto - (INFINITA.tetto - INFINITA.parte) * Math.exp(-metri / INFINITA.ogni);
+/** quanto si è vicini al massimo della difficoltà, 0..1: zero alla fine del primo giro */
+export const durezza = (metri: number): number => 1 - Math.exp(-Math.max(0, metri / GIRO_LUNGO - 1) / INFINITA.giri);
+
+const infiniti = new Map<number, LevelDef[]>();
+export function livelliInfiniti(tappa: number): LevelDef[] {
+  let livelli = infiniti.get(tappa);
+  if (!livelli) infiniti.set(tappa, (livelli = creaTappa(tappa)));
+  return livelli;
+}
+function creaTappa(tappa: number): LevelDef[] {
+  const p = PERCORSI[tappa % PERCORSI.length], inizio = metriDiTappa(tappa), top = INFERNO[INFERNO.length - 1];
+  return p.livelli.map((l, i): LevelDef => {
+    const speed = passo(inizio + l.from), speedEnd = passo(inizio + l.to), ultimo = i === p.livelli.length - 1;
+    const n: LevelDef = {
+      ...l, speed, speedEnd,
+      // chi arriva in un posto nuovo, o esce da una svolta stretta, ha il tempo di guardarsi intorno
+      free: Math.max(l.free, speed * (i === 0 || l.id === 4 || l.id === 6 ? 1.7 : 0.9)),
+      // la tappa finisce mentre si chiude il sipario: lì non c'è più nessuno da schivare
+      ...(ultimo ? { chiuso: l.to - speedEnd * 0.62 } : {}),
+    };
+    if (tappa < PERCORSI.length) return n;
+    const q = durezza(inizio + l.from), q1 = durezza(inizio + l.to), via = (k: number): number => 1 - 0.2 * k;
+    const casa = p.id === 'ponte' || p.id === 'inferno';
+    return {
+      ...n, grado: 15, warn: top.warn, warnChance: 1, minGap: 0.8, fill: 1, move: top.move,
+      beat: [top.beat[0] * via(q), top.beat[0] * via(q1)],
+      calca: top.calca! * (1 + 0.06 * q), muove: top.muove! * (1 + 0.25 * q), avviso: top.avviso! * (1 - 0.14 * q),
+      difesa: top.difesa, tardi: top.tardi! * (1 - 0.1 * q), dietro: top.dietro! * (1 - 0.08 * q), lesto: Math.min(PLAYER.latMax * 0.95, top.lesto! * (1 + 0.05 * q)),
+      weights: casa ? l.weights : { ...l.weights, mimo: 4, bandiera: 5, trenino: 3.4, trecarte: 4.6, muro: 2.4, slalom: 1.8, trappola: 1.3, zigzag: 1.1 },
+    };
+  });
+}
+/** Nella corsa infinita si arriva alle svolte strette molto più svelti: lì si rallenta, come farebbe chiunque. [da, a, velocità massima] */
+const SVOLTE: readonly [number, number, number][] = [[261, 300, 10.5], [457, 467, 9.2]];
+function svolta(s: number, v: number): number {
+  for (const [da, a, max] of SVOLTE) if (v > max) {
+    const k = Math.max(0, Math.min(1, Math.min((s - da + 13) / 13, (a + 12 - s) / 12)));
+    v += (max - v) * k * k * (3 - 2 * k);
+  }
+  return v;
+}
+
 /** Le istruzioni a terra ci sono solo dove si comincia: al primo livello, partendo dall'inizio. */
-export const siSpiega = (startS: number): boolean => PERCORSO.id === 'duomo' && startS === 0;
+export const siSpiega = (startS: number): boolean => modo() === 'duomo' && startS === 0;
 /** Il percorso a cui appartiene un livello (i livelli sono numerati di seguito). */
 export const percorsoDi = (livello: number): PercorsoId => PERCORSI.find((p) => p.livelli.some((l) => l.id === livello))?.id ?? 'duomo';
 export const livello = (id: number): LevelDef => LEVELS.find((l) => l.id === id) ?? LEVELS[0];
@@ -286,5 +359,5 @@ export function speedAt(s: number): number {
     const b = Math.max(0, (s - l.from) / 6);
     v = prev.speedEnd + (v - prev.speedEnd) * b;
   }
-  return v;
+  return TAPPA >= 0 && PERCORSO.id === 'duomo' ? svolta(s, v) : v;
 }

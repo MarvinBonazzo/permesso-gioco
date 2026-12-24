@@ -30,6 +30,7 @@ Tutto quello che è stato chiesto finora è fatto e pubblicato:
 22. [x] Da Ponte Vecchio in poi molto più difficile, con quattro mosse nuove (`mimo`, `bandiera`, `trenino`, `trecarte` in `buildWave`; prove in `tests/unit/mosse.test.ts`), istruzioni solo nel primo livello (`siSpiega`), lodi e dribbling (`LODI`, `SCARTO`, `PUNTI` in `src/game/levels.ts`). I livelli 1-9 sono rimasti identici.
 23. [x] Molta più gente nei livelli 10-15 (`calca` in `src/game/levels.ts`) e, all'Inferno, solo lava accanto alla strada (`blender/inferno.py`). Pubblicato il 24 dicembre 2026.
 24. [x] "Ricomincia da capo" nella pausa, e livelli 10-15 leggibili: ogni mossa si annuncia a terra in tempo (`avviso`).
+25. [x] Corsa infinita: i quattro luoghi in fila, sempre più difficile, con la sua classifica. Regole in fondo a `src/game/levels.ts` (`passo`, `durezza`, `livelliInfiniti`), tappe preparate in `src/game/tappe.ts`, passaggio da un luogo all'altro in `cambioTappa` (`src/app.ts`), prove in `tests/unit/infinita.test.ts` e `tests/e2e/infinita.spec.ts`.
 
 ## Come si aggiunge un percorso
 Luogo: `blender/<luogo>.py` (modello e cottura) -> `blender/<luogo>_esporta.py` -> `node scripts/impacchetta.mjs <luogo>` -> `public/citta/<luogo>/`.
