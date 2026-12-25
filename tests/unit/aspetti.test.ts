@@ -34,9 +34,10 @@ describe('personaggi speciali', () => {
       expect((chi.size - mosse) / tutti.length).toBeLessThan(p === 'inferno' ? 0.6 : 0.4);
     }
     usaPercorso('duomo');
-    // la nonna arriva solo dove passano i trolley
+    // la nonna arriva solo dove passano i trolley; sul ponte nessuno sta fermo, e nemmeno le statue
+    if (p === 'ponte') expect(visti.has('statua')).toBe(false);
     if (p === 'inferno') expect(DANNATI.filter((a) => !visti.has(a)), 'laggiù ci sono tutti').toEqual([]);
-    else expect(ASPETTI.filter((a) => !visti.has(a) && a !== 'nonna' && !DANNATI.includes(a) && !(p !== 'ponte' && DEL_MESTIERE.includes(a)))).toEqual([]);
+    else expect(ASPETTI.filter((a) => !visti.has(a) && a !== 'nonna' && !(p === 'ponte' && a === 'statua') && !DANNATI.includes(a) && !(p !== 'ponte' && DEL_MESTIERE.includes(a)))).toEqual([]);
     // le mosse nuove cominciano da Ponte Vecchio
     if (p === 'duomo' || p === 'signoria') expect(DEL_MESTIERE.filter((a) => visti.has(a))).toEqual([]);
     // diavoli e anime restano laggiù: a Firenze non se ne parla
