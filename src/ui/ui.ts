@@ -182,13 +182,13 @@ export class Ui {
     // appena arrivato: la festa, più grande quanti più vestiti sono rimasti
     mk('festa', 'festa', '<div class="raggi"></div><div class="su"><h1 class="grido"></h1><div class="addosso"></div><p></p></div>');
 
-    // la prima volta: si vede quali altri percorsi si sono aperti
+    // la prima volta che si arriva in fondo: si vede quale percorso s'è aperto
     const ap = mk('aperti', 'pannello aperti', `<h1 class="grido">${TESTI.apertura.titolo}</h1><p>${TESTI.apertura.sotto}</p><div class="nuovi"></div>`);
     for (const r of PERCORSI) {
       if (!FOTO[r.id]) continue;
       const q = TESTI.percorsi[r.id], n = r.livelli;
       const c = el('div', 'nuovo', `<img src="${FOTO[r.id]}" alt="" decoding="async"><i>${LUCCHETTO}</i><div><b>${q.nome}</b><span>${TESTI.apertura.livelli(n[0].id, n[n.length - 1].id)} · ${q.nota}</span></div>`, ap.querySelector('.nuovi')!);
-      c.style.setProperty('--i', String(PERCORSI.indexOf(r) - 1));
+      c.dataset.id = r.id;
     }
     el('p', 'anche', TESTI.infinita.anche, ap);
     this.btn(ap, TESTI.apertura.continua, 'bottone', () => this.on.opened?.(), 'continua');
@@ -441,6 +441,17 @@ export class Ui {
     }
   }
 
+  /** Fa vedere i percorsi appena aperti; `infinita`: con loro s'è aperta anche la corsa infinita. */
+  apri(ids: readonly PercorsoId[], infinita: boolean): void {
+    const s = this.screens.get('aperti')!;
+    for (const c of s.querySelectorAll<HTMLElement>('.nuovo')) {
+      const i = ids.indexOf(c.dataset.id as PercorsoId);
+      c.hidden = i < 0;
+      c.style.setProperty('--i', String(i));
+    }
+    s.querySelector<HTMLElement>('.anche')!.hidden = !infinita;
+    this.show('aperti');
+  }
   /** Finché non si è arrivati in fondo una volta il percorso è uno solo: niente da scegliere. Che se ne aprono altri è una sorpresa. */
   setAperti(ids: readonly ModoId[], nuovi: readonly ModoId[]): void {
     this.rotte.hidden = ids.length < 2;

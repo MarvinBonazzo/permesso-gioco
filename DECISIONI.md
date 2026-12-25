@@ -42,7 +42,7 @@ Scelte fatte senza chiedere, con il motivo in una riga.
 - **Alla vittoria la camera gli gira attorno** e scende per ultima: prima passava in mezzo alle teste e, a Ponte Vecchio, sopra alla sua.
 - **In piazza della Signoria il lastricato arriva fino alle case** e la stradina in fondo ha i suoi muri: si vedeva una striscia di terreno grigio.
 - **Righe nere alle giunture**: gli angoli infilati dentro ad altri pezzi uscivano neri dal calcolo della luce. Prendono la luce del resto della loro faccia; le nicchie delle statue restano buie apposta.
-- **All'inizio c'è un percorso solo**: gli altri due si aprono arrivando in fondo al primo. Chi l'aveva già finito li trova aperti.
+- **All'inizio c'è un percorso solo**, e si aprono uno alla volta: gli Uffizi finito il primo, Ponte Vecchio finiti gli Uffizi, l'Inferno battuto Ponte Vecchio. Chi aveva già battuto un percorso più avanti ritrova aperti anche quelli prima.
 - **Il nome si sceglie a ogni partita** e niente parte da solo: lo ha chiesto l'utente, e sostituisce il nome fisso legato al telefono.
 - **La camminata è sempre la stessa**, anche a petto nudo. Solo in mutande si copre il sedere con due mani: la battuta arriva una volta sola e si nota di più.
 
@@ -191,5 +191,12 @@ Scelte fatte senza chiedere, con il motivo in una riga.
 - **Un passaggio c'è sempre**: il giocatore finto perfetto ha corso 7.700 metri senza un urto. Il bravo si ferma di solito verso i 1.500 metri (circa tre minuti), quello distratto verso i 350.
 - **Vestiti e punti restano addosso** da un luogo all'altro. Quando si perde contano metri e punti, e si riparte da via dei Servi.
 - **Classifica apposta**: i punti di una corsa senza arrivo non si possono confrontare con quelli degli altri percorsi.
-- **Si apre insieme agli altri percorsi**, dopo aver finito il primo. L'Inferno ci si trova dentro anche chi non ha ancora scoperto la botola: è una sorpresa, e il suo percorso resta segreto.
+- **Si apre insieme agli Uffizi**, dopo aver finito il primo percorso. L'Inferno ci si trova dentro anche chi non ha ancora scoperto la botola: è una sorpresa, e il suo percorso resta segreto.
 - **Le scene finali vanno a tempo d'orologio**: su un telefono lento la festa rallentava insieme ai fotogrammi e i bottoni arrivavano tardi. Ora i passi persi si recuperano; mentre si corre invece no, perché lì recuperare vorrebbe dire saltare addosso a qualcuno.
+
+## Ponte Vecchio e Inferno: si capisce dove vanno (25 dicembre 2026)
+- **Sul ponte nessuno sta fermo**: via chi si pianta, le vetrine, la statua, i piccioni, il tombino e i calcianti di guardia. Via anche le comparse accanto alla strada: non toccavano nessuno, ma da lontano sembravano ostacoli.
+- **Meno gente**: da 8-10 a 6,5-8 persone ogni 10 metri, comunque più che nel primo percorso, e sempre di più andando avanti.
+- **Niente sorprese**: ogni mossa si vede a terra 0,75-0,95 secondi prima (era mezzo secondo), e chi si sposta è già fermo nella sua corsia quando lo si incontra.
+- **Niente obliqui lunghi**: chi taglia la strada cambia una corsia sola, e dopo una fila che si muove quella dopo arriva un attimo più tardi, così c'è il tempo di rimettersi a posto.
+- **Quanto è difficile**: a metà fra la versione che si batteva al primo colpo e quella dove non si passava. Un giocatore finto coi riflessi di una persona prende 0,3 urti ogni 100 metri nei primi due percorsi, 0,6 su Ponte Vecchio e 0,75 all'Inferno; prima erano 1,4. Contano gli urti e non le vittorie, perché sono quelli che si sentono giocando.

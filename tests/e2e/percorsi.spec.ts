@@ -2,7 +2,7 @@ import { apri, expect, giaArrivato, test, vinci } from './base';
 import { frameAt } from '../../src/render/path';
 import { LANE_HALF } from '../../src/game/levels';
 
-test('all’inizio c’è un percorso solo: arrivando in fondo si aprono gli altri', async ({ page }) => {
+test('all’inizio c’è un percorso solo: arrivando in fondo si aprono gli Uffizi, e dopo gli Uffizi Ponte Vecchio', async ({ page }) => {
   await apri(page);
   const scelte = page.locator('.titolo .percorsi button:not(.segreto)'), segreto = page.locator('.titolo .percorsi button.segreto'), titolo = page.locator('.titolo'), sorpresa = /s’apron|sblocc|altri/i;
   // che poi se ne aprano altri non lo dice nessuno: è una sorpresa
@@ -19,31 +19,52 @@ test('all’inizio c’è un percorso solo: arrivando in fondo si aprono gli alt
   expect(await page.evaluate(() => window.permesso.percorso)).toBe('duomo');
   await expect(titolo).not.toContainText(sorpresa);
 
-  // finita la festa, una schermata apposta fa vedere quali livelli si sono aperti
+  // finita la festa, una schermata apposta fa vedere quali livelli si sono aperti: per ora gli Uffizi e la corsa infinita
   await vinci(page, 11, { continua: false });
-  const notizia = page.getByRole('heading', { name: 'Livelli sbloccati!' }), novita = page.locator('.nuovi .nuovo'), continua = page.getByRole('button', { name: 'Continua' });
-  await expect(notizia).toBeVisible();
-  await expect(novita).toHaveCount(2);
-  await expect(novita.nth(0)).toContainText('Uffizi e Signoria');
-  await expect(novita.nth(0)).toContainText('Livelli 7-9');
-  await expect(novita.nth(1)).toContainText('Ponte Vecchio');
-  await expect(novita.nth(1)).toContainText('Livelli 10-12');
-  for (const f of await novita.locator('img').all()) expect(await f.evaluate((i: HTMLImageElement) => i.decode().then(() => i.naturalWidth))).toBe(600);
-  await expect(continua).toBeInViewport({ ratio: 1 });
+  const notizia = page.getByRole('heading', { name: 'Livelli sbloccati!' }), novita = page.locator('.nuovi .nuovo:visible'), continua = page.locator('.aperti').getByRole('button', { name: 'Continua' });
+  const infinita = page.locator('.aperti .anche'), uffizi = scelte.filter({ hasText: 'Uffizi e Signoria' }), ponte = scelte.filter({ hasText: 'Ponte Vecchio' }), corsa = scelte.filter({ hasText: 'Corsa infinita' });
+  const aperto = async (nome: string, livelli: string): Promise<void> => {
+    await expect(notizia).toBeVisible();
+    await expect(novita).toHaveCount(1);
+    await expect(novita).toContainText(nome);
+    await expect(novita).toContainText(livelli);
+    expect(await novita.locator('img').evaluate((i: HTMLImageElement) => i.decode().then(() => i.naturalWidth))).toBe(600);
+    await expect(continua).toBeInViewport({ ratio: 1 });
+  };
+  await aperto('Uffizi e Signoria', 'Livelli 7-9');
+  await expect(infinita).toBeVisible();
   await continua.click();
   await expect(notizia).toBeHidden();
   await expect(page.locator('.vinto .scheda')).toBeVisible();
   await page.evaluate(() => window.permesso.home());
-  for (const b of await scelte.all()) await expect(b).toBeVisible();
-  await expect(page.locator('.percorsi .etichetta')).toHaveCount(3); // "Nuovo!" finché non si provano: due percorsi e la corsa infinita
-  await expect(segreto).toBeHidden();
+  for (const b of [uffizi, corsa]) await expect(b).toBeVisible();
+  // di Ponte Vecchio non si parla ancora, neanche in allenamento
+  await expect(ponte).toBeHidden();
+  await expect(page.locator('.percorsi .etichetta:visible')).toHaveCount(2); // "Nuovo!" finché non si provano
+  await page.getByRole('button', { name: 'Allenamento' }).first().click();
+  await expect(page.locator('.livelli button')).toHaveCount(9);
+  await page.locator('.pannello.on').getByRole('button', { name: 'Indietro' }).click();
 
-  // la seconda volta non è più una notizia, e domani è ancora tutto aperto
+  // la seconda volta non è più una notizia, e domani è ancora aperto
   await vinci(page, 12, { continua: false });
   await expect(page.locator('.vinto .scheda')).toBeVisible();
   await expect(notizia).toBeHidden();
   await apri(page);
+  await expect(uffizi).toBeVisible();
+  await expect(ponte).toBeHidden();
+
+  // finiti gli Uffizi compare Ponte Vecchio, e ci si può andare subito
+  await uffizi.click();
+  await page.waitForFunction(() => window.permesso.city.ready('uffizi') && window.permesso.view.mondo === 'uffizi', null, { timeout: 60_000 });
+  await vinci(page, 13, { continua: false });
+  await aperto('Ponte Vecchio', 'Livelli 10-12');
+  await expect(infinita).toBeHidden();
+  await continua.click();
+  await page.locator('.vinto').getByRole('button', { name: 'Salta' }).click();
+  await expect(page.locator('.pannello.on').getByRole('button', { name: /Avanti/ })).toContainText('Ponte Vecchio');
+  await page.evaluate(() => window.permesso.home());
   for (const b of await scelte.all()) await expect(b).toBeVisible();
+  await expect(segreto).toBeHidden();
 });
 
 test('il percorso segreto: nessuno ne parla finché non si batte l’ultimo, poi si apre la botola', async ({ page }) => {

@@ -37,11 +37,11 @@ describe('mosse da Ponte Vecchio in poi', () => {
       for (const [w, t] of file(12)) { expect(NUOVE).not.toContain(w.pattern); expect(t.scatto ?? 1).toBe(1); }
     }
   });
-  it.each(['ponte', 'inferno'] as const)('%s: ci sono tutte e quattro, in ogni livello', (p) => {
+  it.each(['ponte', 'inferno'] as const)('%s: ci sono tutte e quattro in ogni livello; le tre carte dal secondo livello del ponte', (p) => {
     usaPercorso(p);
     const viste = new Set<string>();
     for (const [w] of file(12)) viste.add(`${w.level} ${w.pattern}`);
-    for (const l of LEVELS) for (const m of NUOVE) expect(viste.has(`${l.id} ${m}`), `${l.id} ${m}`).toBe(true);
+    for (const l of LEVELS) for (const m of NUOVE) expect(viste.has(`${l.id} ${m}`), `${l.id} ${m}`).toBe(l.id !== 10 || m !== 'trecarte');
   });
   it('le istruzioni a terra ci sono solo dove si comincia: il primo livello', () => {
     usaPercorso('duomo');

@@ -97,7 +97,8 @@ describe.each(PERCORSI.map((p) => [p.id, p] as const))('percorso %s', (id, def) 
         expect(Math.max(d.x - d.hw + LANE_HALF, LANE_HALF - d.x - d.hw)).toBeGreaterThan(1.2);
       }
     }
-    expect(quanti).toBeGreaterThan(120);
+    // sul ponte non ce ne sono: lì chi sta fermo non s'è mai capito che intenzioni avesse
+    if (id === 'ponte') expect(quanti).toBe(0); else expect(quanti).toBeGreaterThan(id === 'inferno' ? 40 : 120);
   }, 90_000);
 
   it('più si va avanti più gente c’è: correre forte non vuol dire strada vuota', () => {
@@ -110,7 +111,8 @@ describe.each(PERCORSI.map((p) => [p.id, p] as const))('percorso %s', (id, def) 
     // il punto più affollato dei primi due percorsi sta sotto a 6
     if (id === 'duomo' || id === 'signoria') for (const f of folla) expect(f).toBeLessThan(6);
     else {
-      expect(Math.min(...folla)).toBeGreaterThan(id === 'ponte' ? 6.6 : 7.4);
+      expect(Math.min(...folla)).toBeGreaterThan(id === 'ponte' ? 5.6 : 6.1); // comunque più del primo percorso, che arriva a 5,5
+      expect(Math.max(...folla)).toBeLessThan(id === 'ponte' ? 7.8 : 8.9); // piena, ma non un muro
       expect(folla[2]).toBeGreaterThan(folla[0]);
     }
   }, 90_000);
@@ -125,6 +127,21 @@ describe.each(PERCORSI.map((p) => [p.id, p] as const))('percorso %s', (id, def) 
       }
     }
   });
+
+  it('dove si fa sul serio si capisce dove vanno: nessuno sta fermo sul ponte, nessuno taglia più di una corsia', () => {
+    if (id === 'duomo' || id === 'signoria') return;
+    let lunghi = 0, mosse = 0;
+    for (let seme = 1; seme <= 25; seme++) for (const w of generateCourse(seme).waves) {
+      expect(livello(w.level).avviso).toBeGreaterThanOrEqual(0.75);
+      if (id === 'ponte') expect(['fermo', 'vetrine', 'statua', 'indietro', 'piccioni', 'tombino', 'finta', 'zigzag', 'trappola']).not.toContain(w.pattern);
+      for (const t of w.tourists) {
+        if (id === 'ponte') { expect(t.w, `${w.pattern}: ${t.kind}`).toBeGreaterThan(0); expect(t.stop, w.pattern).toBeUndefined(); }
+        for (const m of t.moves) { mosse++; if (Math.abs(m.x1 - m.x0) > 1.15) lunghi++; }
+      }
+    }
+    expect(mosse).toBeGreaterThan(500);
+    expect(lunghi / mosse).toBeLessThan(0.02);
+  }, 90_000);
 
   it('chi fa calca sta in mezzo alla corsia e non cammina dentro a nessuno', () => {
     for (let seed = 1; seed <= 12; seed++) {

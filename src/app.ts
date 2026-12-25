@@ -18,7 +18,7 @@ import type { Esito } from './ui/soprannome';
 import { credibile, type Impresa } from './classifica/regole';
 import { GameAudio } from './audio/audio';
 import { TESTI } from './text/testi';
-import { apertoSegreto, load, primato, sbloccati, store, type Primato, type Save } from './save';
+import { aperto, load, primato, sbloccati, store, type Primato, type Save } from './save';
 import { ease } from './render/anim';
 
 export type AppState = 'load' | 'title' | 'run' | 'paused' | 'lost' | 'won' | 'menu';
@@ -58,7 +58,7 @@ export class App {
   readonly quality: Quality;
   save: Save = load();
   /** percorso scelto sul titolo: vale appena il suo luogo è pronto */
-  percorso: ModoId = CHIESTO ?? (sbloccati(this.save) ? this.save.percorso : PERCORSI[0].id);
+  percorso: ModoId = CHIESTO ?? ((this.save.percorso === 'infinita' ? sbloccati(this.save) : aperto(this.save, this.save.percorso)) ? this.save.percorso : PERCORSI[0].id);
   state: AppState = 'load';
   view!: GameView;
   city!: City;
@@ -293,9 +293,9 @@ export class App {
 
   /** Chi non è mai arrivato in fondo ha solo il primo percorso; poi si aprono anche gli altri. */
   private get percorsi(): ModoId[] {
-    const tutti = params.has('tutto') || sbloccati(this.save);
-    const p: ModoId[] = PERCORSI.filter((p, i) => p.id === CHIESTO || (p.segreto ? params.has('tutto') || apertoSegreto(this.save, p.id) : tutti || i === 0)).map((p) => p.id);
-    return tutti || CHIESTO === 'infinita' ? [...p, 'infinita'] : p;
+    const tutti = params.has('tutto');
+    const p: ModoId[] = PERCORSI.filter((p) => tutti || p.id === CHIESTO || aperto(this.save, p.id)).map((p) => p.id);
+    return tutti || sbloccati(this.save) || CHIESTO === 'infinita' ? [...p, 'infinita'] : p;
   }
   /** i livelli da provare in allenamento: quelli già raggiunti, e il primo di ogni percorso */
   private aperto = (id: PercorsoId, n: number): boolean =>
@@ -375,7 +375,7 @@ export class App {
     this.ui.setRecord(r.games ? (TAPPA >= 0 ? TESTI.infinita.record(Math.floor(r.bestMeters), r.bestPoints) : r.wins ? `${TESTI.record}: ${r.bestPoints} punti, ${r.bestWorn} vestiti su 6` : `${TESTI.record}: ${Math.floor(r.bestMeters)} metri su ${COURSE_LEN}`) : '');
     setTimeout(() => this.prepara(), 500);
     // chi aveva già battuto l'ultimo percorso prima che ci fosse quello segreto
-    if (!this.bot && !this.botKind && !this.save.botola && !CHIESTO && !params.has('tutto') && PERCORSI.some((p) => p.segreto && apertoSegreto(this.save, p.id))) {
+    if (!this.bot && !this.botKind && !this.save.botola && !CHIESTO && !params.has('tutto') && PERCORSI.some((p) => p.segreto && aperto(this.save, p.id))) {
       this.state = 'menu';
       this.botola();
     }
@@ -970,7 +970,7 @@ export class App {
         this.ui.hideCards();
         if (this.novita === 'botola') this.botola();
         else {
-          this.ui.show('aperti');
+          this.ui.apri(this.nuovi, !this.nuovi.includes(PERCORSI[2].id));
           this.audio.aperti();
         }
       } else this.scheda();
@@ -980,7 +980,8 @@ export class App {
   private festeggiato = false;
   private contato = false;
   private record = false;
-  /** con questo arrivo si sono aperti gli altri percorsi: dopo la festa si fa vedere */
+  /** con questo arrivo s'è aperto un altro percorso: dopo la festa si fa vedere */
+  private nuovi: PercorsoId[] = [];
   private novita: 'aperti' | 'botola' | null = null;
   /** sotto Firenze c'è dell'altro: la prima volta si fa vedere */
   private botola(): void {
@@ -1002,6 +1003,7 @@ export class App {
       store(this.save);
     }
     const nuovi = PERCORSI.filter((p) => this.percorsi.includes(p.id) && !prima.includes(p.id));
+    this.nuovi = nuovi.map((p) => p.id);
     this.novita = nuovi.some((p) => p.segreto) ? 'botola' : nuovi.length ? 'aperti' : null;
   }
   /** la scheda dell'arrivo: punti, nome da scrivere e poi i bottoni */

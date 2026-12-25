@@ -672,7 +672,7 @@ function buildWave(c: Ctx, pattern: Pattern, g: number): TouristDef[] {
       for (let k = 0; k < n; k++) {
         const i = k === 0 ? blocco : g - Math.sign(blocco - g);
         if (!dentro(i)) continue;
-        const dir = Math.sign(g - i) || 1, salto = rng.int(2, 3);
+        const dir = Math.sign(g - i) || 1, salto = lv.corti ? 1 : rng.int(2, 3);
         const da = clamp(i + dir * salto, 0, ULTIMA);
         const t = mk(c, walker(), i, { w: 0.8, sc: c.sc + k * 0.8 });
         addMove(c, t, da, 0.2, clamp((Math.abs(da - i) * CORSIA) / 1.9, 0.6, 1.5));
@@ -798,7 +798,7 @@ function buildWave(c: Ctx, pattern: Pattern, g: number): TouristDef[] {
     case 'botte': // a Firenze si rotola il Chianti
     case 'masso': {
       // avari e prodighi: chi spinge il masso taglia la strada senza guardare
-      const side = lato(), i = g + side, da = clamp(i - side * rng.int(2, 3), 0, ULTIMA), to = rng.range(0.26, 0.36);
+      const side = lato(), i = g + side, da = clamp(i - side * (lv.corti ? 1 : rng.int(2, 3)), 0, ULTIMA), to = lv.corti ? rng.range(0.36, 0.5) : rng.range(0.26, 0.36);
       const t = mk(c, walker(), i, { w: 1.3, sc: c.sc + MASSO_AVANTI, masso: 0.46, botte: pattern === 'botte' });
       t.moves.push({ from: to + clamp((Math.abs(da - i) * CORSIA) / 2.6, 0.45, 0.95), to, x0: CORSIE[da], x1: t.x, warn: Math.max(0.4, warnFor(c)) });
       ts.push(t);
@@ -838,7 +838,7 @@ function buildWave(c: Ctx, pattern: Pattern, g: number): TouristDef[] {
       // copia chi corre, corsia per corsia, e all'ultimo si pianta: lo si scarta di fianco, dalla parte che ha lasciato libera
       const m = dentro(blocco) && Math.abs(blocco - g) === 1 ? blocco : g + lato(), terza = 2 * g - m;
       const libere = [m, g, ...(dentro(terza) && rng.chance(0.3) ? [terza] : [])].sort((a, b) => a - b);
-      add(mk(c, 'calzini', m, { w: 0.5, mimo: { fermo: rng.range(0.62, 0.74), da: CORSIE[libere[0]], a: CORSIE[libere[libere.length - 1]] } }));
+      add(mk(c, 'calzini', m, { w: 0.5, mimo: { fermo: lv.corti ? rng.range(0.78, 0.92) : rng.range(0.62, 0.74), da: CORSIE[libere[0]], a: CORSIE[libere[libere.length - 1]] } }));
       for (const i of TUTTE) if (!libere.includes(i)) add(mk(c, walker(), i, { w, sc: c.sc + rng.range(-0.25, 0.3) }));
       break;
     }
@@ -851,8 +851,8 @@ function buildWave(c: Ctx, pattern: Pattern, g: number): TouristDef[] {
     }
     case 'trenino': {
       // un trenino da capodanno, mani sulle spalle: viene avanti dritto e poi taglia la strada come una biscia
-      const side = lato(2), posti = side > 0 ? ULTIMA - g : g, n = 5, to = rng.range(0.34, 0.46), d = rng.range(0.55, 0.7), warn = warnFor(c);
-      const testa = rng.chance(0.65) ? 1 : posti, coda = testa === 1 ? posti : 1, da = g + side * (rng.chance(0.6) ? 0 : posti);
+      const side = lato(2), posti = Math.min(lv.corti ? 2 : ULTIMA, side > 0 ? ULTIMA - g : g), n = 5, to = rng.range(0.34, 0.46), d = rng.range(0.55, 0.7), warn = warnFor(c);
+      const testa = rng.chance(0.65) ? 1 : posti, coda = testa === 1 ? posti : 1, da = g + side * (lv.corti ? rng.int(1, posti) : rng.chance(0.6) ? 0 : posti);
       for (let k = 0; k < n; k++) {
         const i = g + side * Math.round(lerp(testa, coda, k / (n - 1)));
         const t = mk(c, rng.pick(['calzini', 'cappellone', 'gelato', 'bastoncini', 'telefono'] as Kind[]), i, { w: 1.2, sc: c.sc + k * 0.72, group: 5, vagone: k });
@@ -894,10 +894,10 @@ function buildWave(c: Ctx, pattern: Pattern, g: number): TouristDef[] {
 
 /** Quando ci si incontra chi s'è spostato dev'essere già in mezzo alla sua corsia, da almeno questi secondi. */
 const FERMO_DA = 0.12;
-/** Tutte le mosse di una fila più tarde e più secche: lo stesso copione, con i tempi moltiplicati per `k`. */
 /** Ogni mossa si annuncia a terra almeno `quando` secondi prima dell'incontro: quella che conta è l'ultima, perché dice dove si va a finire. */
 function annunciate(ts: TouristDef[], quando: number): void {
   for (const t of ts) {
+    t.scatto = 1; // anche occhi, spalle e piedi si girano per tempo
     const m = t.moves[t.moves.length - 1];
     if (m && !(t.vagone && t.vagone % 2)) m.warn = Math.max(m.warn, quando - m.from);
     for (const o of [t.sweep, t.cane, t.bandiera, t.giro]) if (o) o.warn = Math.max(o.warn, quando - o.from);
@@ -905,6 +905,7 @@ function annunciate(ts: TouristDef[], quando: number): void {
   }
 }
 
+/** Tutte le mosse di una fila più tarde e più secche: lo stesso copione, con i tempi moltiplicati per `k`. */
 function ritarda(ts: TouristDef[], k: number): void {
   for (const t of ts) {
     t.scatto = k;
@@ -1114,7 +1115,8 @@ export function generateCourse(seed: number): Course {
       // girato attorno al calciante, la fila dopo è già lì
       const difeso = placed && waves[waves.length - 1].tourists.some((q) => q.difensore);
       const beat = lerp(lv.beat[0], lv.beat[1], prog) * rng.range(0.88, 1.12) * (difeso ? 0.68 : 1);
-      t = Math.max(t, end) + beat;
+      const tagliano = placed && !!lv.respiro && waves[waves.length - 1].tourists.some((q) => q.moves.length || q.mimo || q.bandiera || q.masso);
+      t = Math.max(t, end) + beat + (tagliano ? lv.respiro! : 0);
       // dopo una strettoia la fila seguente lascia il tempo di vederla
       const v0 = varchi[varchi.length - 1];
       if (v0) t = Math.max(t, v0.t + (lv.dietro ?? STRETTOIA.dietro) + 0.1);

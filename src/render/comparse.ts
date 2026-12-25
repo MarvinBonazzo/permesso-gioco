@@ -112,19 +112,7 @@ export function creaComparse(): Comparsa[] {
     metti('uffizi', x, z, 0, a, r.pick(gente), 'chiacchiera');
     metti('uffizi', x + Math.sin(a) * 0.92, z + Math.cos(a) * 0.92, 0, a + PI, r.pick(gente), 'chiacchiera');
   }
-  // Ponte Vecchio: marciapiedi stretti, tutti col naso alle vetrine; dove il ponte si apre si fotografa il tramonto
-  for (let z = 92; z > -340; z -= r.range(4.2, 8.5)) {
-    if (z < -84 && z > -150) continue;
-    lato = r.chance(0.72) ? -lato : lato;
-    const muro = lato > 0 ? PI / 2 : -PI / 2, c = r.next();
-    if (c < 0.62) {
-      metti('ponte', lato * 3.42, z, ALT, muro + r.range(-0.35, 0.35), r.pick(gente), 'vetrina');
-      if (r.chance(0.4)) metti('ponte', lato * 3.45, z - r.range(0.8, 1.1), ALT, muro + r.range(-0.4, 0.4), r.pick(gente), 'vetrina');
-    } else if (c < 0.8) {
-      metti('ponte', lato * 3.45, z, ALT, 0.1, r.pick(gente), 'chiacchiera');
-      metti('ponte', lato * 3.5, z + 0.86, ALT, PI - 0.1, r.pick(gente), 'chiacchiera');
-    } else metti('ponte', lato * 3.4, z, ALT, PI + r.range(-0.3, 0.3), r.chance(0.5) ? 'telefono' : 'fotografo', 'foto');
-  }
+  // Ponte Vecchio: accanto alla strada non ci sta nessuno, ché da lontano sembrerebbe un ostacolo; dove il ponte si apre si fotografa il tramonto
   for (let z = -93; z > -144; z -= r.range(2.2, 4.4)) {
     if (z > -122.5 && z < -113) continue;
     metti('ponte', 11.55, z, ALT, PI / 2 + r.range(-0.4, 0.4), r.pick(gente), r.chance(0.55) ? 'affacciato' : 'foto');
@@ -165,11 +153,6 @@ export function creaComparse(): Comparsa[] {
   fa('ponte', 'sposo', 9.9, -102.35, ALT, -2.1, 'innamorato');
   metti('ponte', 7.1, -104.2, ALT, 1.2, 'fotografo', 'foto');
   fa('ponte', 'statua', 5.1, -132.4, ALT, -0.6);
-  fa('ponte', 'vigile', -3.6, -148.8, ALT, 0.4);
-  fa('ponte', 'beatrice', 3.45, 61, ALT, 1.2, 'guida', 'vetrina');
-  fa('ponte', 'dante', 3.5, 60.1, ALT, 0.4, 'guida');
-  fa('ponte', 'nonna', -3.45, -41, ALT, 0.6, 'buste', 'chiacchiera');
-  fa('ponte', 'laureato', 3.45, -205, ALT, -0.5);
   fa('ponte', 'cameriere', -3.75, -379.5, ALT, 0.7);
   fa('ponte', 'tamburino', 8.2, -407, 0, -0.9);
   fa('ponte', 'monopattino', -3.6, -355.6, 0, 0.8);

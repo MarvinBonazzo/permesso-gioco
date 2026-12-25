@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { apertoSegreto, load, primato, sbloccati, store } from '../../src/save';
+import { PERCORSI } from '../../src/game/levels';
+import { aperto, load, primato, sbloccati, store } from '../../src/save';
 
 /** la memoria del browser, finta */
 function memoria(dentro: Record<string, string> = {}): Record<string, string> {
@@ -9,7 +10,7 @@ function memoria(dentro: Record<string, string> = {}): Record<string, string> {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('memoria delle partite', () => {
-  it('chi comincia ha un percorso solo; gli altri si aprono arrivando in fondo al primo', () => {
+  it('chi comincia ha un percorso solo; arrivando in fondo se ne apre un altro', () => {
     memoria();
     const s = load();
     expect(sbloccati(s)).toBe(false);
@@ -23,19 +24,36 @@ describe('memoria delle partite', () => {
     store(s);
     expect(sbloccati(load()), 'resta così anche domani').toBe(true);
   });
+  it('i percorsi si aprono uno alla volta: gli Uffizi dopo il Duomo, Ponte Vecchio dopo gli Uffizi', () => {
+    memoria();
+    const s = load(), quali = (): string[] => PERCORSI.filter((p) => aperto(s, p.id)).map((p) => p.id);
+    expect(quali()).toEqual(['duomo']);
+    s.wins = 1;
+    expect(quali()).toEqual(['duomo', 'signoria']);
+    Object.assign(primato(s, 'signoria'), { games: 9, reached: 9, bestMeters: 499 });
+    expect(quali(), 'non basta arrivarci vicino').toEqual(['duomo', 'signoria']);
+    primato(s, 'signoria').wins = 1;
+    expect(quali()).toEqual(['duomo', 'signoria', 'ponte']);
+    primato(s, 'ponte').wins = 1;
+    expect(quali()).toEqual(['duomo', 'signoria', 'ponte', 'inferno']);
+  });
+  it('chi aveva già battuto Ponte Vecchio, quando si apriva prima, lo ritrova aperto', () => {
+    memoria({ 'permesso.v1': JSON.stringify({ wins: 1, games: 9, regole: 2, altri: { ponte: { bestPoints: 1, bestWorn: 1, bestMeters: 500, wins: 1, games: 3, reached: 12 } } }) });
+    expect(PERCORSI.every((p) => aperto(load(), p.id))).toBe(true);
+  });
   it('il percorso segreto si apre solo battendo l’ultimo, non prima', () => {
     memoria();
     const s = load();
-    expect(apertoSegreto(s, 'inferno')).toBe(false);
+    expect(aperto(s, 'inferno')).toBe(false);
     for (const id of ['duomo', 'signoria'] as const) primato(s, id).wins = 5;
     Object.assign(primato(s, 'ponte'), { games: 40, reached: 12, bestMeters: 499 });
-    expect(apertoSegreto(s, 'inferno'), 'non basta arrivarci vicino').toBe(false);
+    expect(aperto(s, 'inferno'), 'non basta arrivarci vicino').toBe(false);
     primato(s, 'ponte').wins = 1;
-    expect(apertoSegreto(s, 'inferno')).toBe(true);
+    expect(aperto(s, 'inferno')).toBe(true);
     store(s);
-    expect(apertoSegreto(load(), 'inferno'), 'resta così anche domani').toBe(true);
+    expect(aperto(load(), 'inferno'), 'resta così anche domani').toBe(true);
   });
-  it('chi era già arrivato in fondo prima di questa versione ha tutto aperto', () => {
+  it('chi era già arrivato in fondo prima di questa versione ha da scegliere', () => {
     memoria({ 'permesso.v1': JSON.stringify({ bestPoints: 30000, wins: 2, games: 40, reached: 6, muted: true, percorso: 'ponte', regole: 2, altri: {} }) });
     expect(sbloccati(load())).toBe(true);
     memoria({ 'permesso.v1': JSON.stringify({ wins: 0, games: 9, regole: 2, altri: { signoria: { bestPoints: 1, bestWorn: 1, bestMeters: 500, wins: 1, games: 3, reached: 9 } } }) });

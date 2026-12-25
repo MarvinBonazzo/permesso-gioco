@@ -30,8 +30,8 @@ export const TESTI = {
     infinita: { nome: 'Corsa infinita', nota: 'Finché tu reggi' },
   } as Record<ModoId, { nome: string; nota: string }>,
   /** sul titolo, finché non si è finito il primo percorso */
-  /** la prima volta che si arriva in fondo al primo percorso */
-  apertura: { titolo: 'Livelli sbloccati!', sotto: 'Si son aperti altri due percorsi', continua: 'Continua', livelli: (da: number, a: number): string => `Livelli ${da}-${a}` },
+  /** la prima volta che si arriva in fondo a un percorso */
+  apertura: { titolo: 'Livelli sbloccati!', sotto: 'S’è aperto un percorso novo', continua: 'Continua', livelli: (da: number, a: number): string => `Livelli ${da}-${a}` },
   /** la prima volta che si batte Ponte Vecchio: prima, di questo percorso non si parla da nessuna parte */
   botola: { titolo: 'S’è aperta una botola!', sotto: 'Sotto Firenze c’è un percorso segreto', continua: 'Continua' },
   nuovo: 'Nuovo!',

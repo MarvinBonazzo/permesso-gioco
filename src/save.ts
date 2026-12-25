@@ -52,15 +52,13 @@ export function store(s: Save): void {
     /* memoria non disponibile */
   }
 }
-/** Chi non è mai arrivato in fondo ha davanti solo il primo percorso; arrivando si aprono anche gli altri. */
-export function sbloccati(s: Save): boolean {
-  return PERCORSI.some((p) => (p.id === 'duomo' ? s.wins : s.altri[p.id]?.wins ?? 0) > 0);
+/** I percorsi si aprono uno alla volta, arrivando in fondo a quello prima (o a uno più avanti, per chi li aveva già tutti). */
+export function aperto(s: Save, id: PercorsoId): boolean {
+  const i = PERCORSI.findIndex((p) => p.id === id);
+  return i === 0 || PERCORSI.some((p, j) => j >= i - 1 && (j === 0 ? s.wins : s.altri[p.id]?.wins ?? 0) > 0);
 }
-/** Il percorso segreto c'è solo per chi ha battuto quello prima; fino ad allora non se ne parla. */
-export function apertoSegreto(s: Save, id: PercorsoId): boolean {
-  const prima = PERCORSI[PERCORSI.findIndex((p) => p.id === id) - 1];
-  return !!prima && (s.altri[prima.id]?.wins ?? 0) > 0;
-}
+/** Arrivati in fondo una volta c'è da scegliere: si apre anche la corsa infinita. */
+export const sbloccati = (s: Save): boolean => aperto(s, PERCORSI[1].id);
 export function primato(s: Save, id: ModoId): Primato {
   if (id === 'duomo') return s;
   return (s.altri[id] ??= vuoto(PERCORSI.find((p) => p.id === id)?.livelli[0].id ?? 1));

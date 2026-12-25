@@ -14,7 +14,7 @@ Tutto quello che è stato chiesto finora è fatto e pubblicato:
 6. [x] Percorso nuovo: sopra Ponte Vecchio al tramonto fino in Oltrarno (livelli 10-12), con due mosse nuove: vetrine e statua che salta.
 7. [x] Alta definizione sul telefono senza rallentare: `src/render/quality.ts` misura il telefono mentre carica. Con `?fps` nell'indirizzo si legge quanto va veloce.
 8. [x] Sfondo fermo: via muri doppi, pezzi accesi e spenti in vista, scatto della camera uscendo sul Lungarno, righe nere alle giunture.
-9. [x] Percorsi 2 e 3 chiusi finché non si finisce il primo; `?tutto` nell'indirizzo li apre per provare.
+9. [x] Percorsi che si aprono uno alla volta (`aperto` in `src/save.ts`); `?tutto` nell'indirizzo li apre per provare.
 10. [x] Nome scelto a ogni partita e punti mandati solo se si vuole (`src/ui/soprannome.ts`).
 11. [x] Camminata sempre uguale, tranne in mutande.
 12. [x] Dito tenuto giù senza tremolii, freno tolto.
@@ -31,6 +31,7 @@ Tutto quello che è stato chiesto finora è fatto e pubblicato:
 23. [x] Molta più gente nei livelli 10-15 (`calca` in `src/game/levels.ts`) e, all'Inferno, solo lava accanto alla strada (`blender/inferno.py`). Pubblicato il 24 dicembre 2026.
 24. [x] "Ricomincia da capo" nella pausa, e livelli 10-15 leggibili: ogni mossa si annuncia a terra in tempo (`avviso`).
 25. [x] Corsa infinita: i quattro luoghi in fila, sempre più difficile, con la sua classifica. Regole in fondo a `src/game/levels.ts` (`passo`, `durezza`, `livelliInfiniti`), tappe preparate in `src/game/tappe.ts`, passaggio da un luogo all'altro in `cambioTappa` (`src/app.ts`), prove in `tests/unit/infinita.test.ts` e `tests/e2e/infinita.spec.ts`.
+26. [x] Livelli 10-15 più chiari: nessuno fermo sul ponte, meno gente, mosse annunciate prima, chi taglia cambia una corsia sola (`corti`, `respiro` in `src/game/levels.ts`). Ponte Vecchio si apre dopo gli Uffizi.
 
 ## Come si aggiunge un percorso
 Luogo: `blender/<luogo>.py` (modello e cottura) -> `blender/<luogo>_esporta.py` -> `node scripts/impacchetta.mjs <luogo>` -> `public/citta/<luogo>/`.

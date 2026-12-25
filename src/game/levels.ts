@@ -140,6 +140,10 @@ export interface LevelDef {
   muove?: number;
   /** qui nessuno fa sorprese: ogni mossa si vede a terra almeno questi secondi prima dell'incontro. Chi legge la strada fa in tempo a schivare */
   avviso?: number;
+  /** secondi in più prima della fila dopo, quando in questa qualcuno s'è spostato: schivato uno che taglia, c'è il tempo di pensare alla mossa dopo */
+  respiro?: number;
+  /** nessuno taglia la strada in obliquo per più di una corsia alla volta */
+  corti?: boolean;
   /** quanto è smaliziata la gente, sulla scala dei livelli normali (1-15); se manca vale `id` */
   grado?: number;
 }
@@ -209,21 +213,21 @@ const SIGNORIA: LevelDef[] = [
 const PONTE: LevelDef[] = [
   {
     id: 10, place: 'ponte', from: 0, to: 176, speed: 9, speedEnd: 9.5,
-    warn: 0.38, warnChance: 0.3, minGap: 0.8, beat: [0.359, 0.304], free: 16, tail: 1.2,
-    fill: 1, move: 0.94, calca: 7.9, muove: 0.29, avviso: 0.7,
-    weights: { mimo: 4, bandiera: 5, trenino: 3.4, trecarte: 4.6, vetrine: 1.7, comitiva: 0.6, selfie: 0.5, muro: 1.26, slalom: 0.9, zigzag: 0.9, catena: 0.6, giravolta: 0.6, coppia: 0.49, fermo: 0.3, botte: 0.8, bassotto: 0.65, piccioni: 0.5 }, laundry: true, difesa: 0.6, tardi: 0.54, dietro: 0.46, lesto: 3.6,
+    warn: 0.38, warnChance: 0.3, minGap: 0.8, beat: [0.56, 0.5], free: 16, tail: 1.2,
+    fill: 1, move: 0.9, calca: 5.4, muove: 0.14, avviso: 0.95, respiro: 0.12, corti: true,
+    weights: { muro: 1.5, comitiva: 0.6, slalom: 1.2, coppia: 1, selfie: 1.1, catena: 0.9, fila: 0.9, giravolta: 0.8, bandiera: 1.5, trenino: 0.6, mimo: 0.8, botte: 1.1, bassotto: 1.1 }, laundry: true, tardi: 0.58, dietro: 0.43, lesto: 4,
   },
   {
     id: 11, place: 'ponte', from: 176, to: 338, speed: 10, speedEnd: 10.6,
-    warn: 0, warnChance: 0, minGap: 0.8, beat: [0.309, 0.26], free: 14, tail: 1.2,
-    fill: 1, move: 0.96, calca: 8.6, muove: 0.29, avviso: 0.65,
-    weights: { mimo: 6, bandiera: 8, trenino: 5, trecarte: 7, statua: 1.6, attraversa: 0.6, finta: 0.8, trappola: 1.68, muro: 1.89, slalom: 1.26, indietro: 0.6, zigzag: 1.05, selfie: 0.4, giravolta: 0.5, tombino: 1.15, botte: 0.7, piccioni: 0.5 }, laundry: true, difesa: 0.65, tardi: 0.46, dietro: 0.43, lesto: 3.8,
+    warn: 0, warnChance: 0, minGap: 0.8, beat: [0.44, 0.38], free: 14, tail: 1.2,
+    fill: 1, move: 0.92, calca: 6.2, muove: 0.15, avviso: 0.9, respiro: 0.1, corti: true,
+    weights: { muro: 2, comitiva: 0.6, slalom: 1.6, coppia: 0.9, selfie: 0.9, catena: 0.9, fila: 0.6, giravolta: 0.7, bandiera: 2, trenino: 1, mimo: 1.1, trecarte: 0.8, botte: 0.9, bassotto: 0.7, attraversa: 0.5 }, laundry: true, tardi: 0.56, dietro: 0.43, lesto: 4,
   },
   {
     id: 12, place: 'ponte', from: 338, to: 500, speed: 11, speedEnd: 11.8,
-    warn: 0.34, warnChance: 0.2, minGap: 0.8, beat: [0.251, 0.203], free: 14, tail: 1.2,
-    fill: 1, move: 0.96, calca: 9.1, muove: 0.29, avviso: 0.6,
-    weights: { mimo: 8, bandiera: 11, trenino: 7, trecarte: 10, muro: 3.08, statua: 0.9, vetrine: 0.8, comitiva: 0.6, slalom: 1.76, trappola: 1.76, finta: 0.5, catena: 0.6, giravolta: 0.5, attraversa: 0.4, zigzag: 1.1, tombino: 1.3, botte: 0.9, bassotto: 0.6, piccioni: 0.5 }, laundry: true, difesa: 0.7, tardi: 0.41, dietro: 0.41, lesto: 4,
+    warn: 0.34, warnChance: 0.2, minGap: 0.8, beat: [0.33, 0.29], free: 14, tail: 1.2,
+    fill: 1, move: 0.94, calca: 7.2, muove: 0.16, avviso: 0.86, respiro: 0.08, corti: true,
+    weights: { muro: 2.6, comitiva: 1, slalom: 2, coppia: 0.6, selfie: 0.7, catena: 0.9, giravolta: 0.6, bandiera: 2.4, trenino: 1.8, mimo: 1.4, trecarte: 1.5, botte: 1, bassotto: 0.7, attraversa: 0.5 }, laundry: true, tardi: 0.52, dietro: 0.42, lesto: 4.1,
   },
 ];
 
@@ -231,21 +235,21 @@ const PONTE: LevelDef[] = [
 const INFERNO: LevelDef[] = [
   {
     id: 13, place: 'gola', from: 0, to: 200, speed: 11.1, speedEnd: 11.8,
-    warn: 0.36, warnChance: 0.2, minGap: 0.8, beat: [0.298, 0.243], free: 20, tail: 1.2,
-    fill: 1, move: 0.96, calca: 9, muove: 0.28, avviso: 0.62,
-    weights: { mimo: 7, bandiera: 9, trenino: 6, trecarte: 8, fiammata: 2.56, masso: 1.0, muro: 2.6, comitiva: 0.5, selfie: 0.6, slalom: 1.56, zigzag: 1.3, catena: 0.6, giravolta: 0.6, coppia: 0.35, finta: 0.4, bassotto: 1, tombino: 0.9 }, laundry: true, difesa: 0.7, tardi: 0.45, dietro: 0.42, lesto: 3.9,
+    warn: 0.36, warnChance: 0.2, minGap: 0.8, beat: [0.36, 0.31], free: 20, tail: 1.2,
+    fill: 1, move: 0.94, calca: 6.9, muove: 0.17, avviso: 0.82, respiro: 0.09, corti: true,
+    weights: { muro: 2.4, comitiva: 1, slalom: 1.8, coppia: 0.6, selfie: 0.7, catena: 0.9, giravolta: 0.6, bandiera: 2, trenino: 1.6, mimo: 1.2, trecarte: 0.8, fiammata: 1.6, masso: 1.2, bassotto: 0.9 }, laundry: true, difesa: 0.2, tardi: 0.52, dietro: 0.42, lesto: 4.1,
   },
   {
     id: 14, place: 'dite', from: 200, to: 400, speed: 12, speedEnd: 12.8,
-    warn: 0, warnChance: 0, minGap: 0.8, beat: [0.23, 0.193], free: 16, tail: 1.2,
-    fill: 1, move: 0.96, calca: 9.4, muove: 0.3, avviso: 0.58,
-    weights: { mimo: 15, bandiera: 20, trenino: 13, trecarte: 17, fiammata: 5.2, masso: 0.6, statua: 0.8, attraversa: 0.5, finta: 0.6, trappola: 2.88, muro: 4.8, slalom: 3.84, indietro: 0.6, zigzag: 2.88, giravolta: 0.5, coppia: 0.28, tombino: 2.1, bassotto: 1 }, laundry: true, difesa: 0.8, tardi: 0.4, dietro: 0.4, lesto: 4.1,
+    warn: 0, warnChance: 0, minGap: 0.8, beat: [0.29, 0.25], free: 16, tail: 1.2,
+    fill: 1, move: 0.95, calca: 7.4, muove: 0.19, avviso: 0.78, respiro: 0.07, corti: true,
+    weights: { muro: 3, comitiva: 0.9, slalom: 2.4, coppia: 0.5, catena: 0.9, giravolta: 0.6, bandiera: 2.8, trenino: 2, mimo: 1.6, trecarte: 1.6, fiammata: 2.2, masso: 1, bassotto: 0.8, trappola: 0.6 }, laundry: true, difesa: 0.25, tardi: 0.48, dietro: 0.41, lesto: 4.2,
   },
   {
     id: 15, place: 'cocito', from: 400, to: 600, speed: 13.2, speedEnd: 14.5,
-    warn: 0.32, warnChance: 0.1, minGap: 0.8, beat: [0.206, 0.17], free: 14, tail: 1.0,
-    fill: 1, move: 0.96, calca: 9.8, muove: 0.3, avviso: 0.54,
-    weights: { mimo: 18, bandiera: 25, trenino: 16, trecarte: 20, fiammata: 4.68, masso: 0.8, muro: 6.4, comitiva: 0.8, slalom: 5.12, trappola: 2.88, statua: 0.6, catena: 0.4, giravolta: 0.5, attraversa: 0.4, zigzag: 3.2, coppia: 0.28, bassotto: 1.6, tombino: 1.5 }, laundry: true, difesa: 0.85, tardi: 0.37, dietro: 0.38, lesto: 4.3,
+    warn: 0.32, warnChance: 0.1, minGap: 0.8, beat: [0.24, 0.2], free: 14, tail: 1.0,
+    fill: 1, move: 0.96, calca: 7.8, muove: 0.2, avviso: 0.75, respiro: 0.06, corti: true,
+    weights: { muro: 3.4, comitiva: 1, slalom: 3, coppia: 0.4, catena: 0.8, giravolta: 0.6, bandiera: 3.4, trenino: 2.4, mimo: 2, trecarte: 2.2, fiammata: 2.2, masso: 1, bassotto: 1, trappola: 0.7 }, laundry: true, difesa: 0.3, tardi: 0.45, dietro: 0.4, lesto: 4.3,
   },
 ];
 
@@ -323,8 +327,9 @@ function creaTappa(tappa: number): LevelDef[] {
       ...n, grado: 15, warn: top.warn, warnChance: 1, minGap: 0.8, fill: 1, move: top.move,
       beat: [top.beat[0] * via(q), top.beat[0] * via(q1)],
       calca: top.calca! * (1 + 0.06 * q), muove: top.muove! * (1 + 0.25 * q), avviso: top.avviso! * (1 - 0.14 * q),
-      difesa: top.difesa, tardi: top.tardi! * (1 - 0.1 * q), dietro: top.dietro! * (1 - 0.08 * q), lesto: Math.min(PLAYER.latMax * 0.95, top.lesto! * (1 + 0.05 * q)),
-      weights: casa ? l.weights : { ...l.weights, mimo: 4, bandiera: 5, trenino: 3.4, trecarte: 4.6, muro: 2.4, slalom: 1.8, trappola: 1.3, zigzag: 1.1 },
+      difesa: top.difesa, tardi: top.tardi! * (1 - 0.1 * q), respiro: top.respiro! * (1 - 0.4 * q), corti: true, dietro: top.dietro! * (1 - 0.08 * q), lesto: Math.min(PLAYER.latMax * 0.95, top.lesto! * (1 + 0.05 * q)),
+      // le mosse sono quelle che si leggono anche correndo: fuori dall'Inferno, al posto di fiamme e massi, botti di Chianti
+      weights: casa ? l.weights : { ...top.weights, fiammata: 0, masso: 0, botte: 1.4 },
     };
   });
 }
