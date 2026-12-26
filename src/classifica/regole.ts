@@ -84,6 +84,13 @@ export function leggiVoce(chi: string, quando: number, testo: string, percorso: 
 export const scriviVoce = (nome: string, v: Impresa): string =>
   JSON.stringify({ nome, punti: v.punti, metri: v.metri, vestiti: v.vestiti, tempo: Math.round(v.tempo * 10) / 10, tel: v.tel });
 
+/** la stessa persona su browser diversi: ognuno ha la sua chiave (qui ci sono solo quelle pubbliche), ma le righe si colorano tutte insieme */
+const STESSI: readonly (readonly string[])[] = [
+  ['77a93846fdb01956a6174e2985c0de8294520e4c1ab18b9d881b480d3fef7fa6', '6c313fb865cd7bbe01ef7db8d8ad521e38b6caebf967ef43728e70d78798b368'],
+];
+/** tutte le chiavi di chi gioca con questa */
+export const chiaviDi = (chi: string): readonly string[] => STESSI.find((g) => g.includes(chi)) ?? [chi];
+
 /** prima chi ha più punti; a pari punti chi ci ha messo meno, poi chi è arrivato prima in classifica */
 export const confronta = (a: Voce, b: Voce): number => b.punti - a.punti || a.tempo - b.tempo || a.quando - b.quando || (a.chi < b.chi ? -1 : 1);
 /** La classifica: ogni partita mandata è una riga, anche quando il nome è lo stesso. */

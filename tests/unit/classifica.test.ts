@@ -3,7 +3,7 @@ import { makeBot } from '../../src/game/bots';
 import { generateCourse, usaPercorso } from '../../src/game/course';
 import { PERCORSI, PUNTI } from '../../src/game/levels';
 import { Sim } from '../../src/game/sim';
-import { casella, chiaveNome, controllaNome, credibile, leggiVoce, ordina, pulisciNome, scheda, scriviVoce, type Impresa, type Voce } from '../../src/classifica/regole';
+import { casella, chiaveNome, chiaviDi, controllaNome, credibile, leggiVoce, ordina, pulisciNome, scheda, scriviVoce, type Impresa, type Voce } from '../../src/classifica/regole';
 
 const impresa = (o: Partial<Impresa> = {}): Impresa => ({ punti: 9000, metri: 300, vestiti: 0, tempo: 55, tel: false, ...o });
 const voce = (chi: string, nome: string, punti: number, o: Partial<Voce> = {}): Voce => ({ chi, nome, quando: 1000, id: `${chi}${punti}`, ...impresa({ punti }), ...o });
@@ -27,6 +27,12 @@ describe('classifica', () => {
     expect(chiaveNome('Nicolò')).toBe(chiaveNome('NICOLO'));
     expect(chiaveNome('La Nora')).toBe(chiaveNome('la.nora'));
     expect(pulisciNome("  D'  Artagnan ")).toBe('D’ Artagnan');
+  });
+  it('due browser della stessa persona si riconoscono, gli altri restano da soli', () => {
+    const [a, b] = chiaviDi('6c313fb865cd7bbe01ef7db8d8ad521e38b6caebf967ef43728e70d78798b368');
+    expect(chiaviDi(a)).toEqual(chiaviDi(b));
+    expect(a).not.toBe(b);
+    expect(chiaviDi('f'.repeat(64))).toEqual(['f'.repeat(64)]);
   });
   it('solo punteggi che nel gioco possono esistere', () => {
     expect(credibile(impresa(), 'duomo')).toBe(true);

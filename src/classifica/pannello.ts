@@ -3,7 +3,7 @@ import type { ModoId } from '../game/levels';
 import { TESTI } from '../text/testi';
 import { Soprannome, type Esito, type Riga } from '../ui/soprannome';
 import { chiavePubblica, chiSono, pubblica, scarica, type Classifica } from './archivio';
-import type { Impresa, Voce } from './regole';
+import { chiaviDi, type Impresa, type Voce } from './regole';
 
 const T = TESTI.classifica;
 
@@ -61,10 +61,10 @@ export async function apri(box: HTMLElement, o: Apertura): Promise<void> {
   });
 
   const disegna = (c: Classifica): void => {
-    // le righe di questo telefono sono colorate; quella della partita appena mandata resta sempre in vista
-    const mia = io ? chiavePubblica(io) : '';
+    // le righe di chi gioca qui sono colorate, anche quelle fatte da un altro suo browser; quella della partita appena mandata resta sempre in vista
+    const mie = io ? chiaviDi(chiavePubblica(io)) : [];
     const riga = (v: Voce, i: number): void => {
-      const r = el('li', v.chi !== mia ? '' : v.id === ultima ? 'mia ora' : 'mia', '', lista);
+      const r = el('li', !mie.includes(v.chi) ? '' : v.id === ultima ? 'mia ora' : 'mia', '', lista);
       el('b', '', String(i + 1), r);
       el('span', 'nome', v.nome, r);
       el('span', 'come', (v.vestiti ? T.arrivato(v.vestiti) : T.metri(v.metri)) + (v.tel ? T.telefono : ''), r);
