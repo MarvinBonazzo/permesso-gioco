@@ -56,7 +56,7 @@ test('all’inizio c’è un percorso solo: arrivando in fondo si aprono gli Uff
   // finiti gli Uffizi compare Ponte Vecchio, e ci si può andare subito
   await uffizi.click();
   await page.waitForFunction(() => window.permesso.city.ready('uffizi') && window.permesso.view.mondo === 'uffizi', null, { timeout: 60_000 });
-  await vinci(page, 13, { continua: false });
+  await vinci(page, null, { continua: false }); // come una persona: qui si guarda anche la domanda del nome
   await aperto('Ponte Vecchio', 'Livelli 10-12');
   await expect(infinita).toBeHidden();
   await continua.click();

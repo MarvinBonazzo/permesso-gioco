@@ -39,7 +39,7 @@ export async function vinci(page: Page, seme: number | null, { secondi = 5, cont
   await page.waitForFunction(() => window.permesso.city.ready(({ duomo: 'lungarno', signoria: 'uffizi', ponte: 'ponte', inferno: 'inferno' } as Record<string, string>)[window.permesso.percorso]), null, { timeout: 60_000 });
   await page.evaluate(([seme, secondi]) => {
     const g = window.permesso, poll = g.controls.poll;
-    for (let volte = 0; volte < 8 && g.state !== 'won'; volte++) {
+    for (let volte = 0; volte < 8 && (!volte || g.state !== 'won'); volte++) {
       g.start(undefined, seme ?? undefined);
       const bot = g.makeBot(seme === null ? 'bravo' : 'perfetto', g.course, g.seed);
       g.controls.poll = () => bot.think(g.sim);
