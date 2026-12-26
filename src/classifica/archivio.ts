@@ -7,13 +7,16 @@ import { schnorr, hashes } from '@noble/secp256k1';
 import { sha256 } from '@noble/hashes/sha2.js';
 import { bytesToHex, hexToBytes, utf8ToBytes } from '@noble/hashes/utils.js';
 import type { ModoId } from '../game/levels';
+import { PROVE } from '../prove';
 import { casella, etichetta, leggiVoce, ordina, scheda, scriviVoce, type Impresa, type Voce } from './regole';
 
 hashes.sha256 = sha256;
 
 const ARCHIVI = ['wss://relay.primal.net', 'wss://nos.lol', 'wss://relay.nostr.net', 'wss://relay.snort.social', 'wss://nostr.mom'];
-/** chiavi da non mostrare: l'unico modo per togliere un nome dalla classifica */
-const ESCLUSI: ReadonlySet<string> = new Set<string>([]);
+/** chiavi da non mostrare: l'unico modo per togliere qualcuno dalla classifica, perché dagli archivi può cancellare solo chi ha firmato */
+const ESCLUSI: ReadonlySet<string> = new Set<string>([
+  '71ae21d55902a67e962890d3ec884e42a6e3e9f01a277051c3836dbf25f9b8d7', // tolta il 26 dicembre 2026
+]);
 const TIPO = 30078;
 
 interface Messaggio { id: string; pubkey: string; created_at: number; kind: number; tags: string[][]; content: string; sig: string }
@@ -117,9 +120,9 @@ const formaGiusta = (m: Messaggio, percorso: ModoId): boolean =>
 
 // ------------------------------------------------------------------ rete
 
-/** nelle prove automatiche si parla solo con un archivio finto, mai con quelli veri */
+/** nelle prove si parla solo con un archivio finto, mai con quelli veri */
 function archivi(): string[] {
-  if (!navigator.webdriver) return ARCHIVI;
+  if (!PROVE) return ARCHIVI;
   return new URLSearchParams(location.search).getAll('archivio');
 }
 /** Una domanda a un archivio: apre, chiede, raccoglie fino alla fine della lista e chiude. */

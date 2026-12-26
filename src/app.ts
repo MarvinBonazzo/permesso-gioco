@@ -18,6 +18,7 @@ import type { Esito } from './ui/soprannome';
 import { credibile, type Impresa } from './classifica/regole';
 import { GameAudio } from './audio/audio';
 import { TESTI } from './text/testi';
+import { PROVE } from './prove';
 import { aperto, load, primato, sbloccati, store, type Primato, type Save } from './save';
 import { ease } from './render/anim';
 
@@ -65,7 +66,7 @@ export class App {
   course!: Course;
   sim!: Sim;
   bot: Bot | null = null;
-  botKind = params.get('bot') as BotKind | null;
+  botKind = PROVE ? (params.get('bot') as BotKind | null) : null;
   seed = 1;
   training = 0;
   /** si gioca col dito: tempo un filo più lento, segni a terra che compaiono prima, sfiorate perdonate */

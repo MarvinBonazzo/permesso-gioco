@@ -1,10 +1,14 @@
 /** Tastiera, mouse e dito. Con un pollice solo si fa tutto. */
 import { LANE_HALF, PLAYER } from './game/levels';
 import { emptyInput, STEP, type Input } from './game/sim';
+import { PROVE } from './prove';
 
 /** Col dito basta metà corsa: per attraversare la strada bastano un paio di centimetri di pollice. */
 const DITO = 1.45;
 const LIM = LANE_HALF - PLAYER.halfFront;
+
+/** i gesti fabbricati da un programma non muovono nessuno: servono un dito, un mouse o una tastiera veri */
+const finto = (e: Event): boolean => !e.isTrusted && !PROVE;
 
 interface Ptr {
   id: number;
@@ -54,7 +58,7 @@ export class Controls {
 
   constructor(private el: HTMLElement) {
     addEventListener('keydown', (e) => {
-      if (e.repeat || e.target instanceof HTMLInputElement) return; // si sta scrivendo il nome
+      if (finto(e) || e.repeat || e.target instanceof HTMLInputElement) return; // si sta scrivendo il nome
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code) && this.enabled) e.preventDefault();
       this.onAnyPress?.();
       this.keys.add(e.code);
@@ -90,6 +94,7 @@ export class Controls {
   }
 
   private down(e: PointerEvent): void {
+    if (finto(e)) return;
     this.onAnyPress?.();
     if (!this.enabled || (e.pointerType === 'mouse' && e.button !== 0)) return;
     e.preventDefault();
@@ -102,7 +107,7 @@ export class Controls {
   }
 
   private move(e: PointerEvent): void {
-    if (!this.enabled) return;
+    if (!this.enabled || finto(e)) return;
     const p = this.ptrs.get(e.pointerId);
     if (!p) {
       // un dito che era già giù quando è cominciata la partita: guida anche quello
