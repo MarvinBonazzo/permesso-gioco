@@ -7,8 +7,10 @@ import { schnorr, hashes } from '@noble/secp256k1';
 import { sha256 } from '@noble/hashes/sha2.js';
 import { bytesToHex, hexToBytes, utf8ToBytes } from '@noble/hashes/utils.js';
 import type { ModoId } from '../game/levels';
+import { semeDi } from '../arbitro/seme';
 import { PROVE } from '../prove';
-import { casella, etichetta, leggiVoce, ordina, scheda, scriviVoce, type Impresa, type Voce } from './regole';
+import { giudica, leggiAlbo, verdetto } from './giudice';
+import { casella, etichetta, leggiVoce, ordina, scheda, scriviVoce, type Impresa, type Prova, type Voce } from './regole';
 
 hashes.sha256 = sha256;
 
@@ -38,7 +40,8 @@ function cassetto(): Promise<IDBDatabase> {
 }
 async function daCassetto(): Promise<Io | null> {
   try {
-    const db = await cassetto();
+    // certi telefoni ogni tanto non rispondono proprio: non ci si resta appesi
+    const db = await Promise.race([cassetto(), new Promise<never>((_, ko) => setTimeout(() => ko(new Error('muto')), 2500))]);
     return await new Promise((ok) => {
       const q = db.transaction('io').objectStore('io').get('io');
       q.onsuccess = () => ok(buono(q.result) ? q.result : null);
@@ -75,29 +78,32 @@ function ricorda(): void {
   try { localStorage.setItem(POSTO, JSON.stringify(io)); } catch { /* memoria non disponibile */ }
   void nelCassetto(io);
 }
-/** La prima volta che si condivide qualcosa nasce la chiave di questo telefono. */
+/** La prima volta che si apre il gioco nasce la chiave di questo telefono: un numero a caso, che da qui non esce. */
 async function questoTelefono(): Promise<Io> {
   const gia = await chiSono();
   if (gia) return gia;
   io = { chiave: bytesToHex(crypto.getRandomValues(new Uint8Array(32))), nome: '', dal: Math.floor(Date.now() / 1000), firmate: {} };
   ricorda();
-  // si chiede al browser di non buttare via questi dati quando fa pulizia (Firefox farebbe comparire una domanda: lì si lascia stare)
-  if (!/Firefox/.test(navigator.userAgent)) navigator.storage?.persist?.().catch(() => undefined);
   return io;
 }
 export const chiavePubblica = (i: Io): string => bytesToHex(schnorr.getPublicKey(hexToBytes(i.chiave)));
+/** Per cominciare una partita che possa andare in classifica: dal gettone al seme, per chi gioca qui. */
+export async function registro(): Promise<(gettone: string) => number> {
+  const chi = chiavePubblica(await questoTelefono());
+  return (g) => semeDi(chi, g);
+}
 
 // ------------------------------------------------------------------ firme
 
 const impronta = (m: Omit<Messaggio, 'id' | 'sig'>): Uint8Array => sha256(utf8ToBytes(JSON.stringify([0, m.pubkey, m.created_at, m.kind, m.tags, m.content])));
-function firma(i: Io, percorso: ModoId, partita: string, nome: string, v: Impresa): Messaggio {
+function firma(i: Io, percorso: ModoId, partita: string, testo: string): Messaggio {
   const d = casella(percorso, partita), ora = Math.max(Math.floor(Date.now() / 1000), (i.firmate[d]?.created_at ?? 0) + 1);
   const m = {
     pubkey: chiavePubblica(i),
     created_at: ora,
     kind: TIPO,
     tags: [['d', d], ['t', etichetta(percorso)], ['alt', 'Punteggio di Permesso!, un gioco da browser']],
-    content: scriviVoce(nome, v),
+    content: testo,
   };
   const id = impronta(m);
   return { ...m, id: bytesToHex(id), sig: bytesToHex(schnorr.sign(id, hexToBytes(i.chiave))) };
@@ -204,7 +210,15 @@ export interface Classifica {
 export async function scarica(percorso: ModoId, strada?: (c: Classifica) => void): Promise<Classifica> {
   const mess = new Map<string, Messaggio>();
   const manca: [string, Messaggio][] = [];
-  let risposte = 0;
+  let risposte = 0, dubbie: Voce[] = [], giro: Promise<void> | null = null, basta = Infinity;
+  /** una alla volta, dalla più alta in classifica: ognuna si rigioca dall'inizio */
+  const vaglia = (): Promise<void> => (giro ??= (async () => {
+    for (fai(); dubbie.length && Date.now() < basta;) {
+      await giudica(dubbie[0], percorso);
+      strada?.(fai());
+    }
+    giro = null;
+  })());
   const mie = Object.values(io?.firmate ?? {}).filter((m) => delPercorso(m, percorso));
   const lista = archivi();
   const posto = (m: Messaggio): string => `${m.pubkey}/${casellaDi(m)}`;
@@ -216,21 +230,28 @@ export async function scarica(percorso: ModoId, strada?: (c: Classifica) => void
       lette.push(v);
       dette.set(v.id, m);
     }
-    // le firme si controllano solo a chi si vede in cima: sul telefono ognuna costa qualche millisecondo
-    const buone: Voce[] = [];
+    // firme e prove si controllano solo a chi si vede in cima: sul telefono ognuna costa
+    const buone: Voce[] = [], partite = new Set<string>();
+    dubbie = [];
     for (const v of ordina(lette)) {
-      if (buone.length < 60) {
+      const giusta = verdetto(v), qual = v.prova && `${v.chi}/${v.prova.g}`;
+      if (giusta === false || (qual && partite.has(qual))) continue; // una partita, una riga
+      if (buone.length + dubbie.length < CIMA) {
         const m = dette.get(v.id)!;
         if (!controllate.has(m.id)) controllate.set(m.id, autentico(m));
         if (!controllate.get(m.id)) continue;
+        if (giusta === null) { dubbie.push(v); continue; } // compare appena l'arbitro dice di sì
       }
+      if (qual) partite.add(qual);
       buone.push(v);
     }
     return { voci: buone, risposte };
   };
+  const letto = leggiAlbo();
   await Promise.all(lista.map(async (url) => {
     try {
       const mm = await tutte(url, percorso);
+      await letto;
       risposte++;
       for (const m of mm) {
         if (!formaGiusta(m, percorso)) continue;
@@ -239,6 +260,7 @@ export async function scarica(percorso: ModoId, strada?: (c: Classifica) => void
       }
       for (const mia of mie) if (!mm.some((m) => m.id === mia.id)) manca.push([url, mia]);
       strada?.(fai());
+      void vaglia();
     } catch { /* questo archivio oggi non risponde: ci sono gli altri */ }
   }));
   // le schede di questo telefono si rimettono dove mancano: gli archivi pubblici ogni tanto fanno pulizia
@@ -247,9 +269,15 @@ export async function scarica(percorso: ModoId, strada?: (c: Classifica) => void
     if (!c || c.created_at < mia.created_at) mess.set(posto(mia), mia);
   }
   for (const [url, mia] of manca.slice(0, 40)) void consegna(url, mia);
+  // quelle che restano indietro si guardano la prossima volta che si apre la classifica
+  basta = Date.now() + 12_000;
+  await giro;
+  await vaglia();
   return fai();
 }
 const controllate = new Map<string, boolean>();
+/** quante righe si controllano, dalla prima in giù */
+const CIMA = 60;
 
 export interface Consegna {
   /** almeno un archivio l'ha presa */
@@ -260,12 +288,14 @@ export interface Consegna {
 /** quante schede proprie si tengono da parte, per rimetterle negli archivi che le hanno perse */
 const MIE = 60;
 /** Firma la partita col nome scelto e la consegna a tutti gli archivi. Riprovando con la stessa partita la riga resta una. */
-export async function pubblica(percorso: ModoId, partita: string, nome: string, v: Impresa): Promise<Consegna> {
+export async function pubblica(percorso: ModoId, partita: string, nome: string, v: Impresa, prova: Prova): Promise<Consegna> {
   const i = await questoTelefono();
+  // si chiede al browser di non buttare via questi dati quando fa pulizia (Firefox farebbe comparire una domanda: lì si lascia stare)
+  if (!/Firefox/.test(navigator.userAgent)) navigator.storage?.persist?.().catch(() => undefined);
   i.nome = nome;
-  const d = casella(percorso, partita), gia = i.firmate[d];
+  const d = casella(percorso, partita), gia = i.firmate[d], testo = scriviVoce(nome, v, prova);
   // la stessa partita con lo stesso nome non si rifirma: si riprova a consegnarla
-  const m = gia && gia.content === scriviVoce(nome, v) ? gia : firma(i, percorso, partita, nome, v);
+  const m = gia && gia.content === testo ? gia : firma(i, percorso, partita, testo);
   i.firmate[d] = m;
   i.firmate = Object.fromEntries(Object.entries(i.firmate).sort((a, b) => b[1].created_at - a[1].created_at).slice(0, MIE));
   ricorda();

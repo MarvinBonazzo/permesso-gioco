@@ -12,6 +12,7 @@
  * una parete: da `PORTA.da` secondi prima dell'incontro un passaggio si vede sempre.
  * E dietro a un varco unico non c'è nessuno nascosto: vedi `STRETTOIA`.
  */
+import { cos, sin } from './esatti';
 import { Rng, clamp, lerp, smooth } from './rng';
 import { CORSIA, CORSIE, COURSE_LEN, LANE_HALF, LEVELS, MURO, PERCORSO, PLAYER, TAPPA, percorsoDiTappa, PORTA, STRETTOIA, levelAt, scegliPercorso, speedAt, type LevelDef, type Pattern, type PercorsoId } from './levels';
 
@@ -196,7 +197,7 @@ export function touristX(t: TouristDef, tau: number): number {
     x = m.x1;
   }
   const o = t.onda;
-  if (o && tau > o.fine) x += o.passo * smooth(0.5 - 0.5 * clamp(Math.cos(((tau - o.fine) / o.per) * Math.PI * 2) * 1.25, -1, 1));
+  if (o && tau > o.fine) x += o.passo * smooth(0.5 - 0.5 * clamp(cos(((tau - o.fine) / o.per) * Math.PI * 2) * 1.25, -1, 1));
   return x;
 }
 
@@ -262,8 +263,8 @@ export function touristBoxes(t: TouristDef, tau: number, out: Box[], qui?: numbe
   }
   if (t.sweep) {
     const a = sweepAmount(t.sweep, tau) * (Math.PI / 2);
-    const sx = Math.sin(a) * t.sweep.side;
-    const cs = Math.cos(a);
+    const sx = sin(a) * t.sweep.side;
+    const cs = cos(a);
     for (let i = 1; i <= 3; i++) {
       const r = (t.sweep.len * i) / 3;
       put(s - cs * r, x + sx * r, STICK_HALF + 0.04, 0.12);
@@ -396,7 +397,7 @@ export function passaggio(ts: readonly TouristDef[], sc: number, tau: number): n
       if (Math.abs(a) > BANDIERA_BASSA) pieni.push([l - BANDIERA_HALF, l + BANDIERA_HALF]);
     }
     if (t.sweep) {
-      const l = Math.sin((sweepAmount(t.sweep, tau) * Math.PI) / 2) * (t.sweep.len + STICK_HALF) * t.sweep.side;
+      const l = sin((sweepAmount(t.sweep, tau) * Math.PI) / 2) * (t.sweep.len + STICK_HALF) * t.sweep.side;
       pieni.push(l > 0 ? [x, x + l] : [x + l, x]);
     }
   }

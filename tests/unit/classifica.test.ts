@@ -60,9 +60,12 @@ describe('classifica', () => {
   it('un messaggio si rilegge uguale; quelli strani si buttano', () => {
     const i = impresa({ tempo: 55.23 });
     expect(leggiVoce('ab', 7, scriviVoce('Gosto', i), 'duomo', 'x1')).toEqual({ ...i, tempo: 55.2, chi: 'ab', nome: 'Gosto', quando: 7, id: 'x1' });
+    const prova = { m: 1, g: 'gettone001', p: 'AbC-_9' };
+    expect(leggiVoce('ab', 7, scriviVoce('Gosto', i, prova), 'duomo')!.prova).toEqual(prova);
+    for (const storta of [{ ...prova, m: 0 }, { ...prova, m: 1.5 }, { ...prova, p: 7 }]) expect(leggiVoce('ab', 7, scriviVoce('Gosto', i, storta as typeof prova), 'duomo')!.prova).toBeUndefined();
     // le schede di prima avevano una data in più: si leggono lo stesso
     expect(leggiVoce('ab', 7, scriviVoce('Gosto', i).replace('}', ',"dal":3}'), 'duomo')!.nome).toBe('Gosto');
-    for (const t of ['', 'ciao', '{}', '[]', 'null', '{"nome":"<img>","punti":5,"metri":1,"vestiti":0,"tempo":1}', scriviVoce('cazzo', i), scriviVoce('Gosto', i) + ' '.repeat(500)]) expect(leggiVoce('ab', 7, t, 'duomo'), t.slice(0, 40)).toBeNull();
+    for (const t of ['', 'ciao', '{}', '[]', 'null', '{"nome":"<img>","punti":5,"metri":1,"vestiti":0,"tempo":1}', scriviVoce('cazzo', i), scriviVoce('Gosto', i) + ' '.repeat(130_000)]) expect(leggiVoce('ab', 7, t, 'duomo'), t.slice(0, 40)).toBeNull();
   });
   it('in cima chi ha più punti; a pari punti chi ci ha messo meno', () => {
     const l = ordina([voce('a', 'Gosto', 100), voce('b', 'Nora', 300), voce('c', 'Beppe', 300, { tempo: 40 })]);

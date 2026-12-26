@@ -12,6 +12,10 @@ import { clamp } from './rng';
 
 export const STEP = 1 / 120;
 
+/** Di lato ci si muove a tacche, 1024 ogni metro: non si vede, ma così la posizione si può scrivere esatta e la partita rigiocare identica (`src/arbitro`). */
+export const GRIGLIA = 1024;
+const LATO_MAX = Math.floor((LANE_HALF - PLAYER.halfFront) * GRIGLIA) / GRIGLIA;
+
 export interface Input {
   /** posizione laterale voluta (trascinamento), oppure null */
   target: number | null;
@@ -206,7 +210,7 @@ export class Sim {
     this.s += this.v * dt;
 
     // --- di lato
-    const lim = LANE_HALF - PLAYER.halfFront;
+    const lim = LATO_MAX;
     if (inp.target !== null) {
       const d = clamp(inp.target, -lim, lim) - this.x;
       this.vx = clamp(d / dt, -PLAYER.latMax, PLAYER.latMax);
@@ -217,6 +221,8 @@ export class Sim {
     this.x += this.vx * dt;
     if (this.x > lim) { this.x = lim; this.vx = Math.min(0, this.vx); }
     if (this.x < -lim) { this.x = -lim; this.vx = Math.max(0, this.vx); }
+
+    this.x = Math.round(this.x * GRIGLIA) / GRIGLIA;
 
     this.scia[this.passo++ % this.scia.length] = this.x;
 

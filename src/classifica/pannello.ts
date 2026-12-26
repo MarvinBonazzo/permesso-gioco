@@ -2,8 +2,10 @@
 import type { ModoId } from '../game/levels';
 import { TESTI } from '../text/testi';
 import { Soprannome, type Esito, type Riga } from '../ui/soprannome';
+import { MOTORE } from '../arbitro/motore';
 import { chiavePubblica, chiSono, pubblica, scarica, type Classifica } from './archivio';
-import { chiaviDi, type Impresa, type Voce } from './regole';
+import { provaDi, segna } from './giudice';
+import { chiaviDi, type Impresa, type Prova, type Voce } from './regole';
 
 const T = TESTI.classifica;
 
@@ -22,9 +24,20 @@ let giro = 0;
 
 /** la riga dell'ultima partita mandata: resta sempre in vista */
 let ultima = '';
+/** una partita finita e ancora da mandare: `xs` è dove si è passati, passo per passo */
+export interface Finita { percorso: ModoId; id: string; v: Impresa; gettone: string; xs: Float32Array; prova?: Promise<Prova | null> }
+/** Prepara la prova della partita: la si rigioca subito, per essere sicuri che torni anche a chi guarda la classifica. */
+export const prepara = (f: Finita): Promise<Prova | null> => (f.prova ??= (async () => {
+  const io = await chiSono();
+  const p = io && (await provaDi({ ...f.v, chi: chiavePubblica(io), percorso: f.percorso, gettone: f.gettone }, f.xs));
+  return p ? { m: MOTORE, g: f.gettone, p } : null;
+})());
 /** Mette in classifica la partita col nome scelto e dice a che posto è arrivata. */
-export async function condividi(percorso: ModoId, partita: string, nome: string, v: Impresa): Promise<Esito> {
-  const c = await pubblica(percorso, partita, nome, v);
+export async function condividi(f: Finita, nome: string): Promise<Esito> {
+  const { percorso } = f, prova = await prepara(f);
+  if (!prova) return { ok: false, testo: T.errori.prova };
+  const c = await pubblica(percorso, f.id, nome, f.v, prova);
+  segna(c.id, true);
   if (!c.presa) return { ok: false, testo: T.errori.rete };
   const l = await scarica(percorso);
   if (l.risposte) viste.set(percorso, l);

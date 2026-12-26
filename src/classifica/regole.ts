@@ -10,6 +10,8 @@ export interface Impresa {
   tempo: number;
   tel: boolean;
 }
+/** Come si dimostra una partita: le regole con cui è stata giocata, il gettone da cui nasce la strada, e dove si è passati. */
+export interface Prova { m: number; g: string; p: string }
 export interface Voce extends Impresa {
   /** chiave pubblica: un telefono (o un computer) */
   chi: string;
@@ -18,6 +20,8 @@ export interface Voce extends Impresa {
   quando: number;
   /** il messaggio firmato: ogni partita ha il suo */
   id: string;
+  /** le partite di prima del 26 dicembre 2026 non ce l'hanno */
+  prova?: Prova;
 }
 /** cambia se cambiano le regole dei punti: una classifica nuova, senza mischiare */
 export const VERSIONE = 1;
@@ -69,20 +73,24 @@ export function credibile(v: Impresa, percorso: ModoId): boolean {
   return v.punti <= strada + livelli + (arrivato ? PUNTI.arrivo + PUNTI.intatto + v.vestiti * PUNTI.vestito : 0);
 }
 
+/** oltre questa lunghezza gli archivi non prendono più niente: basta per più di mezz'ora di corsa */
+const PROVA_MAX = 120_000;
+const leggiProva = (d: Record<string, unknown>): Prova | undefined =>
+  Number.isInteger(d.m) && (d.m as number) > 0 && (d.m as number) < 1000 && typeof d.g === 'string' && typeof d.p === 'string' ? { m: d.m as number, g: d.g, p: d.p } : undefined;
 /** Dal testo di un messaggio firmato a una voce della classifica; null se qualcosa non torna. */
 export function leggiVoce(chi: string, quando: number, testo: string, percorso: ModoId, id = ''): Voce | null {
   try {
-    if (testo.length > 400) return null;
+    if (testo.length > PROVA_MAX) return null;
     const d = JSON.parse(testo) as Record<string, unknown>;
     if (typeof d.nome !== 'string' || controllaNome(d.nome) !== 'ok') return null;
-    const v: Voce = { chi, quando, id, nome: pulisciNome(d.nome), punti: d.punti as number, metri: d.metri as number, vestiti: d.vestiti as number, tempo: d.tempo as number, tel: d.tel === true };
+    const v: Voce = { chi, quando, id, nome: pulisciNome(d.nome), punti: d.punti as number, metri: d.metri as number, vestiti: d.vestiti as number, tempo: d.tempo as number, tel: d.tel === true, prova: leggiProva(d) };
     return credibile(v, percorso) ? v : null;
   } catch {
     return null;
   }
 }
-export const scriviVoce = (nome: string, v: Impresa): string =>
-  JSON.stringify({ nome, punti: v.punti, metri: v.metri, vestiti: v.vestiti, tempo: Math.round(v.tempo * 10) / 10, tel: v.tel });
+export const scriviVoce = (nome: string, v: Impresa, prova?: Prova): string =>
+  JSON.stringify({ nome, punti: v.punti, metri: v.metri, vestiti: v.vestiti, tempo: Math.round(v.tempo * 10) / 10, tel: v.tel, ...prova });
 
 /** la stessa persona su browser diversi: ognuno ha la sua chiave (qui ci sono solo quelle pubbliche), ma le righe si colorano tutte insieme */
 const STESSI: readonly (readonly string[])[] = [

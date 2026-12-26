@@ -67,6 +67,7 @@ export const TESTI = {
       segni: 'Solo lettere, spazi, punti e qualche numero.',
       vietato: 'Codesto nome un si può: pensane un altro.',
       rete: 'Ora un risponde nessuno: riprova fra poco.',
+      prova: 'Codesta partita la un torna: in classifica un ci va.',
     },
     posto: (n: number, tot: number): string => `${n}° su ${tot}`,
     arrivato: (v: number): string => (v === 1 ? 'arrivato in mutande' : `arrivato con ${v} vestiti`),

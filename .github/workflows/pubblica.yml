@@ -20,6 +20,8 @@ jobs:
       - run: npm ci
       - run: npx tsc --noEmit
       - run: npx vitest run
+      # le partite arrivate dopo l'ultima volta entrano nell'albo, così chi apre la classifica non deve controllarle da sé (legge e basta; se gli archivi non rispondono si va avanti lo stesso)
+      - run: timeout 150 node scripts/albo.mjs --da https://marvinbonazzo.github.io/permesso-gioco/albo.json || true
       - run: npx vite build
       - uses: actions/upload-pages-artifact@v5
         with:

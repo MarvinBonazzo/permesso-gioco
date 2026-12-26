@@ -15,10 +15,12 @@ import { motore, Quality } from './render/quality';
 import { Controls } from './input';
 import { Ui } from './ui/ui';
 import type { Esito } from './ui/soprannome';
-import { credibile, type Impresa } from './classifica/regole';
+import { credibile } from './classifica/regole';
 import { GameAudio } from './audio/audio';
 import { TESTI } from './text/testi';
 import { PROVE } from './prove';
+import { Segnapassi } from './traccia';
+import type { Finita } from './classifica/pannello';
 import { aperto, load, primato, sbloccati, store, type Primato, type Save } from './save';
 import { ease } from './render/anim';
 
@@ -148,6 +150,8 @@ export class App {
     this.audio.setMuted(this.save.muted || params.has('mute'));
     this.ui.setMuted(this.save.muted);
     this.scegli(this.percorso);
+    // la chiave di chi gioca serve prima di partire: da lei nasce la strada
+    const registro = import('./classifica/archivio').then((a) => a.registro()).then((r) => { this.registro = r; }).catch(() => undefined);
     this.city = await createCity(this.renderer, (k) => this.ui.progress(k), inizio(this.percorso));
     const cast = greyCast();
     this.view = new GameView(cast, this.city);
@@ -157,6 +161,7 @@ export class App {
     this.view.onFuoco = (ghiaccio, lato) => this.audio.fiammata(ghiaccio, lato);
     this.view.ostacoli.onSuono = (o, lato) => { if (this.state === 'run') this.audio.ostacolo(o, lato); };
     this.view.onStep = (f, bare) => this.audio.step(f, bare);
+    await Promise.race([registro, new Promise((ok) => setTimeout(ok, 4000))]);
     this.ui.prova(false);
     this.home();
     this.tara();
@@ -383,14 +388,21 @@ export class App {
   }
 
   /** la prossima partita si prepara mentre si guarda il titolo o si è appena perso: su un telefono lento ci vuole mezzo secondo */
-  private pronto: { modo: ModoId; seme: number; corso: Course } | null = null;
+  private pronto: { modo: ModoId; seme: number; gettone: string | null; corso: Course } | null = null;
+  /** dal gettone al seme, per la chiave di chi gioca qui */
+  private registro: ((gettone: string) => number) | null = null;
+  /** da questo nasce la strada; senza, la partita non può andare in classifica */
+  private gettone: string | null = null;
+  private readonly passi = new Segnapassi();
   private prepara(): void {
     if ((this.state !== 'title' && (this.state !== 'lost' || this.training)) || this.pronto) return;
-    const seme = this.unSeme();
-    this.pronto = { modo: modo(), seme, corso: this.nuova(seme) };
+    const { seme, gettone } = this.unSeme();
+    this.pronto = { modo: modo(), seme, gettone, corso: this.nuova(seme) };
   }
-  private unSeme(): number {
-    return ((Math.random() * 0x7fffffff) | 0) + 1;
+  private unSeme(): { seme: number; gettone: string | null } {
+    if (!this.registro) return { seme: ((Math.random() * 0x7fffffff) | 0) + 1, gettone: null };
+    const gettone = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => (b % 36).toString(36)).join('');
+    return { seme: this.registro(gettone), gettone };
   }
   /** la partita di quel seme, dal primo metro: nella corsa infinita è la prima tappa, a qualunque punto si sia adesso */
   private nuova(seme: number): Course {
@@ -416,9 +428,11 @@ export class App {
       this.last = performance.now();
     }
     this.training = level ?? 0;
-    const p = seed === undefined ? this.pronto : null;
+    const p = seed === undefined && (this.pronto?.gettone || !this.registro) ? this.pronto : null, nato = p ?? (seed === undefined ? this.unSeme() : { seme: seed, gettone: null });
     this.pronto = null;
-    this.seed = p?.seme ?? seed ?? this.unSeme();
+    this.seed = nato.seme;
+    this.gettone = nato.gettone;
+    this.passi.azzera();
     this.course = p?.corso ?? this.nuova(this.seed);
     if (TAPPA >= 0) this.tappe.chiedi(TAPPA + 1, this.seed);
     this.tenda(0);
@@ -703,7 +717,7 @@ export class App {
   }
 
   /** la partita appena finita, finché non la si mette in classifica col soprannome scelto */
-  private partita: { percorso: ModoId; id: string; v: Impresa } | null = null;
+  private partita: Finita | null = null;
   /** il nome di questa partita e com'è finita in classifica: vanno anche sull'immagine da condividere */
   private nome = '';
   esito: Esito | null = null;
@@ -716,16 +730,21 @@ export class App {
   private registra(): void {
     this.ui.setPosto(TESTI.classifica.titolo);
     this.partita = null;
-    if (this.training || this.bot || TRUCCATA) return;
-    const s = this.sim, vinto = s.state === 'won';
-    this.partita = { percorso: modo(), id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), v: { punti: this.score(), metri: Math.floor(s.metri), vestiti: vinto ? s.worn : 0, tempo: Math.round(s.tempo * 10) / 10, tel: this.dito } };
+    const s = this.sim, vinto = s.state === 'won', { gettone } = this, xs = this.passi.copia();
+    if (this.training || this.bot || TRUCCATA || !gettone || !xs) return;
+    this.partita = { percorso: modo(), gettone, xs, id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), v: { punti: this.score(), metri: Math.floor(s.metri), vestiti: vinto ? s.worn : 0, tempo: Math.round(s.tempo * 10) / 10, tel: this.dito } };
     if (!credibile(this.partita.v, modo())) this.partita = null; // zero punti: non c'è niente da condividere
-    else this.ui.setPosto(TESTI.classifica.invito);
+    else {
+      this.ui.setPosto(TESTI.classifica.invito);
+      // la prova si prepara intanto che c'è la scena finale: quando si preme Invio è già pronta
+      const p = this.partita;
+      setTimeout(() => void import('./classifica/pannello').then((m) => m.prepara(p)).catch(() => undefined), 2500);
+    }
   }
   private manda = async (nome: string): Promise<Esito> => {
     const p = this.partita;
     if (!p) return { ok: false, testo: TESTI.classifica.errori.rete };
-    const r = await (await import('./classifica/pannello')).condividi(p.percorso, p.id, nome, p.v);
+    const r = await (await import('./classifica/pannello')).condividi(p, nome);
     if (r.ok && this.partita === p) {
       this.partita = null;
       this.nome = nome;
@@ -798,6 +817,7 @@ export class App {
         this.acc -= STEP;
         const inp = this.bot ? this.bot.think(sim) : this.controls.poll(sim.x);
         sim.step(inp);
+        this.passi.segna(sim.x);
         if (sim.events.length) this.drain();
       }
       if (guard >= 60) this.acc = 0;

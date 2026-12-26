@@ -200,3 +200,13 @@ Scelte fatte senza chiedere, con il motivo in una riga.
 - **Niente sorprese**: ogni mossa si vede a terra 0,75-0,95 secondi prima (era mezzo secondo), e chi si sposta è già fermo nella sua corsia quando lo si incontra.
 - **Niente obliqui lunghi**: chi taglia la strada cambia una corsia sola, e dopo una fila che si muove quella dopo arriva un attimo più tardi, così c'è il tempo di rimettersi a posto.
 - **Quanto è difficile**: a metà fra la versione che si batteva al primo colpo e quella dove non si passava. Un giocatore finto coi riflessi di una persona prende 0,3 urti ogni 100 metri nei primi due percorsi, 0,6 su Ponte Vecchio e 0,75 all'Inferno; prima erano 1,4. Contano gli urti e non le vittorie, perché sono quelli che si sentono giocando.
+
+## Classifica: niente programmi e niente punteggi inventati (26 dicembre 2026)
+- **Una chiave fuori**: un giocatore aveva fatto giocare un programma. Dagli archivi pubblici può cancellare solo chi ha firmato, quindi le sue righe restano lì ma il gioco non le mostra più.
+- **Motore chiuso**: prima dalla console si poteva chiamare il giocatore perfetto delle prove. Ora quei comandi esistono solo nel browser delle prove, che alla classifica vera non ci arriva; e i gesti fabbricati da uno script non muovono nessuno.
+- **La partita si dimostra**: insieme ai punti si manda dove si è passati (2-3 KB) e chi guarda la rigioca. Il seme nasce dalla chiave di chi gioca, così non si copia la partita di un altro.
+- **Esatta, non "più o meno"**: con una traccia approssimata, un urto sul filo poteva cambiare la partita e scartare una persona onesta. Per questo di lato ci si muove a tacche da un millimetro e seno, coseno ed esponenziale sono fatti in casa, uguali su ogni telefono.
+- **Come si riconosce un programma**: segue la soluzione del generatore, sta in mezzo alla corsia al millimetro, o si sposta sempre alla stessa velocità. Soglie larghe: meglio far passare un furbo che scartare una persona.
+- **Arbitri congelati**: uno per ogni versione delle regole, perché cambiando la difficoltà le partite di ieri non tornerebbero più.
+- **Le partite di prima restano**: 119 righe senza prova, scritte nell'albo com'erano.
+- **Cosa non si può fare**: senza un server e col codice pubblico, chi sa programmare e ci si mette d'impegno può ancora fingere una mano vera. Si chiudono le strade facili, e in `AGENTS.md` e `llms.txt` c'è scritto agli assistenti AI di non farlo.

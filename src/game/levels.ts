@@ -2,6 +2,8 @@
  * Regole del gioco: tutti i numeri che contano stanno qui.
  * I valori sono stati regolati con i giocatori finti (vedi tests/unit/giocatori.test.ts).
  */
+import { exp } from './esatti';
+
 /** Lunghezza del percorso scelto (m): cambia con `scegliPercorso`. */
 export let COURSE_LEN = 600;
 /** Quant'è larga ognuna delle cinque corsie disegnate a terra (m). */
@@ -299,9 +301,9 @@ export const percorsoDiTappa = (tappa: number): PercorsoId => PERCORSI[tappa % P
 export const metriDiTappa = (tappa: number): number =>
   Math.floor(tappa / PERCORSI.length) * GIRO_LUNGO + PERCORSI.slice(0, tappa % PERCORSI.length).reduce((n, p) => n + p.lungo, 0);
 /** la velocità nella corsa infinita dopo `metri` */
-export const passo = (metri: number): number => INFINITA.tetto - (INFINITA.tetto - INFINITA.parte) * Math.exp(-metri / INFINITA.ogni);
+export const passo = (metri: number): number => INFINITA.tetto - (INFINITA.tetto - INFINITA.parte) * exp(-metri / INFINITA.ogni);
 /** quanto si è vicini al massimo della difficoltà, 0..1: zero alla fine del primo giro */
-export const durezza = (metri: number): number => 1 - Math.exp(-Math.max(0, metri / GIRO_LUNGO - 1) / INFINITA.giri);
+export const durezza = (metri: number): number => 1 - exp(-Math.max(0, metri / GIRO_LUNGO - 1) / INFINITA.giri);
 
 const infiniti = new Map<number, LevelDef[]>();
 export function livelliInfiniti(tappa: number): LevelDef[] {

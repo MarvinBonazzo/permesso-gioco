@@ -32,6 +32,7 @@ Tutto quello che è stato chiesto finora è fatto e pubblicato:
 24. [x] "Ricomincia da capo" nella pausa, e livelli 10-15 leggibili: ogni mossa si annuncia a terra in tempo (`avviso`).
 25. [x] Corsa infinita: i quattro luoghi in fila, sempre più difficile, con la sua classifica. Regole in fondo a `src/game/levels.ts` (`passo`, `durezza`, `livelliInfiniti`), tappe preparate in `src/game/tappe.ts`, passaggio da un luogo all'altro in `cambioTappa` (`src/app.ts`), prove in `tests/unit/infinita.test.ts` e `tests/e2e/infinita.spec.ts`.
 26. [x] Livelli 10-15 più chiari: nessuno fermo sul ponte, meno gente, mosse annunciate prima, chi taglia cambia una corsia sola (`corti`, `respiro` in `src/game/levels.ts`). Ponte Vecchio si apre dopo gli Uffizi.
+27. [x] Classifica solo per chi gioca davvero: ogni punteggio porta con sé la partita, e chi guarda la fa rigiocare dall'arbitro (`src/arbitro`, `src/classifica/giudice.ts`). Motore chiuso fuori dalle prove (`src/prove.ts`). **Se si cambia la strada, la difficoltà o i punti: `npm run arbitro`** (lo ricorda `tests/unit/arbitro.test.ts`; `--rifai` solo se l'ultimo arbitro non è mai uscito). `public/albo.json`: le partite di prima delle prove e quelle già controllate, aggiornato a ogni pubblicazione. Per togliere qualcuno: `npm run albo -- --cerca Nome`, poi la chiave in `ESCLUSI`.
 
 ## Come si aggiunge un percorso
 Luogo: `blender/<luogo>.py` (modello e cottura) -> `blender/<luogo>_esporta.py` -> `node scripts/impacchetta.mjs <luogo>` -> `public/citta/<luogo>/`.
@@ -43,6 +44,7 @@ Difficoltà: `tests/unit/giocatori.test.ts` stampa quante volte vincono i giocat
 - Percorso 2: piazzale degli Uffizi (7-8) e piazza della Signoria (9).
 - Percorso 3: Ponte Vecchio al tramonto (10-11) e Oltrarno (12). Scena: `blender/ponte.py` (`bozza a…k` per guardare, `prova` veloce, `cuoci` definitiva, circa 4 minuti) -> `blender/ponte_esporta.py` -> `impacchetta.mjs ponte`; atlanti in `blender/foto/{botteghe,muri,riva2,cielo_sera}.py`.
 - Percorso segreto: Porta e gola di lava (13), Città di Dite, cioè via dei Servi che brucia (14), ghiaccio di Cocito con Lucifero (15); l'unico terreno è la strada, il resto è lava. Scena: `blender/inferno.py` -> `blender/inferno_esporta.py` -> `impacchetta.mjs inferno` (`inferno modelli` rifà solo i modelli, in un secondo); atlanti in `blender/foto/{inferno_tex,cielo_inferno}.py`; fuochi e fiammate in `src/render/fuoco.ts`; diavoli, fantasmi e Caronte sono i `DANNATI` di `src/render/aspetti.ts`.
+- Arbitro: oltre 1.500 partite di giocatori finti che si muovono come una mano o una tastiera, tutte accettate; mai provato su una partita di una persona vera.
 - Classifica: provata nel browser con un archivio finto e una volta con quelli veri (nome finto, scadenza un giorno).
 - Sconfitta con censura, vittoria al banchino, allenamento, pausa, crediti, immagine da condividere, audio sintetizzato.
 - `GIOCA.bat` con codice QR, pubblicazione automatica in `.github/workflows/pubblica.yml`.

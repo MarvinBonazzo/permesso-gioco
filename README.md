@@ -76,8 +76,9 @@ Alla fine di ogni partita si può scrivere un nome e mettere i punti nella class
 Non c'è un server: ogni telefono firma i suoi punti con una chiave nata lì dentro e li affida a cinque archivi pubblici della rete [Nostr](https://github.com/nostr-protocol/nips). Per questo:
 
 - chi cancella i dati del browser, o ne usa un altro, risulta un giocatore nuovo;
-- un nome pubblicato non si può cancellare con certezza: meglio un soprannome che nome e cognome. Per nasconderlo dalla classifica del gioco basta aggiungere la sua chiave a `ESCLUSI` in `src/classifica/archivio.ts`;
-- i punteggi impossibili vengono scartati, ma chi sa programmare può inventarne uno credibile.
+- un nome pubblicato non si può cancellare con certezza: meglio un soprannome che nome e cognome. Per nasconderlo dalla classifica del gioco basta aggiungere la sua chiave (`npm run albo -- --cerca Nome`) a `ESCLUSI` in `src/classifica/archivio.ts`.
+
+**La classifica è per chi gioca con le sue mani**: niente programmi che giocano da soli, niente punteggi inventati, neanche con l'aiuto di un assistente AI. Insieme ai punti viaggia la partita: da dove nasce la strada (dipende da chi gioca, quindi non si copia quella di un altro) e dove si è passati. Chi apre la classifica la fa rigiocare da un arbitro (`src/arbitro`, congelato in `public/arbitri`): se i punti non tornano, o se a muoversi era chiaramente un programma, quella riga non compare. Chi è bravo a programmare e ci si mette d'impegno può ancora farcela, perché il codice è pubblico e un server che sorvegli non c'è.
 
 ## Sviluppo
 

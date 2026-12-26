@@ -10,7 +10,9 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "e2e": "playwright test",
-    "serve": "node scripts/serve.mjs"
+    "serve": "node scripts/serve.mjs",
+    "arbitro": "node scripts/arbitro.mjs",
+    "albo": "node scripts/albo.mjs"
   },
   "dependencies": {
     "@noble/hashes": "^2.5.1",
