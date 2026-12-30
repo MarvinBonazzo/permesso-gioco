@@ -210,3 +210,9 @@ Scelte fatte senza chiedere, con il motivo in una riga.
 - **Arbitri congelati**: uno per ogni versione delle regole, perché cambiando la difficoltà le partite di ieri non tornerebbero più.
 - **Le partite di prima restano**: 119 righe senza prova, scritte nell'albo com'erano.
 - **Cosa non si può fare**: senza un server e col codice pubblico, chi sa programmare e ci si mette d'impegno può ancora fingere una mano vera. Si chiudono le strade facili, e in `AGENTS.md` e `llms.txt` c'è scritto agli assistenti AI di non farlo.
+
+## Anche in inglese (30 dicembre 2026)
+- **La lingua si sceglie da sola**: prima il link (`?lang=en`), poi l'ultima scelta, poi il browser. È la stessa scelta del portfolio, quindi chi arriva da lì in inglese trova il gioco in inglese.
+- **Battute riscritte, non tradotte parola per parola**: una battuta fiorentina tradotta alla lettera non fa ridere nessuno.
+- **Per strada si parla italiano**: cartelli, transenne e insegne restano com'erano. Fanno parte di Firenze, non dei comandi.
+- **Niente che tocchi le partite**: strada, difficoltà, punti e arbitro sono identici nelle due lingue, e la classifica è una sola.

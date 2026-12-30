@@ -378,7 +378,7 @@ export class App {
     this.ui.show('title');
     this.audio.menu();
     const r = this.primato;
-    this.ui.setRecord(r.games ? (TAPPA >= 0 ? TESTI.infinita.record(Math.floor(r.bestMeters), r.bestPoints) : r.wins ? `${TESTI.record}: ${r.bestPoints} punti, ${r.bestWorn} vestiti su 6` : `${TESTI.record}: ${Math.floor(r.bestMeters)} metri su ${COURSE_LEN}`) : '');
+    this.ui.setRecord(r.games ? (TAPPA >= 0 ? TESTI.infinita.record(Math.floor(r.bestMeters), r.bestPoints) : r.wins ? TESTI.recordVinto(r.bestPoints, r.bestWorn) : TESTI.recordPerso(Math.floor(r.bestMeters), COURSE_LEN)) : '');
     setTimeout(() => this.prepara(), 500);
     // chi aveva già battuto l'ultimo percorso prima che ci fosse quello segreto
     if (!this.bot && !this.botKind && !this.save.botola && !CHIESTO && !params.has('tutto') && PERCORSI.some((p) => p.segreto && aperto(this.save, p.id))) {

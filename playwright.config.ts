@@ -15,7 +15,8 @@ export default defineConfig({
   fullyParallel: true,
   workers: 4,
   reporter: [['list']],
-  use: { baseURL: SITO ?? `http://127.0.0.1:${PORTA}/` },
+  // le prove leggono i testi italiani; l'inglese ha le sue in `lingua.spec.ts`
+  use: { baseURL: SITO ?? `http://127.0.0.1:${PORTA}/`, locale: 'it-IT' },
   webServer: SITO ? undefined : { command: `node scripts/serve.mjs --porta ${PORTA} --zitto`, url: `http://127.0.0.1:${PORTA}/`, reuseExistingServer: true },
   projects: [
     { name: 'chromium-pc', use: { browserName: 'chromium', launchOptions: gpu, viewport: { width: 1280, height: 720 } } },

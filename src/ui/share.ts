@@ -1,6 +1,7 @@
 /** Immagine da condividere, fatta sul momento: la scena com'è adesso, più il risultato. */
 import type { App } from '../app';
 import { COURSE_LEN, modo, PERCORSO } from '../game/levels';
+import { mille } from '../text/lingua';
 import { TESTI } from '../text/testi';
 import { cieloStellato } from './stelle';
 import type { Riga } from './soprannome';
@@ -12,7 +13,6 @@ const GRIDO = "'Permesso Grido', 'Arial Black', sans-serif";
 const TESTO = "'Barlow Condensed', 'Arial Narrow', sans-serif";
 
 type C2 = CanvasRenderingContext2D;
-const mille = (n: number): string => String(n).replace(/\B(?=(\d{3})+$)/g, '.');
 
 /** scritta a contorno spesso, centrata, girata di qualche grado; si restringe se non ci sta */
 function grida(c: C2, testo: string, x: number, y: number, corpo: number, colore: string, giro = -3, largo = W - 90): void {
@@ -89,12 +89,12 @@ export function componi(app: App): HTMLCanvasElement {
   if (vinto) {
     const rr = righe(c, TESTI.titoloFinale(sim.worn, PERCORSO.id === 'inferno').toUpperCase(), 92, W - 130);
     rr.forEach((r, i) => grida(c, r, W / 2, H - 180 - (rr.length - 1 - i) * 92, 92, CARTA, -2));
-    nastro(c, `${sim.worn} vestiti su 6  •  ${sim.nears} per un pelo  •  ${mille(app.score())} punti`, W / 2, H - 92, 48, VIOLA);
+    nastro(c, TESTI.fotoVinta(sim.worn, sim.nears, app.score()), W / 2, H - 92, 48, VIOLA);
   } else {
     const m = Math.max(1, Math.ceil(COURSE_LEN - sim.s));
-    grida(c, 'T’HANNO VISTO', W / 2, H - 300, 128, '#fff', -3);
-    grida(c, 'I’ PIPINO!', W / 2, H - 178, 128, '#fff', -3);
-    nastro(c, modo() === 'infinita' ? TESTI.infinita.fine(Math.floor(sim.metri), app.score(), false) : `${TESTI.sconfittaSotto(m)}  •  ${mille(app.score())} punti`, W / 2, H - 92, 48, GIGLIO);
+    grida(c, TESTI.sconfitta[0].toUpperCase(), W / 2, H - 300, 128, '#fff', -3);
+    grida(c, TESTI.sconfitta[1].toUpperCase(), W / 2, H - 178, 128, '#fff', -3);
+    nastro(c, modo() === 'infinita' ? TESTI.infinita.fine(Math.floor(sim.metri), app.score(), false) : `${TESTI.sconfittaSotto(m)}  •  ${mille(app.score())} ${TESTI.punti.toLowerCase()}`, W / 2, H - 92, 48, GIGLIO);
   }
   return app.esito?.podio?.length ? conPodio(tela, app.esito.podio, app.esito.posto ?? '') : tela;
 }
@@ -125,7 +125,7 @@ function conPodio(scena: HTMLCanvasElement, podio: Riga[], posto: string): HTMLC
     c.textAlign = 'left';
     c.fillStyle = VIOLA;
     c.font = `700 50px ${TESTO}`;
-    c.fillText(`${r.n}°`, 48, y + RIGA / 2 + 2);
+    c.fillText(TESTI.classifica.ordinale(r.n), 48, y + RIGA / 2 + 2);
     c.fillStyle = NERO;
     c.font = `700 50px ${TESTO}`;
     c.fillText(r.nome, 176, y + RIGA / 2 + 2);

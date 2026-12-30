@@ -1,6 +1,8 @@
 /** Interfaccia: pochissima roba, grande e leggibile al sole. */
 import './style.css';
 import { COURSE_LEN, GARMENTS, GUIDA, MODI, PERCORSI, type Garment, type ModoId, type PercorsoId } from '../game/levels';
+import { creditiInglesi } from '../text/crediti';
+import { cambiaLingua, LINGUA, mille } from '../text/lingua';
 import { TESTI } from '../text/testi';
 import { cieloStellato } from './stelle';
 import { ICONS, LUCCHETTO, PAUSE, FIAMMA, PEPERONE, RITRATTO, SOUND_OFF, SOUND_ON } from './icons';
@@ -29,7 +31,6 @@ const touch = (): boolean => matchMedia('(pointer: coarse)').matches;
 /** le sei icone dei vestiti, piene quelle che ha addosso */
 const vestiti = (addosso: number): string =>
   `<div class="vestiti">${GARMENTS.map((g, i) => `<i class="${i < GARMENTS.length - addosso ? 'via' : ''}" style="--c:${COLORS[g]};--i:${i}">${ICONS[g]}</i>`).join('')}</div>`;
-const mille = (n: number): string => String(n).replace(/\B(?=(\d{3})+$)/g, '.');
 function retrigger(e: Element, cls = 'on'): void {
   e.classList.remove(cls);
   void (e as HTMLElement).offsetWidth;
@@ -82,6 +83,7 @@ export class Ui {
   on: Partial<Record<'play' | 'retry' | 'next' | 'mute' | 'pause' | 'resume' | 'home' | 'training' | 'credits' | 'share' | 'board' | 'back' | 'skip' | 'opened', () => void>> & { level?: (n: number) => void; route?: (id: ModoId) => void; nick?: (nome: string) => Promise<Esito> } = {};
 
   constructor() {
+    document.getElementById('gioco')?.setAttribute('aria-label', TESTI.scena);
     const v = el('div', 'vestiti', '', this.hud);
     for (const g of GARMENTS) {
       const i = el('i', '', ICONS[g], v);
@@ -152,11 +154,14 @@ export class Ui {
     this.btn(r, TESTI.classifica.titolo, 'bottone due', () => this.on.board?.(), 'classifica');
     this.btn(r, TESTI.allenamento, 'bottone due', () => this.on.training?.(), 'allenamento');
     this.btn(r, TESTI.crediti, 'bottone due', () => this.on.credits?.(), 'crediti');
+    // si legge quello che si ottiene, nella lingua di chi lo cerca
+    const altra = this.btn(r, LINGUA === 'it' ? 'English' : 'Italiano', 'bottone due', cambiaLingua, 'lingua');
+    altra.lang = LINGUA === 'it' ? 'en' : 'it';
     this.muteButton(r);
     el('div', 'record', '', g);
     el('div', 'qr', '', t);
 
-    const l = mk('lost', 'perso', `<h1 class="grido">${TESTI.sconfitta.replace(/i’ \S+$/, '<span class="insieme">$&</span>')}</h1><div class="riga"><div class="sotto"></div><div class="fila"></div></div>`);
+    const l = mk('lost', 'perso', `<h1 class="grido">${TESTI.sconfitta[0]} <span class="insieme">${TESTI.sconfitta[1]}</span></h1><div class="riga"><div class="sotto"></div><div class="fila"></div></div>`);
     const lf = l.querySelector('.fila')!;
     this.btn(lf, TESTI.riprova, 'bottone', () => this.on.retry?.(), 'riprova');
     this.posto = this.btn(lf, TESTI.classifica.titolo, 'bottone due', () => this.on.board?.(), 'classifica');
@@ -221,7 +226,7 @@ export class Ui {
     };
 
     const c = mk('credits', 'pannello crediti', `<h1 class="grido">${TESTI.crediti}</h1><div class="testo"></div>`);
-    c.querySelector('.testo')!.innerHTML = markdown(CREDITS);
+    c.querySelector('.testo')!.innerHTML = markdown(LINGUA === 'en' ? creditiInglesi(CREDITS) : CREDITS);
     this.btn(c, TESTI.indietro, 'bottone due', () => this.on.home?.(), 'indietro');
   }
 
@@ -467,7 +472,7 @@ export class Ui {
     s.querySelector('h1')!.textContent = d.title;
     const row = (k: string, v: string): string => `<div><dt>${k}</dt><dd>${v}</dd></div>`;
     s.querySelector('dl')!.innerHTML =
-      row('Percorso', '100%') + row(TESTI.tempo, `${Math.floor(d.time / 60)}:${String(Math.floor(d.time % 60)).padStart(2, '0')}`) +
+      row(TESTI.scegli, '100%') + row(TESTI.tempo, `${Math.floor(d.time / 60)}:${String(Math.floor(d.time % 60)).padStart(2, '0')}`) +
       row(TESTI.schivate, String(d.nears)) + row(TESTI.serie, String(d.streak)) + row(TESTI.fiorini, String(d.fiorini)) + row(TESTI.dribblati, String(d.dribblati));
     s.querySelector('.addosso')!.innerHTML = vestiti(d.worn);
     s.querySelector('.punti')!.innerHTML = `<b>${mille(d.points)}</b> ${TESTI.punti.toLowerCase()}${d.record ? ` <span class="nuovo">${TESTI.record}!</span>` : ''}`;

@@ -90,6 +90,8 @@ npm test         # logica e giocatori finti
 npm run e2e      # partite vere su Chromium e WebKit (prima: npx playwright install chromium webkit)
 ```
 
+Il gioco è in italiano e in inglese. La lingua la decide `src/text/lingua.ts`: prima il link (`?lang=it` o `?lang=en`), poi l'ultima scelta, poi il browser. L'italiano sta in `src/text/testi.ts`, l'inglese in `src/text/inglese.ts`: una prova controlla che non manchi niente. I cartelli e le insegne per strada restano in italiano, perché siamo a Firenze.
+
 Le texture e i modelli in `public/citta` nascono dagli script in `blender/`. Il codice QR funziona solo con `GIOCA.bat`.
 
 ## Pubblicare

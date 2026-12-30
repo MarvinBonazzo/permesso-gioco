@@ -1,5 +1,6 @@
 /** La schermata della classifica e l'invio dei punti. Si carica solo quando serve. */
 import type { ModoId } from '../game/levels';
+import { mille } from '../text/lingua';
 import { TESTI } from '../text/testi';
 import { Soprannome, type Esito, type Riga } from '../ui/soprannome';
 import { MOTORE } from '../arbitro/motore';
@@ -17,7 +18,6 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, testo: s
   parent.append(e);
   return e;
 }
-const punti = (n: number): string => String(n).replace(/\B(?=(\d{3})+$)/g, '.');
 
 const viste = new Map<ModoId, Classifica>();
 let giro = 0;
@@ -81,7 +81,7 @@ export async function apri(box: HTMLElement, o: Apertura): Promise<void> {
       el('b', '', String(i + 1), r);
       el('span', 'nome', v.nome, r);
       el('span', 'come', (v.vestiti ? T.arrivato(v.vestiti) : T.metri(v.metri)) + (v.tel ? T.telefono : ''), r);
-      el('strong', '', punti(v.punti), r);
+      el('strong', '', mille(v.punti), r);
     };
     lista.replaceChildren();
     c.voci.slice(0, 50).forEach(riga);
@@ -93,7 +93,7 @@ export async function apri(box: HTMLElement, o: Apertura): Promise<void> {
   if (o.fatto) el('p', 'fatto grido', o.fatto, sopra);
   else if (o.punti === null) el('p', '', T.prima, sopra);
   else {
-    el('p', '', T.questi(punti(o.punti)), sopra);
+    el('p', '', T.questi(mille(o.punti)), sopra);
     new Soprannome(sopra, async (nome) => {
       const r = await o.manda(nome);
       if (r.ok) {

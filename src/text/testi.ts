@@ -1,12 +1,15 @@
 /**
  * Tutti i testi del gioco, in un file solo.
  * Parlata fiorentina, niente bestemmie, si ride di quello che la gente fa.
+ * La versione inglese è in `inglese.ts`: se si cambia una frase qui, si cambia anche là.
  */
 import type { ModoId } from '../game/levels';
+import { EN } from './inglese';
+import { LINGUA, migliaia } from './lingua';
 
-const mille = (n: number): string => String(n).replace(/\B(?=(\d{3})+$)/g, '.');
+const mille = (n: number): string => migliaia(n, 'it');
 
-export const TESTI = {
+export const IT = {
   titolo: 'Permesso!',
   sottotitolo: 'Il lampredotto si sta freddando.',
   gioca: 'Gioca',
@@ -20,6 +23,7 @@ export const TESTI = {
   ricomincia: 'Ricomincia da capo',
   esci: 'Esci',
   muto: 'Audio',
+  scena: 'Scena di gioco',
   metri: 'a i’ lampredotto',
   /** la scelta del percorso, sotto al titolo */
   percorsi: {
@@ -69,6 +73,7 @@ export const TESTI = {
       rete: 'Ora un risponde nessuno: riprova fra poco.',
       prova: 'Codesta partita la un torna: in classifica un ci va.',
     },
+    ordinale: (n: number): string => `${n}°`,
     posto: (n: number, tot: number): string => `${n}° su ${tot}`,
     arrivato: (v: number): string => (v === 1 ? 'arrivato in mutande' : `arrivato con ${v} vestiti`),
     metri: (m: number): string => (m === 1 ? '1 metro' : `${m} metri`),
@@ -78,6 +83,8 @@ export const TESTI = {
   prossimo: 'Avanti',
   condividi: 'Condividi',
   record: 'Record',
+  recordVinto: (punti: number, vestiti: number): string => `Record: ${punti} punti, ${vestiti} vestiti su 6`,
+  recordPerso: (metri: number, tot: number): string => `Record: ${metri} metri su ${tot}`,
   caricamento: 'Si scalda i’ brodo…',
   attesa: 'Un attimo: c’è coda a i’ sottopasso…',
 
@@ -297,7 +304,8 @@ export const TESTI = {
   pelo: 'Per un pelo!',
   peloSerie: ['Per un pelo!', 'Doppio pelo!', 'Che pelo!', 'Peloso!', 'Imprendibile!', 'Un gatto!'],
 
-  sconfitta: 'T’hanno visto i’ pipino!',
+  /** in due pezzi: il secondo non va mai spezzato a capo */
+  sconfitta: ['T’hanno visto', 'i’ pipino!'],
   sconfittaSotto: (m: number): string => `Mancavano ${m} metri a i’ lampredotto`,
   sconfittaBattute: [
     'E fa anche fresco…', 'Un lo dite alla mi’ mamma.', 'Ovvia, un’artra vorta!',
@@ -357,7 +365,7 @@ export const TESTI = {
     'Quasi un beato',
     'Dante, scansati!',
   ],
-  titoloFinale: (addosso: number, inferno: boolean): string => (inferno ? TESTI.titoliInferno : TESTI.titoli)[addosso] ?? '',
+  titoloFinale: (addosso: number, inferno: boolean): string => (inferno ? IT.titoliInferno : IT.titoli)[addosso] ?? '',
   vestitiRimasti: 'Vestiti addosso',
   schivate: 'Per un pelo',
   fiorini: 'Fiorini',
@@ -379,7 +387,18 @@ export const TESTI = {
 
   condivisione: (vinto: boolean, metri: number, titolo: string, punti: string, posto: string): string =>
     `${vinto ? `Son arrivato a i’ lampredotto! ${titolo}.` : `M’hanno spogliato a ${metri} metri da i’ lampredotto.`} ${punti} punti${posto ? `, ${posto} in classifica` : ''}. Permesso!`,
+  /** la riga sotto alla foto da condividere */
+  fotoVinta: (vestiti: number, sfiorati: number, punti: number): string => `${vestiti} vestiti su 6  •  ${sfiorati} per un pelo  •  ${mille(punti)} punti`,
   salvata: 'Foto salvata!',
   telefono: 'Aprilo sul telefono',
   contestoPerso: 'Un attimo, si riaccende…',
 } as const;
+
+/** la stessa forma, con parole qualunque */
+type Forma<T> = T extends string ? string
+  : T extends (...a: infer A) => string ? (...a: A) => string
+    : { readonly [K in keyof T]: Forma<T[K]> };
+export type Testi = Forma<typeof IT>;
+
+/** i testi nella lingua di chi gioca */
+export const TESTI: Testi = LINGUA === 'en' ? EN : IT;
